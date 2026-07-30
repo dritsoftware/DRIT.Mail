@@ -1,0 +1,246 @@
+version=1
+
+# This file caches language service data to improve the performance of C# Dev Kit.
+# It is not intended for manual editing. It can safely be deleted and will be
+# regenerated automatically. For more information, see https://aka.ms/lscache
+#
+# To control where cache files are stored, use the following VS Code setting:
+#   "dotnet.projectsystem.cacheInProjectFolder": true
+
+[project]
+language=C#
+primary
+lastDtbSucceeded
+
+[properties]
+AssemblyName=DRIT.Mail.Pst.UnitTest
+CommandLineArgsForDesignTimeEvaluation=-langversion:7.3 -define:TRACE
+CompilerGeneratedFilesOutputPath=
+MaxSupportedLangVersion=7.3
+ProjectAssetsFile=<PATH>obj/project.assets.json
+RootNamespace=DRIT.Mail.Pst.UnitTest
+RunAnalyzers=
+RunAnalyzersDuringLiveAnalysis=
+SolutionPath=*Undefined*
+TargetFrameworkIdentifier=.NETFramework
+TargetPath=<PATH>../Debug/net48/DRIT.Mail.Pst.UnitTest.dll
+TargetRefPath=
+TemporaryDependencyNodeTargetIdentifier=net48
+
+[commandLineArguments]
+/noconfig
+/unsafe-
+/checked-
+/nowarn:1701,1702,1701,1702
+/fullpaths
+/nostdlib+
+/errorreport:prompt
+/warn:4
+/define:TRACE;DEBUG;NETFRAMEWORK;NET48;NET20_OR_GREATER;NET30_OR_GREATER;NET35_OR_GREATER;NET40_OR_GREATER;NET45_OR_GREATER;NET451_OR_GREATER;NET452_OR_GREATER;NET46_OR_GREATER;NET461_OR_GREATER;NET462_OR_GREATER;NET47_OR_GREATER;NET471_OR_GREATER;NET472_OR_GREATER;NET48_OR_GREATER
+/highentropyva+
+/debug+
+/debug:portable
+/filealign:512
+/optimize-
+/out:obj\Debug\net48\DRIT.Mail.Pst.UnitTest.dll
+/subsystemversion:6.00
+/target:library
+/warnaserror-
+/utf8output
+/deterministic+
+/langversion:7.3
+/warnaserror+:NU1605
+
+[sourceFiles]
+Algorithms/
+ CLZFTests.cs
+ CompressibleEncoderTests.cs
+ CRC32Tests.cs
+ CyclicEncoderTests.cs
+ DecodingStreamTests.cs
+ PermutativeAndCyclicEncodingTests.cs
+API/
+ AddressTests.cs
+ AppointmentTests.cs
+ AttachmentTests.cs
+ BodyFormatTests.cs
+ BusinessCardFieldInfoLabelFormatTests.cs
+ BusinessCardFieldInfoTextFormat.cs
+ Calendar/
+  AppointmentUnsendableRecipientsTests.cs
+  ChangeHighlightFlagsTests.cs
+  PidLidTimeZoneTests.cs
+  RecipientFlagsTests.cs
+ ContactTests.cs
+ EmailMessageTests.cs
+ FolderTests.cs
+ MapiContactAddressTests.cs
+ MapiContactHomeAddressTests.cs
+ MapiContactOtherAddressTests.cs
+ MapiContactWorkAddressTests.cs
+ MeetingTests.cs
+ MessageStoreTests.cs
+ MessageStoreValidatorTests.cs
+ MessageTests.cs
+ PstAttachmentListTests.cs
+ RecipientTests.cs
+ ReminderTests.cs
+ TaskTests.cs
+ UIntDateTimeListAdapterTests.cs
+BTPageTests.cs
+DataTreeTests.cs
+Folders/
+ CompositeFolderTests.cs
+ FolderAssociatedContentsTableTests.cs
+ FolderHierarchyTests.cs
+HexTextDisplayByteArrayReader.cs
+LTPLayer/BTreeOnHeap/
+ BTHHeaderTests.cs
+ BTreeOnHeapTests.cs
+LTPLayer/HeapOnNode/
+ HeapOnNodeBitmapHeaderBitOffsetTests.cs
+ HeapOnNodeBitmapHeaderTests.cs
+ HeapOnNodeBlockPageMapTests.cs
+ HeapOnNodeBlockTests.cs
+ HeapOnNodeHeaderTests.cs
+ HeapOnNodePageHeaderTests.cs
+ HeapOnNodeTests.cs
+ SingleBlockHeapOnNodeTests.cs
+LTPLayer/PropertyContext/
+ PCBTHRecordTests.cs
+ SingleBlockPropertyContextStorage.cs
+ SingleBlockPropertyContextTests.cs
+ UnicodePropertyContextTests.cs
+LTPLayer/
+ SampleTCTests.cs
+ SingleBlockHeapOnNode.cs
+ SingleBlockPstTableContext.cs
+ TableContext/
+  TableContextColumnsTests.cs
+  TableContextTests.cs
+  TableRowTests.cs
+  TCINFOTests.cs
+  TCOLDESCTests.cs
+MessagingLayer/
+ AbstractPropertyContextMapiPropertyReaderWriterTests.cs
+ AttachmentTableTests.cs
+ OutgoingQueueTableContextRowTests.cs
+ PstContactTests.cs
+ PstMapiAppointmentTests.cs
+ PstMapiTaskTests.cs
+ PstMessageStoreTests.cs
+ PstNodeAttachmentListTests.cs
+ RecipientTableTests.cs
+NamePropertyLookup/
+ AbstractNamePropertyLookupMapTests.cs
+ UnicodePstNamePropertyLookupMapTests.cs
+NDBLayer/
+ AnsiNodeDatabaseTests.cs
+ AnsiNodeTests.cs
+ Blocks/
+  AnsiBlockTrailerTests.cs
+  AnsiSIBlockTests.cs
+  AnsiSLBlockTests.cs
+  AnsiXBlockTests.cs
+  AnsiXXBlockTests.cs
+  Unicode4KBlockTrailerTests.cs
+  Unicode4kXBlockTests.cs
+  UnicodeBlockTrailerTests.cs
+  UnicodeSIBlockTests.cs
+  UnicodeSLBlockTests.cs
+  UnicodeXBlockTests.cs
+  UnicodeXXBlockTests.cs
+ BtPagesManagerTests.cs
+ DataStructures/
+  NodeIDTests.cs
+  UnicodeBlockIDTests.cs
+ NodeDatabaseValidatorTests.cs
+ Pages/
+  AnsiPAGETRAILERTests.cs
+  BTrees/
+   AnsiBBTEntryTests.cs
+   AnsiBBTPageTests.cs
+   AnsiBTEntryTests.cs
+   AnsiBTPageTests.cs
+   AnsiNbtEntryTests.cs
+   AnsiNBTPageTests.cs
+   Unicode4kBBTPageTests.cs
+   Unicode4kBTPageTests.cs
+   Unicode4kNBTPageTests.cs
+   UnicodeBBTEntryTests.cs
+   UnicodeBBTPageTests.cs
+   UnicodeBTEntryTests.cs
+   UnicodeBTPageTests.cs
+   UnicodeNbtEntryTests.cs
+   UnicodeNBTPageTests.cs
+  Unicode4kPAGETRAILERTests.cs
+  UnicodePAGETRAILERTests.cs
+ SpecialInternalNidTests.cs
+ Unicode4kNodeDatabaseTests.cs
+ UnicodeNodeDatabaseTests.cs
+ UnicodeNodeTests.cs
+obj/Debug/net48/.NETFramework,Version=v4.8.AssemblyAttributes.cs
+PhysicalLayout/
+ AllocationValidatorTests.cs
+ CrcValidatorTests.cs
+Primitives/HeapIDTests.cs
+Properties/AssemblyInfo.cs
+Pst/
+ AnsiAMapPageTests.cs
+ AnsiDensityListTests.cs
+ BlockAllocationTests.cs
+ DensityListPageEntryTests.cs
+ FMapTests.cs
+ Header/
+  AnsiHeaderTests.cs
+  CommonHeaderValidatorTests.cs
+  UnicodeHeaderTests.cs
+ NdbLayerPstClonerTests.cs
+ PageAllocationTests.cs
+ Structures/PstEntryIdTests.cs
+ StubAllocator.cs
+ UnicodeAllocatorTests.cs
+ UnicodeAMapPageTests.cs
+ UnicodeAMapTests.cs
+ UnicodeDensityListTests.cs
+ UnicodeFMapPageTests.cs
+ UnicodePMapPageTests.cs
+ UnicodePMapTests.cs
+SampleHeaderTests.cs
+Shared/Bytes/
+ BitArrayExtensionsTests.cs
+ BitHelperTests.cs
+ BitInfoTests.cs
+ BitManipulationTests.cs
+Shared/Collections/
+ ArrayExtensionsTests.cs
+ TreeNodeTests.cs
+Shared/
+ Encodings/HexConversionTests.cs
+ IntRangeTests.cs
+ IO/
+  BinaryReaderExtensionsTests.cs
+  BinaryWriterExtensionsTests.cs
+  BoundStreamTests.cs
+  ChainedStreamTests.cs
+ Linq/IEnumerableExtensionsTests.cs
+ Security/Md5HasherTests.cs
+SLBlockTests.cs
+
+[metadataReferences]
+../Debug/netstandard2.0/DRIT.Mail.dll
+<NETFXREF>/v4.8/
+ Facades/netstandard.dll
+ mscorlib.dll
+ System.Core.dll
+ System.Data.dll
+ System.dll
+ System.Drawing.dll
+ System.IO.Compression.FileSystem.dll
+ System.Numerics.dll
+ System.Runtime.Serialization.dll
+ System.Xml.dll
+ System.Xml.Linq.dll
+
+[analyzerConfigFiles]
+obj/Debug/net48/DRIT.Mail.Pst.UnitTest.GeneratedMSBuildEditorConfig.editorconfig

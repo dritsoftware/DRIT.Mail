@@ -1,0 +1,21 @@
+From sender@example.com Thu Feb 22 17:39:32 +0000 2018
+Content-Type: text/plain; charset=utf-8
+Date: Thu, 22 Feb 2018 18:39:32 +0100
+From: sender@example.com
+To: receiver@example.com
+Subject: mboxcl2 sample
+MIME-Version: 1.0
+Content-Length: 37
+
+>From quoted body line
+Normal line
+
+From sender2@example.com Thu Feb 22 17:40:00 +0000 2018
+Content-Type: text/plain; charset=utf-8
+Date: Thu, 22 Feb 2018 18:40:00 +0100
+From: sender2@example.com
+To: receiver@example.com
+Subject: second message
+MIME-Version: 1.0
+
+Second message body

@@ -1,0 +1,49 @@
+From sender@example.com 2018-02-22T17:39:32Z
+Date: Thu, 22 Feb 2018 18:39:32 +0100
+Subject: Message collection example
+From: sender@example.com
+To: receiver@example.com
+X-Unsent: 1
+Content-Type: text/plain
+Content-Transfer-Encoding: 7bit
+
+Hi! This message was created and saved with GemBox.Email.NET component.
+
+
+From sender2@example.com 2018-02-22T17:39:32Z
+Date: Thu, 22 Feb 2018 18:39:32 +0100
+Subject: Second message collection example
+From: Sender2 <sender2@example.com>
+To: First receiver <first.receiver@example.com>
+Cc: Carbon Copy receiver <carbon.copy@example.com>
+X-Unsent: 1
+Content-Type: multipart/alternative; boundary="ng,xMz,TNEbk3hi"
+
+
+--ng,xMz,TNEbk3hi
+Content-Type: text/plain
+Content-Transfer-Encoding: quoted-printable
+
+Hi! This is the second message that was created and saved with GemBox.Email=
+ .NET component
+
+--ng,xMz,TNEbk3hi
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+<html><body><p>Hi!<br/><br/>This is the second message that was created and=
+ saved with <b>GemBox.Email .NET component</b>.<br/>More info can be found =
+at <a href=3D"http://www.gemboxsoftware.com/">GemBox Software website</a>.<=
+br/><br/>Regards,<br/>GemBox</p></body></html>
+
+--ng,xMz,TNEbk3hi--
+
+From sender@example.com 2026-07-20T19:28:48Z
+Subject: Test email message with a text body
+From: sender@example.com
+To: receiver@example.com
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 7bit
+
+This is a test message with a text body.
+

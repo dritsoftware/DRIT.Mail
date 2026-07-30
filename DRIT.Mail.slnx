@@ -1,0 +1,5 @@
+﻿<Solution>
+  <Project Path="DRIT.Mail.Examples.Mbox/DRIT.Mail.Examples.Mbox.csproj" />
+  <Project Path="DRIT.Mail.UnitTest/DRIT.Mail.UnitTest.csproj" />
+  <Project Path="DRIT.Mail/DRIT.Mail.csproj" />
+</Solution>

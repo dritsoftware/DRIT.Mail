@@ -1,0 +1,11 @@
+From sender@example.com Thu Feb 22 17:39:32 +0000 2018
+Content-Type: text/plain; charset=utf-8
+Date: Thu, 22 Feb 2018 18:39:32 +0100
+From: sender@example.com
+To: receiver@example.com
+Subject: mboxo sample
+MIME-Version: 1.0
+
+>From someone in the body (mboxo quoted)
+Normal line
+>Not a From line
