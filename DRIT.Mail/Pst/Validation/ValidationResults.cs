@@ -178,12 +178,6 @@
         /// <summary>
         ///     Records a fully-specified validation issue.
         /// </summary>
-        /// <param name="severity">The severity of the issue.</param>
-        /// <param name="layer">The PST layer where the issue was detected.</param>
-        /// <param name="component">The component that detected the issue.</param>
-        /// <param name="message">A human-readable description of the issue.</param>
-        /// <param name="offset">The byte offset in the PST file, if known.</param>
-        /// <param name="nodeId">The node or block identifier (NID/BID), if known.</param>
         public void AddIssue(ValidationSeverity severity, string layer, string component,
             string message, long? offset, long? nodeId)
         {

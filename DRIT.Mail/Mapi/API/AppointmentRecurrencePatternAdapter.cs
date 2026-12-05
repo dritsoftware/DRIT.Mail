@@ -3,7 +3,7 @@ namespace DRIT.Mail.Mapi.API
     using DRIT.Mail.Mapi.Structures.OXOCAL;
 
     /// <summary>
-    /// Represents the AppointmentRecurrencePatternAdapter class.
+    /// Provides appointment recurrence pattern adapter functionality.
     /// </summary>
     public class AppointmentRecurrencePatternAdapter
     {
@@ -16,6 +16,7 @@ namespace DRIT.Mail.Mapi.API
         /// <summary>
         /// Initializes a new instance of the <see cref="AppointmentRecurrencePatternAdapter"/> class.
         /// </summary>
+        /// <param name="appointmentRecurrencePattern">The appointment recurrence pattern used by the operation.</param>
         internal AppointmentRecurrencePatternAdapter(AppointmentRecurrencePattern appointmentRecurrencePattern)
         {
             this._appointmentRecurrencePattern = appointmentRecurrencePattern;
@@ -31,7 +32,7 @@ namespace DRIT.Mail.Mapi.API
         }
 
         /// <summary>
-        /// The RecurrencePatternStructureAdapter method.
+        /// Gets or sets the recurrence pattern structure adapter value.
         /// </summary>
         internal RecurrencePatternStructureAdapter RecurrencePatternStructureAdapter
         {

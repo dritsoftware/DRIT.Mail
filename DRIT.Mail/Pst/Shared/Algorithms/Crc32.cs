@@ -27,6 +27,7 @@
         private static readonly uint[][] _tables = BuildTables();
 
         /// <summary>Computes the CRC-32 of <paramref name="data"/>.</summary>
+        /// <param name="data">The data to process.</param>
         internal static uint Compute(byte[] data)
         {
             if (data == null) throw new ArgumentNullException("data");
@@ -34,6 +35,9 @@
         }
 
         /// <summary>Computes the CRC-32 of a slice of <paramref name="data"/>.</summary>
+        /// <param name="data">The data to process.</param>
+        /// <param name="offset">The offset within the data.</param>
+        /// <param name="count">The count value.</param>
         internal static uint Compute(byte[] data, int offset, int count)
         {
             if (data == null) throw new ArgumentNullException("data");
@@ -46,6 +50,7 @@
         /// Reads <paramref name="stream"/> from its current position to the end
         /// and computes its CRC-32.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         internal static uint Compute(Stream stream)
         {
             if (stream == null) throw new ArgumentNullException("stream");

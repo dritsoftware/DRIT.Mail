@@ -56,6 +56,9 @@
             set
             {
                 this.cb = Convert.ToUInt16(value);
+
+                // The data is stored as it is (not compressed), so the size it has after inflating is the same.
+                this.UncompressedBlockDataSize = this.cb;
             }
         }
 
@@ -76,7 +79,7 @@
         {
             get
             {
-                return Convert.ToInt32(this.dwCRC);
+                return Convert.ToInt64(this.dwCRC);
             }
 
             set

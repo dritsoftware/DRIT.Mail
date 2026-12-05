@@ -24,6 +24,7 @@ namespace DRIT.Mail.Rfc.Crypto.Asn1
         /// <summary>
         ///     Writes a BOOLEAN.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         public void WriteBoolean(bool value)
         {
             this.WriteTlv((byte)AsnUniversalTag.Boolean, value ? new byte[] { 0xFF } : new byte[] { 0x00 });
@@ -32,6 +33,7 @@ namespace DRIT.Mail.Rfc.Crypto.Asn1
         /// <summary>
         ///     Writes a 32-bit signed INTEGER.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         public void WriteInt32(int value)
         {
             byte[] encoded = EncodeInt32(value);
@@ -42,6 +44,7 @@ namespace DRIT.Mail.Rfc.Crypto.Asn1
         ///     Writes an INTEGER from big-endian bytes. A leading 0x00 byte is added when
         ///     needed to keep the value positive (per DER).
         /// </summary>
+        /// <param name="bigEndianValue">The big endian value used by the operation.</param>
         public void WriteInteger(byte[] bigEndianValue)
         {
             if (bigEndianValue == null)
@@ -70,6 +73,7 @@ namespace DRIT.Mail.Rfc.Crypto.Asn1
         /// <summary>
         ///     Writes an OCTET STRING.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         public void WriteOctetString(byte[] value)
         {
             if (value == null)
@@ -83,6 +87,8 @@ namespace DRIT.Mail.Rfc.Crypto.Asn1
         /// <summary>
         ///     Writes a BIT STRING with the given content bytes and unused-bits count.
         /// </summary>
+        /// <param name="value">The value to process.</param>
+        /// <param name="unusedBits">The unused bits used by the operation.</param>
         public void WriteBitString(byte[] value, int unusedBits = 0)
         {
             if (value == null)
@@ -113,6 +119,7 @@ namespace DRIT.Mail.Rfc.Crypto.Asn1
         /// <summary>
         ///     Writes an OBJECT IDENTIFIER from a dotted-decimal string.
         /// </summary>
+        /// <param name="oid">The oid identifier.</param>
         public void WriteOid(string oid)
         {
             byte[] content = OidEncoder.Encode(oid);
@@ -122,6 +129,7 @@ namespace DRIT.Mail.Rfc.Crypto.Asn1
         /// <summary>
         ///     Writes a UTF8String.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         public void WriteUtf8String(string value)
         {
             if (value == null)
@@ -135,6 +143,7 @@ namespace DRIT.Mail.Rfc.Crypto.Asn1
         /// <summary>
         ///     Writes a PrintableString.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         public void WritePrintableString(string value)
         {
             if (value == null)
@@ -148,6 +157,7 @@ namespace DRIT.Mail.Rfc.Crypto.Asn1
         /// <summary>
         ///     Writes an IA5String.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         public void WriteIa5String(string value)
         {
             if (value == null)
@@ -161,6 +171,7 @@ namespace DRIT.Mail.Rfc.Crypto.Asn1
         /// <summary>
         ///     Writes a UTCTime. The value must be UTC and within the year range 1950–2049.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         public void WriteUtcTime(DateTime value)
         {
             if (value.Kind != DateTimeKind.Utc)
@@ -182,6 +193,7 @@ namespace DRIT.Mail.Rfc.Crypto.Asn1
         /// <summary>
         ///     Writes a GeneralizedTime. The value must be UTC and at year 2050 or later.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         public void WriteGeneralizedTime(DateTime value)
         {
             if (value.Kind != DateTimeKind.Utc)
@@ -201,6 +213,7 @@ namespace DRIT.Mail.Rfc.Crypto.Asn1
         /// <summary>
         ///     Writes a SEQUENCE, invoking <paramref name="content"/> to populate the body.
         /// </summary>
+        /// <param name="content">Specifies the content value.</param>
         public void WriteSequence(Action<AsnWriter> content)
         {
             this.WriteConstructed((byte)AsnUniversalTag.Sequence, content);
@@ -211,6 +224,7 @@ namespace DRIT.Mail.Rfc.Crypto.Asn1
         ///     requires SET elements to be sorted by tag; the caller is responsible for
         ///     ordering.
         /// </summary>
+        /// <param name="content">Specifies the content value.</param>
         public void WriteSet(Action<AsnWriter> content)
         {
             this.WriteConstructed((byte)AsnUniversalTag.Set, content);
@@ -220,6 +234,8 @@ namespace DRIT.Mail.Rfc.Crypto.Asn1
         ///     Writes an EXPLICIT context-tagged element <c>[tag]</c> wrapping the content
         ///     produced by the callback.
         /// </summary>
+        /// <param name="tag">Specifies the tag value.</param>
+        /// <param name="content">Specifies the content value.</param>
         public void WriteExplicit(byte tag, Action<AsnWriter> content)
         {
             byte tagByte = (byte)(0xA0 | (tag & 0x1F));
@@ -230,6 +246,8 @@ namespace DRIT.Mail.Rfc.Crypto.Asn1
         ///     Writes an IMPLICIT context-tagged element using pre-encoded content bytes
         ///     (already including the inner length+value, but not the implicit tag).
         /// </summary>
+        /// <param name="tag">Specifies the tag value.</param>
+        /// <param name="content">Specifies the content value.</param>
         public void WriteImplicit(byte tag, byte[] content)
         {
             if (content == null)
@@ -245,6 +263,8 @@ namespace DRIT.Mail.Rfc.Crypto.Asn1
         ///     Writes a constructed IMPLICIT context-tagged element using pre-encoded content
         ///     bytes. The constructed bit is set on the tag (0xA0 | tag).
         /// </summary>
+        /// <param name="tag">Specifies the tag value.</param>
+        /// <param name="content">Specifies the content value.</param>
         public void WriteImplicitConstructed(byte tag, byte[] content)
         {
             if (content == null)
@@ -259,6 +279,7 @@ namespace DRIT.Mail.Rfc.Crypto.Asn1
         /// <summary>
         ///     Writes a pre-encoded TLV (tag + length + content) verbatim.
         /// </summary>
+        /// <param name="tlv">Specifies the tlv value.</param>
         public void WriteEncoded(byte[] tlv)
         {
             if (tlv == null)

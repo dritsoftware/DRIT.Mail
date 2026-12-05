@@ -1,4 +1,4 @@
-﻿namespace DRIT.Mail.Rfc.Pop3.Auth
+namespace DRIT.Mail.Rfc.Pop3.Auth
 {
     using System;
     using System.Collections.Generic;
@@ -32,11 +32,12 @@
         /// <summary>
         ///     Authenticates using the most appropriate mechanism available.
         /// </summary>
-        /// <param name="options">The client options.</param>
-        /// <param name="capabilities">The server capabilities.</param>
         /// <param name="apopTimestamp">
         ///     The APOP timestamp from the server greeting, or null.
         /// </param>
+        /// <param name="transport">Specifies the transport value.</param>
+        /// <param name="options">The options controlling the operation.</param>
+        /// <param name="capabilities">Specifies the capabilities value.</param>
         public static void Authenticate(
             ITextProtocolTransport transport,
             Pop3ClientOptions options,
@@ -60,6 +61,13 @@
 
             if (options.OAuth2Token != null)
             {
+                if (!transport.IsEncrypted && RefusesCleartext(options))
+                {
+                    throw new Pop3AuthenticationException(
+                        "XOAUTH2 sends the access token in clear text and cannot be used over an unencrypted " +
+                        "connection (set AllowInsecureAuthentication to allow it).");
+                }
+
                 AuthenticateXOAuth2(transport, options.OAuth2Token, capabilities);
                 return;
             }
@@ -102,8 +110,13 @@
             AuthenticateUserPass(
                 transport,
                 options.Credentials,
-                options.RequireEncryption,
+                RefusesCleartext(options),
                 transport.IsEncrypted);
+        }
+
+        private static bool RefusesCleartext(Pop3ClientOptions options)
+        {
+            return options.RequireEncryption || !options.AllowInsecureAuthentication;
         }
 
         private static bool HasSupportedCredentialMechanism(Pop3ServerCapabilities capabilities)
@@ -132,7 +145,7 @@
                 serverMechanisms,
                 options.PreferredAuth,
                 transport.IsEncrypted,
-                options.RequireEncryption,
+                RefusesCleartext(options),
                 msg => new Pop3AuthenticationException(msg));
 
             switch (mechanism)
@@ -312,7 +325,7 @@
             {
                 throw new Pop3AuthenticationException(
                     "USER/PASS transmits credentials in cleartext and cannot be " +
-                    "used over an unencrypted connection (RequireEncryption is set).");
+                    "used over an unencrypted connection (set AllowInsecureAuthentication to allow it).");
             }
 
             transport.Write(Pop3CommandFormatter.User(credentials.UserName));
@@ -354,6 +367,11 @@
 
         private static byte[] BuildPlainPayload(SaslCredentials credentials)
         {
+            if (credentials.UserName.IndexOf('\0') >= 0 || credentials.Password.IndexOf('\0') >= 0)
+            {
+                throw new ArgumentException("The user name and the password of PLAIN must not contain NUL.");
+            }
+
             byte[] userBytes = Encoding.UTF8.GetBytes(credentials.UserName);
             byte[] passBytes = Encoding.UTF8.GetBytes(credentials.Password);
             var payload = new byte[userBytes.Length + passBytes.Length + 2];

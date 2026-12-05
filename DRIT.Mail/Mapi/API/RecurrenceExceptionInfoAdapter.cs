@@ -5,7 +5,7 @@ namespace DRIT.Mail.Mapi.API
     using DRIT.Mail.Pst.Shared.Date;
 
     /// <summary>
-    /// Represents the RecurrenceExceptionInfoAdapter class.
+    /// Provides recurrence exception info adapter functionality.
     /// </summary>
     public class RecurrenceExceptionInfoAdapter
     {
@@ -14,13 +14,14 @@ namespace DRIT.Mail.Mapi.API
         /// <summary>
         /// Initializes a new instance of the <see cref="RecurrenceExceptionInfoAdapter"/> class.
         /// </summary>
+        /// <param name="exceptionInfo">The exception info used by the operation.</param>
         internal RecurrenceExceptionInfoAdapter(ExceptionInfo exceptionInfo)
         {
             this._exceptionInfo = exceptionInfo;
         }
 
         /// <summary>
-        /// The OriginalStartDate method.
+        /// Gets or sets the original start date value.
         /// </summary>
         public DateTime OriginalStartDate
         {
@@ -36,7 +37,7 @@ namespace DRIT.Mail.Mapi.API
         }
 
         /// <summary>
-        /// The StartDateTime method.
+        /// Gets or sets the start date time value.
         /// </summary>
         public DateTime StartDateTime
         {
@@ -52,7 +53,7 @@ namespace DRIT.Mail.Mapi.API
         }
 
         /// <summary>
-        /// The EndDate method.
+        /// Gets or sets the end date value.
         /// </summary>
         public DateTime EndDate
         {

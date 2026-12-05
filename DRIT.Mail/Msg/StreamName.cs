@@ -6,36 +6,59 @@ namespace DRIT.Mail.Msg
     using DRIT.Mail.Mapi.Property;
 
     /// <summary>
-    /// Represents the StreamName class.
+    /// Provides stream name functionality.
     /// </summary>
     internal class StreamName
     {
         internal const string PropertyStorageNamePrefix = "__substg1.0_";
 
         /// <summary>
-        /// The PropertyType method.
+        /// Stores the property type value used by this type.
         /// </summary>
         public PropertyType PropertyType;
 
         /// <summary>
-        /// The PropertyIdentifier method.
+        /// Stores the property identifier value used by this type.
         /// </summary>
         public ushort PropertyIdentifier;
 
         /// <summary>
-        /// The IsPropertyValueStream method.
+        /// Processes the is property value stream data.
         /// </summary>
+        /// <param name="storageName">The storage name used by the operation.</param>
         public static bool IsPropertyValueStream(string storageName)
         {
-            if (storageName.StartsWith(StreamName.PropertyStorageNamePrefix))
+            // "__substg1.0_" and the 8 hexadecimal digits of the tag, and for the value of a multi-valued property "-" and the
+            // 8 digits of its position.
+            if (storageName == null || !storageName.StartsWith(StreamName.PropertyStorageNamePrefix, System.StringComparison.Ordinal))
             {
-                return true;
+                return false;
             }
-            return false;
+
+            if (storageName.Length == 20)
+            {
+                return IsHexadecimal(storageName, 12, 8);
+            }
+
+            return storageName.Length == 29 && storageName[20] == '-' && IsHexadecimal(storageName, 12, 8) && IsHexadecimal(storageName, 21, 8);
+        }
+
+        private static bool IsHexadecimal(string text, int start, int count)
+        {
+            for (int i = start; i < start + count; i++)
+            {
+                char c = text[i];
+                if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')))
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         /// <summary>
-        /// The Name method.
+        /// Gets or sets the name value.
         /// </summary>
         public string Name
         {
@@ -47,8 +70,9 @@ namespace DRIT.Mail.Msg
         }
 
         /// <summary>
-        /// The Parse method.
+        /// Processes the parse data.
         /// </summary>
+        /// <param name="storageName">The storage name used by the operation.</param>
         public static StreamName Parse(string storageName)
         {
             var propertyTag = storageName.Substring(12, 8);

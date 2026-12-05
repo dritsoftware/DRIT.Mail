@@ -109,7 +109,7 @@ namespace DRIT.Mail.Rfc.Imap.UnitTest
         {
             var cmd = ImapCommandFormatter.Fetch(
                 ImapMessageSet.Single(1), ImapFetchOptions.All);
-            Assert.AreEqual("FETCH 1 ENVELOPE FLAGS INTERNALDATE UID RFC822.SIZE", cmd.Text);
+            Assert.AreEqual("FETCH 1 (ENVELOPE FLAGS INTERNALDATE UID RFC822.SIZE)", cmd.Text);
         }
 
         [TestMethod]
@@ -117,7 +117,7 @@ namespace DRIT.Mail.Rfc.Imap.UnitTest
         {
             var cmd = ImapCommandFormatter.Fetch(
                 ImapMessageSet.FromUids(new long[] { 1, 2 }), ImapFetchOptions.Uid | ImapFetchOptions.Flags);
-            Assert.AreEqual("UID FETCH 1:2 FLAGS UID", cmd.Text);
+            Assert.AreEqual("UID FETCH 1:2 (FLAGS UID)", cmd.Text);
         }
 
         [TestMethod]

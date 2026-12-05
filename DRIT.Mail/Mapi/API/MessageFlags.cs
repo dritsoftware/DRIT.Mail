@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 namespace DRIT.Mail.Mapi.API
 {
     /// <summary>
-    /// Represents the MessageFlags class.
+    /// Provides message flags functionality.
     /// </summary>
     public class MessageFlags
     {
@@ -16,13 +16,14 @@ namespace DRIT.Mail.Mapi.API
         /// <summary>
         /// Initializes a new instance of the <see cref="MessageFlags"/> class.
         /// </summary>
+        /// <param name="mapiMessage">The mapi message used by the operation.</param>
         public MessageFlags(MapiMessage mapiMessage)
         {
             this._mapiMessage = mapiMessage;
         }
 
         /// <summary>
-        /// The HasAttachments method.
+        /// Gets a value indicating whether this object has attachments.
         /// </summary>
         public bool HasAttachments
         {

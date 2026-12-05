@@ -67,7 +67,7 @@ namespace DRIT.Mail.Pst.MessagingLayer
         }
 
         /// <summary>
-        ///   Gets or sets the LTP Row ID.  
+        ///   Gets or sets the ltp row id value.
         /// </summary>
         public int? LtpRowId
         {

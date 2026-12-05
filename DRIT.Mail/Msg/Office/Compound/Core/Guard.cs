@@ -11,6 +11,9 @@ namespace DRIT.Mail.Msg.Office.Compound.Core
         /// Throws <see cref="CompoundException"/> with <see cref="CompoundErrorCode.InvalidArgument"/>
         /// if <paramref name="condition"/> is false.
         /// </summary>
+        /// <param name="condition">Specifies the condition value.</param>
+        /// <param name="parameterName">The parameter name used by the operation.</param>
+        /// <param name="message">The message to process.</param>
         internal static void Requires(bool condition, string parameterName, string message)
         {
             if (!condition)
@@ -20,6 +23,8 @@ namespace DRIT.Mail.Msg.Office.Compound.Core
         /// <summary>
         /// Throws <see cref="ArgumentNullException"/> if <paramref name="value"/> is null.
         /// </summary>
+        /// <param name="value">The value to process.</param>
+        /// <param name="parameterName">The parameter name used by the operation.</param>
         internal static void NotNull(object? value, string parameterName)
         {
             if (value == null)
@@ -29,6 +34,8 @@ namespace DRIT.Mail.Msg.Office.Compound.Core
         /// <summary>
         /// Throws <see cref="ArgumentOutOfRangeException"/> if <paramref name="value"/> is negative.
         /// </summary>
+        /// <param name="value">The value to process.</param>
+        /// <param name="parameterName">The parameter name used by the operation.</param>
         internal static void NotNegative(int value, string parameterName)
         {
             if (value < 0)
@@ -38,6 +45,8 @@ namespace DRIT.Mail.Msg.Office.Compound.Core
         /// <summary>
         /// Throws <see cref="ArgumentOutOfRangeException"/> if <paramref name="value"/> is negative.
         /// </summary>
+        /// <param name="value">The value to process.</param>
+        /// <param name="parameterName">The parameter name used by the operation.</param>
         internal static void NotNegative(long value, string parameterName)
         {
             if (value < 0)
@@ -48,6 +57,8 @@ namespace DRIT.Mail.Msg.Office.Compound.Core
         /// Throws <see cref="CompoundException"/> with <see cref="CompoundErrorCode.CorruptedState"/>
         /// if <paramref name="condition"/> is false.
         /// </summary>
+        /// <param name="condition">Specifies the condition value.</param>
+        /// <param name="message">The message to process.</param>
         internal static void AssertState(bool condition, string message)
         {
             if (!condition)

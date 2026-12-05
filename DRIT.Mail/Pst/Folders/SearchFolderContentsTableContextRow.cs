@@ -73,7 +73,7 @@ namespace DRIT.Mail.Pst.Folders
         }
 
         /// <summary>
-        ///     Gets or sets the importance.
+        ///     Gets or sets the importance value.
         /// </summary>
         public int? Importance
         {
@@ -118,7 +118,7 @@ namespace DRIT.Mail.Pst.Folders
         }
 
         /// <summary>
-        ///   Gets or sets the LTP Row ID.  
+        ///   Gets or sets the ltp row id value.
         /// </summary>
         public int? LtpRowId
         {
@@ -151,7 +151,7 @@ namespace DRIT.Mail.Pst.Folders
 
 
         /// <summary>
-        ///     Gets or sets the message class.
+        ///     Gets or sets the message class value.
         /// </summary>
         public string MessageClass
         {
@@ -412,7 +412,7 @@ namespace DRIT.Mail.Pst.Folders
         }
 
         /// <summary>
-        ///     Gets or sets the sensitivity.
+        ///     Gets or sets the sensitivity value.
         /// </summary>
         public int? Sensitivity
         {
@@ -428,7 +428,7 @@ namespace DRIT.Mail.Pst.Folders
         }
 
         /// <summary>
-        ///     Gets or sets the subject.
+        ///     Gets or sets the subject value.
         /// </summary>
         public string Subject
         {

@@ -5,13 +5,15 @@ namespace DRIT.Mail.Mapi
     using DRIT.Mail.Mapi.Property;
 
     /// <summary>
-    /// Represents the MapiMeetingRequest class.
+    /// Provides mapi meeting request functionality.
     /// </summary>
     public class MapiMeetingRequest : MapiMessage
     {
         /// <summary>
         /// Initializes a new instance of the <see cref="MapiMeetingRequest"/> class.
         /// </summary>
+        /// <param name="mapiPropertyReader">The mapi property reader used by the operation.</param>
+        /// <param name="mapiPropertyWriter">The mapi property writer used by the operation.</param>
         internal MapiMeetingRequest(IMapiPropertyReader mapiPropertyReader, IMapiPropertyWriter mapiPropertyWriter)
             : base(mapiPropertyReader, mapiPropertyWriter)
         {
@@ -53,12 +55,12 @@ namespace DRIT.Mail.Mapi
         {
             get
             {
-                return this.GetNullableInteger32(PropertySetIdentifier.Meeting, Constants.PidLidChangeHighlight);
+                return this.GetNullableInteger32(PropertySetIdentifier.Appointment, Constants.PidLidChangeHighlight);
             }
 
             set
             {
-                this.SetInteger32(PropertySetIdentifier.Meeting, Constants.PidLidChangeHighlight, value);
+                this.SetInteger32(PropertySetIdentifier.Appointment, Constants.PidLidChangeHighlight, value);
             }
         }
 
@@ -76,12 +78,12 @@ namespace DRIT.Mail.Mapi
         {
             get
             {
-                return this.GetNullableBoolean(PropertySetIdentifier.Meeting, Constants.PidLidForwardInstance);
+                return this.GetNullableBoolean(PropertySetIdentifier.Appointment, Constants.PidLidForwardInstance);
             }
 
             set
             {
-                this.SetBoolean(PropertySetIdentifier.Meeting, Constants.PidLidForwardInstance, value);
+                this.SetBoolean(PropertySetIdentifier.Appointment, Constants.PidLidForwardInstance, value);
             }
         }
 
@@ -99,12 +101,12 @@ namespace DRIT.Mail.Mapi
         {
             get
             {
-                return this.GetNullableInteger32(PropertySetIdentifier.Meeting, Constants.PidLidIntendedBusyStatus);
+                return this.GetNullableInteger32(PropertySetIdentifier.Appointment, Constants.PidLidIntendedBusyStatus);
             }
 
             set
             {
-                this.SetInteger32(PropertySetIdentifier.Meeting, Constants.PidLidIntendedBusyStatus, value);
+                this.SetInteger32(PropertySetIdentifier.Appointment, Constants.PidLidIntendedBusyStatus, value);
             }
         }
 

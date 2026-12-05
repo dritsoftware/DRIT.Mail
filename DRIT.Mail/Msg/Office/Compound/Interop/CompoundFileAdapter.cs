@@ -15,13 +15,23 @@ namespace DRIT.Mail.Msg.Office.Compound.Interop
         private readonly Stream _stream;
         private readonly bool _writable;
         private readonly bool _ownsStream;
+        private readonly string? _savePath;
         private readonly Dictionary<int, byte[]> _pendingWrites = new Dictionary<int, byte[]>();
         private bool _modelDirty;
         private bool _disposed;
         private int _revision;
 
-        internal CompoundFileAdapter(CompoundFileModel model, Stream stream, bool writable = false, bool ownsStream = false)
+        /// <param name="model">What was read from the file.</param>
+        /// <param name="stream">The stream that the file is read from (and written to when there is no path).</param>
+        /// <param name="writable">Whether the file can be saved.</param>
+        /// <param name="ownsStream">Whether the stream is closed with the file.</param>
+        /// <param name="savePath">
+        ///     The path of the file that the content of <paramref name="stream"/> was read from: a file that was loaded by its path is
+        ///     read into memory (and closed), and a save writes the file again, through a temporary file that replaces it.
+        /// </param>
+        internal CompoundFileAdapter(CompoundFileModel model, Stream stream, bool writable = false, bool ownsStream = false, string? savePath = null)
         {
+            _savePath = savePath;
             _model = model ?? throw new ArgumentNullException(nameof(model));
             _stream = stream;
             _writable = writable;
@@ -42,39 +52,211 @@ namespace DRIT.Mail.Msg.Office.Compound.Interop
             if (!_writable || (!_modelDirty && _pendingWrites.Count == 0))
                 return;
 
-            foreach (var kvp in _pendingWrites)
-                _model.StreamData[kvp.Key] = kvp.Value;
-
-            // Rebuild entries, updating stream sizes from pending write data.
-            var newEntries = _model.DirectoryEntries.Select((entry, idx) =>
+            // Step 1: the data of every stream, the ones that were written in this session and the ones that are in the file.
+            // All of it is read before anything is changed: the file is written again as a whole.
+            var reader = new MiniStreamReader(_stream, _model.Header, (int[])_model.Fat, (int[]?)_model.MiniFat, _model.DirectoryEntries);
+            var streamData = new Dictionary<int, byte[]>();
+            var newEntries = new List<DirectoryEntryModel>(_model.DirectoryEntries.Count);
+            for (int i = 0; i < _model.DirectoryEntries.Count; i++)
             {
-                if (_pendingWrites.TryGetValue(idx, out var data))
-                    return new DirectoryEntryModel(entry.Name, entry.NameSize, entry.ObjectType,
-                        entry.Color, entry.LeftSibling, entry.RightSibling, entry.Child,
-                        entry.Clsid, entry.StateBits, entry.CreationTime, entry.ModifiedTime,
-                        entry.StartingSector, data.Length);
-                return entry;
-            }).ToList();
+                var entry = _model.DirectoryEntries[i];
+                if (entry.ObjectType == DirectoryEntryType.Stream)
+                {
+                    byte[]? data;
+                    if (_pendingWrites.TryGetValue(i, out data) || _model.StreamData.TryGetValue(i, out data))
+                    {
+                        entry = new DirectoryEntryModel(entry.Name, entry.NameSize, entry.ObjectType,
+                            entry.Color, entry.LeftSibling, entry.RightSibling, entry.Child,
+                            entry.Clsid, entry.StateBits, entry.CreationTime, entry.ModifiedTime,
+                            entry.StartingSector, data.Length);
+                    }
+                    else if (entry.StreamSize > 0)
+                    {
+                        data = reader.ReadStreamData(entry);
+
+                        // A stream that cannot be read completely is not written as a shorter one.
+                        if (data.Length != entry.StreamSize)
+                            throw new CompoundException(
+                                CompoundErrorCode.CorruptedState,
+                                "The stream '" + entry.Name + "' has " + data.Length + " bytes of the " + entry.StreamSize + " that its entry states; the file is not saved so that its content is not lost.");
+                    }
+                    else
+                    {
+                        data = Array.Empty<byte>();
+                    }
+
+                    streamData[i] = data;
+                }
+
+                newEntries.Add(entry);
+            }
 
             var updatedModel = new CompoundFileModel(
                 _model.Header, _model.Fat, _model.Difat,
                 newEntries, _model.MiniFat, _model.MiniStream);
-            foreach (var kvp in _pendingWrites)
+            foreach (var kvp in streamData)
                 updatedModel.StreamData[kvp.Key] = kvp.Value;
 
-            _stream.SetLength(0);
-            _stream.Position = 0;
-            new CompoundFileWriter().Write(updatedModel, _stream);
+            // Step 2: the whole file in memory, read again and compared with what was meant to be written; the stream
+            // that the file is in is not touched until this has worked.
+            var buffer = new MemoryStream();
+            new CompoundFileWriter().Write(updatedModel, buffer);
+            buffer.Position = 0;
+            var writtenModel = new CompoundFileReader(buffer).Read();
+            var verifier = new MiniStreamReader(buffer, writtenModel.Header, (int[])writtenModel.Fat, (int[]?)writtenModel.MiniFat, writtenModel.DirectoryEntries);
+            for (int i = 0; i < writtenModel.DirectoryEntries.Count; i++)
+            {
+                var written = writtenModel.DirectoryEntries[i];
+                if (written.ObjectType != DirectoryEntryType.Stream)
+                    continue;
+                byte[] expected;
+                if (!streamData.TryGetValue(i, out expected!))
+                    expected = Array.Empty<byte>();
+                byte[] actual = verifier.ReadStreamData(written);
+                if (written.StreamSize != expected.Length || actual.Length != expected.Length || !SameBytes(actual, expected))
+                    throw new CompoundException(
+                        CompoundErrorCode.CorruptedState,
+                        "The stream '" + written.Name + "' does not read back as it was written; the file is not changed.");
+            }
 
-            _stream.Position = 0;
-            _model = new CompoundFileReader(_stream).Read();
+            // Step 3: the file gets the new content.
+            if (_savePath != null)
+            {
+                // A file that was loaded by its path: a temporary file next to it is written and replaces it, so the file is
+                // either the old one or the new one; if this fails nothing has changed (the copy in memory is not touched).
+                WriteFileAtomically(_savePath, buffer);
+                _stream.SetLength(0);
+                _stream.Position = 0;
+                buffer.Position = 0;
+                buffer.WriteTo(_stream);
+            }
+            else
+            {
+                ReplaceStreamContent(buffer);
+            }
+
+            _model = writtenModel;
+            _streamReader = null;
             _pendingWrites.Clear();
             _modelDirty = false;
             _revision++;
         }
 
+        private void ReplaceStreamContent(MemoryStream buffer)
+        {
+            // The stream gets the new content; if that fails the old content is put back.
+            byte[]? original = null;
+            if (_stream.CanSeek && _stream.Length <= MaximumBackupLength)
+            {
+                original = new byte[_stream.Length];
+                _stream.Position = 0;
+                int read = 0;
+                while (read < original.Length)
+                {
+                    int n = _stream.Read(original, read, original.Length - read);
+                    if (n <= 0)
+                        break;
+                    read += n;
+                }
+            }
+
+            try
+            {
+                _stream.SetLength(0);
+                _stream.Position = 0;
+                buffer.Position = 0;
+                buffer.WriteTo(_stream);
+                _stream.Flush();
+            }
+            catch
+            {
+                if (original != null)
+                {
+                    try
+                    {
+                        _stream.SetLength(0);
+                        _stream.Position = 0;
+                        _stream.Write(original, 0, original.Length);
+                        _stream.Flush();
+                    }
+                    catch
+                    {
+                        // The original exception is the one that matters.
+                    }
+                }
+
+                throw;
+            }
+        }
+
+        private static void WriteFileAtomically(string path, MemoryStream content)
+        {
+            string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                using (var file = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                {
+                    content.Position = 0;
+                    content.WriteTo(file);
+                    file.Flush(true);
+                }
+
+                if (File.Exists(path))
+                    File.Replace(temporary, path, null);
+                else
+                    File.Move(temporary, path);
+            }
+            catch
+            {
+                try
+                {
+                    File.Delete(temporary);
+                }
+                catch (IOException)
+                {
+                }
+                catch (UnauthorizedAccessException)
+                {
+                }
+
+                throw;
+            }
+        }
+
+        /// <summary>The largest file that is kept in memory so that it can be put back if writing fails.</summary>
+        private const long MaximumBackupLength = 256L * 1024 * 1024;
+
+        private static bool SameBytes(byte[] a, byte[] b)
+        {
+            if (a.Length != b.Length)
+                return false;
+            for (int i = 0; i < a.Length; i++)
+            {
+                if (a[i] != b[i])
+                    return false;
+            }
+
+            return true;
+        }
+
         internal void TrackWrite(int sid, byte[] data) => _pendingWrites[sid] = data;
         internal CompoundFileModel Model => _model;
+
+        private MiniStreamReader? _streamReader;
+
+        /// <summary>
+        ///     The reader of the streams of the file as it is now. The mini stream, that every small stream is in, is read from the
+        ///     file once and kept until the file is written again.
+        /// </summary>
+        internal MiniStreamReader StreamReader
+        {
+            get
+            {
+                if (_streamReader == null)
+                    _streamReader = new MiniStreamReader(_stream, _model.Header, (int[])_model.Fat, (int[]?)_model.MiniFat, _model.DirectoryEntries);
+                return _streamReader;
+            }
+        }
         internal Stream Stream => _stream;
         internal int Revision => _revision;
 
@@ -83,14 +265,73 @@ namespace DRIT.Mail.Msg.Office.Compound.Interop
             return _pendingWrites.TryGetValue(sid, out data);
         }
 
+        private static void ValidateName(string name)
+        {
+            if (string.IsNullOrEmpty(name) || name.Length > CompoundFileWriter.MaximumNameLength || name.IndexOfAny(new[] { '/', '\\', ':', '!' }) >= 0)
+                throw new CompoundException(
+                    CompoundErrorCode.InvalidName,
+                    "The name '" + name + "' is not a valid name of an entry (1 to 31 characters, none of / \\ : !).");
+        }
+
+        /// <summary>
+        /// Gives the entry named <paramref name="name"/> in the storage at <paramref name="parentSid"/> another name. The entry
+        /// keeps its number and everything in it; the entries of the storage are ordered again by their names.
+        /// </summary>
+        /// <param name="parentSid">The parent sid identifier.</param>
+        /// <param name="name">The name that the entry has.</param>
+        /// <param name="newName">The name that it gets.</param>
+        internal void RenameChildEntry(int parentSid, string name, string newName)
+        {
+            ValidateName(newName);
+            var resolver = new DirectoryTreeResolver(_model.DirectoryEntries);
+            int target = resolver.FindChild(parentSid, name);
+            if (target < 0)
+                throw new CompoundException(CompoundErrorCode.EntryNotFound, "The storage has no entry named '" + name + "'.");
+            int existing = resolver.FindChild(parentSid, newName);
+            if (existing >= 0 && existing != target)
+                throw new CompoundException(CompoundErrorCode.DuplicateEntry, "The storage already has an entry named '" + newName + "'.");
+
+            var entries = _model.DirectoryEntries.ToList();
+            var old = entries[target];
+            entries[target] = new DirectoryEntryModel(newName, (ushort)((newName.Length + 1) * 2), old.ObjectType, old.Color,
+                old.LeftSibling, old.RightSibling, old.Child, old.Clsid, old.StateBits, old.CreationTime, old.ModifiedTime,
+                old.StartingSector, old.StreamSize);
+
+            var sids = new List<int>();
+            if (entries[parentSid].Child != SidConstants.NOSTREAM)
+                CollectActiveSids(entries, entries[parentSid].Child, new HashSet<int>(), sids, new HashSet<int>());
+            sids.Sort((a, b) => NameComparer.Instance.Compare(entries[a].Name, entries[b].Name));
+            foreach (int sid in sids)
+                entries[sid] = WithLeftSibling(WithRightSibling(entries[sid], SidConstants.NOSTREAM), SidConstants.NOSTREAM);
+            int rootSid = BuildBalancedBst(entries, sids, 0, sids.Count - 1);
+            entries[parentSid] = WithChild(entries[parentSid], rootSid);
+
+            var newModel = new CompoundFileModel(
+                _model.Header, _model.Fat, _model.Difat, entries, _model.MiniFat, _model.MiniStream);
+            foreach (var kvp in _model.StreamData)
+                newModel.StreamData[kvp.Key] = kvp.Value;
+            _model = newModel;
+            _modelDirty = true;
+        }
+
         /// <summary>
         /// Adds a child entry (storage or stream) under <paramref name="parentSid"/> using
         /// spec-compliant BST ordering (MS-CFB §2.6.4).
         /// Returns the new entry's SID.
         /// </summary>
+        /// <param name="parentSid">The parent sid identifier.</param>
+        /// <param name="name">Specifies the name value.</param>
+        /// <param name="type">The type to use.</param>
         internal int AddChildEntry(int parentSid, string name, DirectoryEntryType type)
         {
             var entries = _model.DirectoryEntries.ToList();
+            // A name that is not valid or that the storage already has would make an entry that cannot be told from the other one.
+            ValidateName(name);
+            if (new DirectoryTreeResolver(_model.DirectoryEntries).FindChild(parentSid, name) >= 0)
+                throw new CompoundException(
+                    CompoundErrorCode.DuplicateEntry,
+                    "The storage already has an entry named '" + name + "'.");
+
             int newSid = entries.Count;
 
             var newEntry = new DirectoryEntryModel(
@@ -137,6 +378,8 @@ namespace DRIT.Mail.Msg.Office.Compound.Interop
         /// from the parent storage at <paramref name="parentSid"/>.
         /// Marks removed entries as Unused and rebuilds the parent's child BST.
         /// </summary>
+        /// <param name="parentSid">The parent sid identifier.</param>
+        /// <param name="name">Specifies the name value.</param>
         internal void RemoveChildEntry(int parentSid, string name)
         {
             var resolver = new DirectoryTreeResolver(_model.DirectoryEntries);
@@ -245,30 +488,47 @@ namespace DRIT.Mail.Msg.Office.Compound.Interop
         }
 
         /// <summary>
-        /// Recursively inserts <paramref name="newSid"/> into the BST subtree rooted at
-        /// <paramref name="curSid"/>, using spec-correct name ordering.
-        /// All entries are treated as black nodes (degenerate but valid all-black RB-tree).
+        /// Inserts <paramref name="newSid"/> into the BST subtree rooted at <paramref name="curSid"/>, using spec-correct name
+        /// ordering. (The tree is made again as a red-black tree when the file is written.) A tree that goes out of the entries
+        /// or into itself is a damaged file.
         /// </summary>
+        /// <param name="entries">Specifies the entries value.</param>
+        /// <param name="curSid">The cur sid identifier.</param>
+        /// <param name="newSid">The new sid identifier.</param>
+        /// <param name="newName">The new name used by the operation.</param>
         private static void BstInsert(List<DirectoryEntryModel> entries, int curSid, int newSid, string newName)
         {
-            var cur = entries[curSid];
-            int cmp = NameComparer.Instance.Compare(newName, cur.Name);
+            var visited = new HashSet<int>();
+            while (true)
+            {
+                if (curSid < 0 || curSid >= entries.Count || !visited.Add(curSid))
+                    throw new CompoundException(
+                        CompoundErrorCode.InvalidDirectoryTree,
+                        "The tree of the entries of the storage is damaged.");
 
-            if (cmp < 0)
-            {
-                // new < cur → go left
-                if (cur.LeftSibling == SidConstants.NOSTREAM)
-                    entries[curSid] = WithLeftSibling(cur, newSid);
+                var cur = entries[curSid];
+                int cmp = NameComparer.Instance.Compare(newName, cur.Name);
+
+                if (cmp < 0)
+                {
+                    if (cur.LeftSibling == SidConstants.NOSTREAM)
+                    {
+                        entries[curSid] = WithLeftSibling(cur, newSid);
+                        return;
+                    }
+
+                    curSid = cur.LeftSibling;
+                }
                 else
-                    BstInsert(entries, cur.LeftSibling, newSid, newName);
-            }
-            else
-            {
-                // new > cur (equal names are caller-side duplicates, treat as greater) → go right
-                if (cur.RightSibling == SidConstants.NOSTREAM)
-                    entries[curSid] = WithRightSibling(cur, newSid);
-                else
-                    BstInsert(entries, cur.RightSibling, newSid, newName);
+                {
+                    if (cur.RightSibling == SidConstants.NOSTREAM)
+                    {
+                        entries[curSid] = WithRightSibling(cur, newSid);
+                        return;
+                    }
+
+                    curSid = cur.RightSibling;
+                }
             }
         }
 
@@ -354,6 +614,9 @@ namespace DRIT.Mail.Msg.Office.Compound.Interop
         public void RemoveStorage(string name)
             => _file.RemoveChildEntry(_sid, name);
 
+        public void RenameChild(string name, string newName)
+            => _file.RenameChildEntry(_sid, name, newName);
+
         public void Dispose() { }
 
         private DirectoryTreeResolver Resolver() => new DirectoryTreeResolver(_file.Model.DirectoryEntries);
@@ -397,7 +660,7 @@ namespace DRIT.Mail.Msg.Office.Compound.Interop
             ? _file.Model.DirectoryEntries[_sid]
             : null;
 
-        public string Name => _name;
+        public string Name => Entry?.Name ?? _name;
         public int ObjectType => 2;
         public long StreamSize => _data?.Length ?? Entry?.StreamSize ?? 0;
 
@@ -413,12 +676,7 @@ namespace DRIT.Mail.Msg.Office.Compound.Interop
             var entry = Entry;
             if (entry == null) return Array.Empty<byte>();
 
-            var sr = new MiniStreamReader(
-                _file.Stream,
-                _file.Model.Header,
-                (int[])_file.Model.Fat, (int[]?)_file.Model.MiniFat,
-                _file.Model.DirectoryEntries);
-            _data = sr.ReadStreamData(entry);
+            _data = _file.StreamReader.ReadStreamData(entry);
             _dataRevision = _file.Revision;
             return _data;
         }

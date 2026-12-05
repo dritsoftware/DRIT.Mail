@@ -50,6 +50,22 @@ namespace DRIT.Mail.Pst.NDBLayer.Pages.BTrees
             }
         }
 
+        public int InflatedBlockSize
+        {
+            get
+            {
+                return this.Size;
+            }
+        }
+
+        public bool IsCompressed
+        {
+            get
+            {
+                return false;
+            }
+        }
+
         public int UnalignedBlockSize
         {
             get

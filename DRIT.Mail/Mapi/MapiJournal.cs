@@ -30,6 +30,7 @@ namespace DRIT.Mail.Mapi
         /// <summary>
         /// Initializes a new instance of the <see cref="MapiJournal"/> class.
         /// </summary>
+        /// <param name="mapiPropertyReaderWriter">The mapi property reader writer used by the operation.</param>
         internal MapiJournal(AbstractMapiPropertyReaderWriter mapiPropertyReaderWriter)
             : base(mapiPropertyReaderWriter)
         {

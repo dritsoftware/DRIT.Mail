@@ -6,18 +6,21 @@
     /// <summary>
     ///     Summary description for CLZF.
     /// </summary>
-    public class CLZF
+    /// <summary>
+    ///     Compresses and decompresses the RTF of a message (PidTagRtfCompressed), the LZFu format of [MS-OXRTFCP].
+    /// </summary>
+    public static class CLZF
     {
         /*
          * Prebuffered bytes used in RTF-compressed format (found them in RTFLIB32.LIB)
         */
 
-        private static byte[] COMPRESSED_RTF_PREBUF;
+        private static readonly byte[] COMPRESSED_RTF_PREBUF = Encoding.ASCII.GetBytes(prebuf);
 
-        private static string prebuf = "{\\rtf1\\ansi\\mac\\deff0\\deftab720{\\fonttbl;}"
+        private const string prebuf = "{\\rtf1\\ansi\\mac\\deff0\\deftab720{\\fonttbl;}"
                                        + "{\\f0\\fnil \\froman \\fswiss \\fmodern \\fscript "
                                        + "\\fdecor MS Sans SerifSymbolArialTimes New RomanCourier"
-                                       + "{\\colortbl\\red0\\green0\\blue0\n\r\\par "
+                                       + "{\\colortbl\\red0\\green0\\blue0\r\n\\par "
                                        + "\\pard\\plain\\f0\\fs20\\b\\i\\u\\tab\\tx";
 
         /* The lookup table used in the CRC32 calculation */
@@ -91,9 +94,12 @@
          */
 
         /// <summary>
-        /// The CalculateCrc32 method.
+        /// Processes the calculate crc32 data.
         /// </summary>
-        public static int CalculateCrc32(byte[] buf, int off, int len)
+        /// <param name="buf">Specifies the buf value.</param>
+        /// <param name="off">Specifies the off value.</param>
+        /// <param name="len">Specifies the len value.</param>
+        internal static int CalculateCrc32(byte[] buf, int off, int len)
         {
             uint c = 0;
             int end = off + len;
@@ -114,9 +120,11 @@
         */
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the uint32.
         /// </summary>
-        public static long GetUInt32(byte[] buf, int offset)
+        /// <param name="buf">Specifies the buf value.</param>
+        /// <param name="offset">The offset within the data.</param>
+        internal static long GetUInt32(byte[] buf, int offset)
         {
             return ((buf[offset] & 0xFF) | ((buf[offset + 1] & 0xFF) << 8) | ((buf[offset + 2] & 0xFF) << 16)
                     | ((buf[offset + 3] & 0xFF) << 24)) & 0x00000000FFFFFFFFL;
@@ -131,11 +139,174 @@
          */
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the uint8.
         /// </summary>
-        public static int GetUInt8(byte[] buf, int offset)
+        /// <param name="buf">Specifies the buf value.</param>
+        /// <param name="offset">The offset within the data.</param>
+        internal static int GetUInt8(byte[] buf, int offset)
         {
             return buf[offset] & 0xFF;
+        }
+
+        private const int DictionarySize = 4096;
+
+        private const int MaximumMatch = 17;
+
+        private const int MinimumMatch = 3;
+
+        private const int MaximumChain = 64;
+
+        private static int Hash(byte a, byte b, byte c)
+        {
+            return ((((a << 8) | b) * 0x9E5) + c) & 0xFFF;
+        }
+
+        /// <summary>
+        ///     Compresses RTF: the data of PidTagRtfCompressed, with the header, the checksum and the end of the data that
+        ///     [MS-OXRTFCP] describes.
+        /// </summary>
+        /// <param name="rtf">The RTF.</param>
+        /// <returns>The compressed RTF, which <see cref="DecompressRTF"/> turns into the RTF again.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="rtf"/> is <see langword="null"/>.</exception>
+        public static byte[] CompressRTF(byte[] rtf)
+        {
+            if (rtf == null)
+            {
+                throw new ArgumentNullException(nameof(rtf));
+            }
+
+            // The dictionary is a ring of 4096 bytes that starts with the prebuffered text; a reference is a place in it
+            // and a length, and everything that is written (a literal or the bytes of a reference) is added to it.
+            var dictionary = new byte[DictionarySize];
+            Array.Copy(COMPRESSED_RTF_PREBUF, dictionary, COMPRESSED_RTF_PREBUF.Length);
+            int writePosition = COMPRESSED_RTF_PREBUF.Length;
+
+            // The places in the dictionary with the same three bytes are chained (newest first); what a place holds is
+            // checked when it is used, because the ring overwrites old places.
+            var head = new int[DictionarySize];
+            var previous = new int[DictionarySize];
+            for (int i = 0; i < DictionarySize; i++)
+            {
+                head[i] = -1;
+                previous[i] = -1;
+            }
+
+            for (int p = 0; p + 2 < COMPRESSED_RTF_PREBUF.Length; p++)
+            {
+                int h = Hash(dictionary[p], dictionary[p + 1], dictionary[p + 2]);
+                previous[p] = head[h];
+                head[h] = p;
+            }
+
+            var data = new System.IO.MemoryStream();
+            var group = new byte[16];
+            int groupLength = 0;
+            int flags = 0;
+            int tokens = 0;
+
+            Action<bool, byte, byte> writeToken = (isReference, first, second) =>
+            {
+                if (isReference)
+                {
+                    flags |= 1 << tokens;
+                    group[groupLength++] = first;
+                    group[groupLength++] = second;
+                }
+                else
+                {
+                    group[groupLength++] = first;
+                }
+
+                tokens++;
+                if (tokens == 8)
+                {
+                    data.WriteByte((byte)flags);
+                    data.Write(group, 0, groupLength);
+                    groupLength = 0;
+                    flags = 0;
+                    tokens = 0;
+                }
+            };
+
+            int position = 0;
+            while (position < rtf.Length)
+            {
+                int bestLength = 0;
+                int bestPosition = 0;
+                if (position + 2 < rtf.Length)
+                {
+                    int candidate = head[Hash(rtf[position], rtf[position + 1], rtf[position + 2])];
+                    for (int steps = 0; candidate >= 0 && steps < MaximumChain; steps++, candidate = previous[candidate])
+                    {
+                        // The place that the next byte goes to is the end of the data, so it is not a reference; the bytes
+                        // that this reference is about to write are not read.
+                        int distance = (writePosition - candidate + DictionarySize) % DictionarySize;
+                        if (distance == 0)
+                        {
+                            continue;
+                        }
+
+                        int limit = Math.Min(Math.Min(MaximumMatch, rtf.Length - position), distance);
+                        int length = 0;
+                        while (length < limit && dictionary[(candidate + length) % DictionarySize] == rtf[position + length])
+                        {
+                            length++;
+                        }
+
+                        if (length > bestLength)
+                        {
+                            bestLength = length;
+                            bestPosition = candidate;
+                            if (length == limit && limit == MaximumMatch)
+                            {
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                int count = bestLength >= MinimumMatch ? bestLength : 1;
+                if (count > 1)
+                {
+                    writeToken(true, (byte)(bestPosition >> 4), (byte)(((bestPosition & 0xF) << 4) | (count - 2)));
+                }
+                else
+                {
+                    writeToken(false, rtf[position], 0);
+                }
+
+                for (int j = 0; j < count; j++)
+                {
+                    dictionary[writePosition] = rtf[position + j];
+                    if (position + j + 2 < rtf.Length)
+                    {
+                        int h = Hash(rtf[position + j], rtf[position + j + 1], rtf[position + j + 2]);
+                        previous[writePosition] = head[h];
+                        head[h] = writePosition;
+                    }
+
+                    writePosition = (writePosition + 1) % DictionarySize;
+                }
+
+                position += count;
+            }
+
+            // The data ends with a reference to the place that the next byte would go to.
+            writeToken(true, (byte)(writePosition >> 4), (byte)((writePosition & 0xF) << 4));
+            if (tokens > 0)
+            {
+                data.WriteByte((byte)flags);
+                data.Write(group, 0, groupLength);
+            }
+
+            var compressed = data.ToArray();
+            var result = new byte[16 + compressed.Length];
+            BitConverter.GetBytes((uint)(result.Length - 4)).CopyTo(result, 0);
+            BitConverter.GetBytes((uint)rtf.Length).CopyTo(result, 4);
+            BitConverter.GetBytes(0x75465a4cu).CopyTo(result, 8);
+            Array.Copy(compressed, 0, result, 16, compressed.Length);
+            BitConverter.GetBytes((uint)CalculateCrc32(result, 16, compressed.Length)).CopyTo(result, 12);
+            return result;
         }
 
         /*
@@ -147,26 +318,48 @@
         */
 
         /// <summary>
-        /// The DecompressRTF method.
+        /// Processes the decompress rtf data.
         /// </summary>
+        /// <param name="src">Specifies the src value.</param>
         public static byte[] DecompressRTF(byte[] src)
+        {
+            try
+            {
+                return DecompressRtfCore(src);
+            }
+            catch (Exception ex) when (ex is IndexOutOfRangeException || ex is ArgumentException || ex is OverflowException)
+            {
+                // A reference to a place that does not exist, or data that ends where more is needed.
+                throw new System.IO.InvalidDataException("The compressed-RTF data is damaged: " + ex.Message, ex);
+            }
+        }
+
+        private static byte[] DecompressRtfCore(byte[] src)
         {
             byte[] dst; // destination for uncompressed bytes
             int inPos = 0; // current position in src array
             int outPos = 0; // current position in dst array
 
-            COMPRESSED_RTF_PREBUF = Encoding.ASCII.GetBytes(prebuf);
 
             // get header fields (as defined in RTFLIB.H)
             if (src == null || src.Length < 16)
             {
-                throw new Exception("Invalid compressed-RTF header");
+                throw new System.IO.InvalidDataException("Invalid compressed-RTF header");
             }
 
             var compressedSize = (int)GetUInt32(src, inPos);
             inPos += 4;
-            var uncompressedSize = (int)GetUInt32(src, inPos);
+            long claimedSize = GetUInt32(src, inPos);
             inPos += 4;
+
+            // A reference of two bytes produces at most 17 bytes, so the data cannot be much more than eight times as large
+            // as what it was made from: a header that claims more is not allocated.
+            if (claimedSize > (long)src.Length * 9 + 4096)
+            {
+                throw new System.IO.InvalidDataException("The size of the compressed-RTF data in the header is larger than the data can produce.");
+            }
+
+            var uncompressedSize = (int)claimedSize;
             var magic = (int)GetUInt32(src, inPos);
             inPos += 4;
             var crc32 = (int)GetUInt32(src, inPos);
@@ -174,12 +367,12 @@
 
             if (compressedSize != src.Length - 4) // check size excluding the size field itself
             {
-                throw new Exception("compressed-RTF data size mismatch");
+                throw new System.IO.InvalidDataException("compressed-RTF data size mismatch");
             }
 
             if (crc32 != CalculateCrc32(src, 16, src.Length - 16))
             {
-                throw new Exception("compressed-RTF CRC32 failed");
+                throw new System.IO.InvalidDataException("compressed-RTF CRC32 failed");
             }
 
             // process the data
@@ -241,7 +434,7 @@
             else
             {
                 // unknown magic number
-                throw new Exception("Unknown compression type (magic number " + magic + ")");
+                throw new System.IO.InvalidDataException("Unknown compression type (magic number " + magic + ")");
             }
 
             return dst;

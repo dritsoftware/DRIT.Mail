@@ -42,6 +42,7 @@
         /// <summary>
         ///     Adds a parameter to the collection.
         /// </summary>
+        /// <param name="parameter">Specifies the parameter value.</param>
         public void Add(MimeHeaderParameter parameter)
         {
             if (parameter == null)
@@ -55,6 +56,8 @@
         /// <summary>
         ///     Adds a parameter with the specified name and value.
         /// </summary>
+        /// <param name="name">Specifies the name value.</param>
+        /// <param name="value">The value to process.</param>
         public void Add(string name, string value)
         {
             this.parameters.Add(new MimeHeaderParameter(name, value));
@@ -63,6 +66,7 @@
         /// <summary>
         ///     Determines whether a parameter with the specified name exists.
         /// </summary>
+        /// <param name="name">Specifies the name value.</param>
         public bool Contains(string name)
         {
             foreach (var p in this.parameters)
@@ -77,7 +81,7 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the enumerator.
         /// </summary>
         public IEnumerator<MimeHeaderParameter> GetEnumerator()
         {

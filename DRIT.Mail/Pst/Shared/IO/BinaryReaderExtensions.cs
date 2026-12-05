@@ -8,15 +8,16 @@ using System.Threading.Tasks;
 namespace DRIT.Mail.Pst.Shared.IO
 {
     /// <summary>
-    /// Represents the BinaryReaderExtensions class.
+    /// Provides binary reader extensions functionality.
     /// </summary>
     internal static class BinaryReaderExtensions
     {
         private const int MaxNullTerminatedStringLength = 1024 * 1024;
 
         /// <summary>
-        /// The ReadNullTerminatedASCIIString method.
+        /// Reads the null terminated asciistring.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         public static string ReadNullTerminatedASCIIString(this byte[] value)
         {
             using (var stream = new MemoryStream(value))
@@ -27,8 +28,9 @@ namespace DRIT.Mail.Pst.Shared.IO
         }
 
         /// <summary>
-        /// The ReadNullTerminatedASCIIString method.
+        /// Reads the null terminated asciistring.
         /// </summary>
+        /// <param name="reader">Specifies the reader value.</param>
         public static string ReadNullTerminatedASCIIString(this BinaryReader reader)
         {
             var result = new List<byte>();
@@ -56,8 +58,10 @@ namespace DRIT.Mail.Pst.Shared.IO
         }
 
         /// <summary>
-        /// The ReadNullTerminatedString method.
+        /// Reads the null terminated string.
         /// </summary>
+        /// <param name="reader">Specifies the reader value.</param>
+        /// <param name="encoding">The encoding to use.</param>
         public static string ReadNullTerminatedString(this BinaryReader reader, Encoding encoding)
         {
             if (encoding.Equals(Encoding.ASCII))
@@ -72,8 +76,10 @@ namespace DRIT.Mail.Pst.Shared.IO
         }
 
         /// <summary>
-        /// The ReadNullTerminatedUnicodeStrings method.
+        /// Reads the null terminated unicode strings.
         /// </summary>
+        /// <param name="reader">Specifies the reader value.</param>
+        /// <param name="size">The size value.</param>
         public static string[] ReadNullTerminatedUnicodeStrings(this BinaryReader reader, int size)
         {
             if (size < 0 || size > MaxNullTerminatedStringLength)
@@ -105,8 +111,9 @@ namespace DRIT.Mail.Pst.Shared.IO
         }
 
         /// <summary>
-        /// The ReadFirstNullTerminatedUnicodeString method.
+        /// Reads the first null terminated unicode string.
         /// </summary>
+        /// <param name="reader">Specifies the reader value.</param>
         public static string ReadFirstNullTerminatedUnicodeString(this BinaryReader reader)
         {
             var list = new List<byte>();

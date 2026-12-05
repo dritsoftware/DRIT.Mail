@@ -42,6 +42,10 @@
             var allocatorConfiguration = new AllocatorConfiguration(pstSettings);
             allocatorConfiguration.FirstAMapPageAbsolutePosition = 0x22000;
             allocatorConfiguration.AMapPageConfiguration.PageDataSize = 4072;
+
+            // One bit of the allocation map stands for 512 bytes, and a block can have up to 64 KB.
+            allocatorConfiguration.AMapPageConfiguration.AMapAllocationSize = 512;
+            allocatorConfiguration.MaximumAllocationSize = 65536;
             allocatorConfiguration.CreatePageMap = false;
             return allocatorConfiguration;
         }

@@ -6,7 +6,7 @@
     using DRIT.Mail.Mapi.API.Messages;
 
     /// <summary>
-    /// Represents the Recipient class.
+    /// Provides recipient functionality.
     /// </summary>
     public class Recipient
     {
@@ -15,13 +15,14 @@
         /// <summary>
         /// Initializes a new instance of the <see cref="Recipient"/> class.
         /// </summary>
+        /// <param name="mapiRecipient">The mapi recipient used by the operation.</param>
         public Recipient(IMapiRecipient mapiRecipient)
         {
             this._mapiRecipient = mapiRecipient;
         }
 
         /// <summary>
-        /// The Type method.
+        /// Gets or sets the type value.
         /// </summary>
         public RecipientType? Type
         {
@@ -64,7 +65,7 @@
         }
 
         /// <summary>
-        /// The AddressType method.
+        /// Gets or sets the address type value.
         /// </summary>
         public string AddressType
         {
@@ -81,7 +82,7 @@
         }
 
         /// <summary>
-        /// The EmailAddress method.
+        /// Gets or sets the email address value.
         /// </summary>
         public string EmailAddress
         {
@@ -98,13 +99,14 @@
         }
 
         /// <summary>
-        /// The SearchKey method.
+        /// Gets or sets the search key value.
         /// </summary>
         public string SearchKey
         {
             get
             {
-                return Encoding.ASCII.GetString(this._mapiRecipient.SearchKey);
+                var key = this._mapiRecipient.SearchKey;
+                return key == null ? null : Encoding.ASCII.GetString(key);
             }
 
             private set

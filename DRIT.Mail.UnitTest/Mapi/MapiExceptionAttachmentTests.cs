@@ -22,8 +22,8 @@
             this._mapiExceptionAttachment.AttachmentHidden = true;
             Assert.IsTrue(this._mapiExceptionAttachment.AttachmentHidden.Value);
 
-            this._mapiExceptionAttachment.AttachmentFlags = true;
-            Assert.IsTrue(this._mapiExceptionAttachment.AttachmentFlags.Value);
+            this._mapiExceptionAttachment.AttachmentFlags = 2;
+            Assert.AreEqual(2, this._mapiExceptionAttachment.AttachmentFlags);
 
             this._mapiExceptionAttachment.AttachMethod = 2;
             Assert.AreEqual(2, this._mapiExceptionAttachment.AttachMethod);

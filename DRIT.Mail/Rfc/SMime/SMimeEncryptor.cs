@@ -19,6 +19,7 @@ namespace DRIT.Mail.Rfc.SMime
         ///     Initializes a new instance of the <see cref="SMimeEncryptor"/> class with the
         ///     specified options.
         /// </summary>
+        /// <param name="options">The options controlling the operation.</param>
         public SMimeEncryptor(SMimeEncryptionOptions options)
         {
             this.options = options ?? throw new ArgumentNullException(nameof(options));
@@ -28,6 +29,8 @@ namespace DRIT.Mail.Rfc.SMime
         ///     Encrypts the message for one or more recipients. Returns a new
         ///     <c>application/pkcs7-mime</c> message.
         /// </summary>
+        /// <param name="message">The message to process.</param>
+        /// <param name="recipients">Specifies the recipients value.</param>
         public MimeMessage Encrypt(MimeMessage message, params X509CertificateInfo[] recipients)
         {
             if (message == null)

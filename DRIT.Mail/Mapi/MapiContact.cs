@@ -5,7 +5,7 @@ namespace DRIT.Mail.Mapi
     using DRIT.Mail.Mapi.Property;
 
     /// <summary>
-    /// Represents the MapiContact class.
+    /// Provides mapi contact functionality.
     /// </summary>
     public class MapiContact : MapiMessage
     {
@@ -19,6 +19,7 @@ namespace DRIT.Mail.Mapi
         /// <summary>
         /// Initializes a new instance of the <see cref="MapiContact"/> class.
         /// </summary>
+        /// <param name="mapiPropertyReaderWriter">The mapi property reader writer used by the operation.</param>
         internal MapiContact(AbstractMapiPropertyReaderWriter mapiPropertyReaderWriter)
             : this(mapiPropertyReaderWriter, mapiPropertyReaderWriter)
         {
@@ -28,6 +29,8 @@ namespace DRIT.Mail.Mapi
         /// <summary>
         /// Initializes a new instance of the <see cref="MapiContact"/> class.
         /// </summary>
+        /// <param name="mapiPropertyReader">The mapi property reader used by the operation.</param>
+        /// <param name="mapiPropertyWriter">The mapi property writer used by the operation.</param>
         internal MapiContact(IMapiPropertyReader mapiPropertyReader, IMapiPropertyWriter mapiPropertyWriter)
             : base(mapiPropertyReader, mapiPropertyWriter)
         {
@@ -386,7 +389,7 @@ namespace DRIT.Mail.Mapi
         #region Email2
 
         /// <summary>
-        /// The Email2DisplayName method.
+        /// Gets or sets the email2 display name value.
         /// </summary>
         public string Email2DisplayName
         {
@@ -402,7 +405,7 @@ namespace DRIT.Mail.Mapi
         }
 
         /// <summary>
-        /// The Email2AddressType method.
+        /// Gets or sets the email2 address type value.
         /// </summary>
         public string Email2AddressType
         {
@@ -418,7 +421,7 @@ namespace DRIT.Mail.Mapi
         }
 
         /// <summary>
-        /// The Email2EmailAddress method.
+        /// Gets or sets the email2 email address value.
         /// </summary>
         public string Email2EmailAddress
         {
@@ -434,7 +437,7 @@ namespace DRIT.Mail.Mapi
         }
 
         /// <summary>
-        /// The Email2OriginalDisplayName method.
+        /// Gets or sets the email2 original display name value.
         /// </summary>
         public string Email2OriginalDisplayName
         {
@@ -450,7 +453,7 @@ namespace DRIT.Mail.Mapi
         }
 
         /// <summary>
-        /// The Email2OriginalEntryId method.
+        /// Gets or sets the email2 original entry id value.
         /// </summary>
         public byte[] Email2OriginalEntryId
         {
@@ -470,7 +473,7 @@ namespace DRIT.Mail.Mapi
         #region Email3
 
         /// <summary>
-        /// The Email3DisplayName method.
+        /// Gets or sets the email3 display name value.
         /// </summary>
         public string Email3DisplayName
         {
@@ -486,7 +489,7 @@ namespace DRIT.Mail.Mapi
         }
 
         /// <summary>
-        /// The Email3AddressType method.
+        /// Gets or sets the email3 address type value.
         /// </summary>
         public string Email3AddressType
         {
@@ -502,7 +505,7 @@ namespace DRIT.Mail.Mapi
         }
 
         /// <summary>
-        /// The Email3EmailAddress method.
+        /// Gets or sets the email3 email address value.
         /// </summary>
         public string Email3EmailAddress
         {
@@ -518,7 +521,7 @@ namespace DRIT.Mail.Mapi
         }
 
         /// <summary>
-        /// The Email3OriginalDisplayName method.
+        /// Gets or sets the email3 original display name value.
         /// </summary>
         public string Email3OriginalDisplayName
         {
@@ -534,7 +537,7 @@ namespace DRIT.Mail.Mapi
         }
 
         /// <summary>
-        /// The Email3OriginalEntryId method.
+        /// Gets or sets the email3 original entry id value.
         /// </summary>
         public byte[] Email3OriginalEntryId
         {
@@ -1593,7 +1596,7 @@ namespace DRIT.Mail.Mapi
         }
 
         /// <summary>
-        /// The OtherTelephoneNumber method.
+        /// Gets or sets the other telephone number value.
         /// </summary>
         public string OtherTelephoneNumber
         {

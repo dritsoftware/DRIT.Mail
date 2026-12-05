@@ -12,6 +12,8 @@ namespace DRIT.Mail.Rfc.Crypto.Cms
         ///     Initializes a new instance of the <see cref="SignerIdentifier"/> class for an
         ///     IssuerAndSerialNumber reference.
         /// </summary>
+        /// <param name="issuerName">A value indicating whether issuer name.</param>
+        /// <param name="serialNumber">The serial number used by the operation.</param>
         public SignerIdentifier(byte[] issuerName, byte[] serialNumber)
         {
             this.Type = SignerIdentifierType.IssuerAndSerialNumber;
@@ -24,6 +26,7 @@ namespace DRIT.Mail.Rfc.Crypto.Cms
         ///     Initializes a new instance of the <see cref="SignerIdentifier"/> class for a
         ///     SubjectKeyIdentifier reference.
         /// </summary>
+        /// <param name="subjectKeyIdentifier">The subject key identifier identifier.</param>
         public SignerIdentifier(byte[] subjectKeyIdentifier)
         {
             this.Type = SignerIdentifierType.SubjectKeyIdentifier;

@@ -3,12 +3,12 @@ namespace DRIT.Mail.Mapi.Property
     using System.Collections.Generic;
 
     /// <summary>
-    /// Represents the PropertyTypeDefinitions class.
+    /// Provides property type definitions functionality.
     /// </summary>
     internal static class PropertyTypeDefinitions
     {
         /// <summary>
-        /// The PropertyTypeDefinitionMap method.
+        /// Stores the property type definition map value used by this type.
         /// </summary>
         public static Dictionary<PropertyType, PropertyTypeDefinition> PropertyTypeDefinitionMap = new Dictionary<PropertyType, PropertyTypeDefinition>(); 
         static PropertyTypeDefinitions()
@@ -48,15 +48,17 @@ namespace DRIT.Mail.Mapi.Property
         }
 
         /// <summary>
-        /// The IsKnownPropertyType method.
+        /// Processes the is known property type data.
         /// </summary>
+        /// <param name="propertyType">The property type used by the operation.</param>
         public static bool IsKnownPropertyType(PropertyType propertyType)
         {
             return PropertyTypeDefinitionMap.ContainsKey(propertyType);
         }
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Processes the get data.
         /// </summary>
+        /// <param name="propertyType">The property type used by the operation.</param>
         public  static PropertyTypeDefinition Get(PropertyType propertyType)
         {
             return PropertyTypeDefinitionMap[propertyType];

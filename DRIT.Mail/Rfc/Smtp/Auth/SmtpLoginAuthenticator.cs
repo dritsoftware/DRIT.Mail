@@ -22,6 +22,8 @@ namespace DRIT.Mail.Rfc.Smtp.Auth
         /// <summary>
         ///     Performs the LOGIN AUTH exchange.
         /// </summary>
+        /// <param name="transport">Specifies the transport value.</param>
+        /// <param name="credentials">Specifies the credentials value.</param>
         public void Authenticate(ISmtpTransport transport, SmtpCredentials credentials)
         {
             if (transport == null)
@@ -70,14 +72,8 @@ namespace DRIT.Mail.Rfc.Smtp.Auth
             transport.Write(Encoding.ASCII.GetBytes(passwordResponse + "\r\n"));
             transport.Flush();
 
-            // Final response: 235 on success, 535 on failure.
-            SmtpResponse finalResponse = SmtpReplyReader.ReadReply(transport);
-            if (!finalResponse.IsCode(SmtpReplyCode.AuthenticationSuccessful))
-            {
-                throw new SmtpAuthenticationException(
-                    "LOGIN authentication failed: " + finalResponse.Code + " " + finalResponse.Text,
-                    finalResponse);
-            }
+            // Final response: 235 on success, 535 on failure; a further 334 is cancelled.
+            SmtpSaslExchange.ReadSuccess(transport, this.Mechanism);
         }
     }
 }

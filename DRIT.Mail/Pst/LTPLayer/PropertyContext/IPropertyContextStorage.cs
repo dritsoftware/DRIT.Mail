@@ -19,6 +19,8 @@ namespace DRIT.Mail.Pst.LTPLayer.PropertyContext
 
         void SetPtypObjectValue(ushort propertyId, byte[] value);
 
+        void SetPtypObjectReference(ushort propertyId, uint nid, uint size);
+
         void SetRecord(PCBTHRecord record);
 
         void Read();

@@ -1,16 +1,16 @@
 namespace DRIT.Mail.Pst.PhysicalLayout.Header
 {
     /// <summary>
-    /// Defines the ClientSignatureType enumeration.
+    /// Defines the available client signature type values.
     /// </summary>
     public enum ClientSignatureType
     {
         /// <summary>
-        /// The Pab method.
+        /// Stores the pab value used by this type.
         /// </summary>
         Pab,
         /// <summary>
-        /// The Pst method.
+        /// Stores the pst value used by this type.
         /// </summary>
         Pst,
         /// <summary>

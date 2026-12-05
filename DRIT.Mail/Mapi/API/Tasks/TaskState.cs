@@ -1,7 +1,7 @@
 ﻿namespace DRIT.Mail.Mapi.API.Tasks
 {
     /// <summary>
-    /// Defines the TaskState enumeration.
+    /// Defines the available task state values.
     /// </summary>
     public enum TaskState
     {

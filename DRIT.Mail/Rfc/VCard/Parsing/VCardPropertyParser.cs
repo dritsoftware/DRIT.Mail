@@ -16,6 +16,7 @@ namespace DRIT.Mail.Rfc.VCard.Parsing
         ///     <see cref="VCardTextDecoder.Unescape"/> or
         ///     <see cref="SplitStructured"/> to decode it.
         /// </summary>
+        /// <param name="line">Specifies the line value.</param>
         public static VCardProperty Parse(string line)
         {
             if (line == null)
@@ -62,6 +63,8 @@ namespace DRIT.Mail.Rfc.VCard.Parsing
         ///     Each returned part retains its escape sequences; call
         ///     <see cref="VCardTextDecoder.Unescape"/> on each part to decode it.
         /// </summary>
+        /// <param name="value">The value to process.</param>
+        /// <param name="delimiter">Specifies the delimiter value.</param>
         public static string[] SplitStructured(string value, char delimiter)
         {
             if (value == null)
@@ -99,6 +102,8 @@ namespace DRIT.Mail.Rfc.VCard.Parsing
         ///     Also matches vCard 2.1 bare-type parameters (a parameter with an empty value
         ///     whose name matches the requested type).
         /// </summary>
+        /// <param name="parameters">Specifies the parameters value.</param>
+        /// <param name="name">Specifies the name value.</param>
         public static IReadOnlyList<string> GetParameterValues(IReadOnlyList<VCardParameter> parameters, string name)
         {
             var values = new List<string>();
@@ -117,6 +122,7 @@ namespace DRIT.Mail.Rfc.VCard.Parsing
         ///     Gets the values of all TYPE parameters, including vCard 2.1 bare-type
         ///     parameters (parameters with an empty value, whose name is treated as a type).
         /// </summary>
+        /// <param name="parameters">Specifies the parameters value.</param>
         public static IReadOnlyList<string> GetTypeValues(IReadOnlyList<VCardParameter> parameters)
         {
             var values = new List<string>();
@@ -181,34 +187,85 @@ namespace DRIT.Mail.Rfc.VCard.Parsing
 
                 string pname = text.Substring(nameStart, i - nameStart).Trim();
 
-                string pvalue = string.Empty;
+                var values = new List<string>();
+                bool hasValue = false;
                 if (i < text.Length && text[i] == '=')
                 {
                     i++;
-                    pvalue = ParseParameterValue(text, ref i);
+                    hasValue = true;
+                    ParseParameterValues(text, ref i, values);
                 }
 
                 if (!string.IsNullOrEmpty(pname))
                 {
-                    if (pvalue.IndexOf(',') >= 0)
+                    if (values.Count == 0)
                     {
-                        foreach (string v in pvalue.Split(','))
-                        {
-                            string trimmed = v.Trim();
-                            if (trimmed.Length > 0)
-                            {
-                                parameters.Add(new VCardParameter(pname, trimmed));
-                            }
-                        }
+                        // "NAME" or "NAME=" (vCard 2.1 bare types, an empty value)
+                        parameters.Add(new VCardParameter(pname, string.Empty));
                     }
                     else
                     {
-                        parameters.Add(new VCardParameter(pname, pvalue));
+                        foreach (string v in values)
+                        {
+                            parameters.Add(new VCardParameter(pname, v));
+                        }
                     }
+                }
+
+                if (!hasValue)
+                {
+                    continue;
                 }
             }
 
             return parameters;
+        }
+
+        /// <summary>
+        ///     Reads the value or the comma separated values of a parameter. A quoted value is one value, with
+        ///     the commas, semicolons and colons in it (RFC 5545 §3.2: <c>CN="Doe, John"</c>); the commas of
+        ///     unquoted values separate values (<c>TYPE=work,voice</c>).
+        /// </summary>
+        private static void ParseParameterValues(string text, ref int i, List<string> values)
+        {
+            while (true)
+            {
+                while (i < text.Length && char.IsWhiteSpace(text[i]))
+                {
+                    i++;
+                }
+
+                if (i < text.Length && text[i] == '"')
+                {
+                    values.Add(ParseParameterValue(text, ref i));
+                    while (i < text.Length && text[i] != ',' && text[i] != ';')
+                    {
+                        i++;
+                    }
+                }
+                else
+                {
+                    int start = i;
+                    while (i < text.Length && text[i] != ';' && text[i] != ',')
+                    {
+                        i++;
+                    }
+
+                    string value = text.Substring(start, i - start).Trim();
+                    if (value.Length > 0)
+                    {
+                        values.Add(value);
+                    }
+                }
+
+                if (i < text.Length && text[i] == ',')
+                {
+                    i++;
+                    continue;
+                }
+
+                break;
+            }
         }
 
         private static string ParseParameterValue(string text, ref int i)

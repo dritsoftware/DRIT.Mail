@@ -11,6 +11,7 @@ namespace DRIT.Mail.Rfc.Smtp
         /// <summary>
         ///     Initializes a new instance of the <see cref="SmtpException"/> class.
         /// </summary>
+        /// <param name="message">The message to process.</param>
         public SmtpException(string message)
             : base(message)
         {
@@ -19,6 +20,8 @@ namespace DRIT.Mail.Rfc.Smtp
         /// <summary>
         ///     Initializes a new instance of the <see cref="SmtpException"/> class.
         /// </summary>
+        /// <param name="message">The message to process.</param>
+        /// <param name="inner">Specifies the inner value.</param>
         public SmtpException(string message, Exception inner)
             : base(message, inner)
         {
@@ -28,6 +31,8 @@ namespace DRIT.Mail.Rfc.Smtp
         ///     Initializes a new instance of the <see cref="SmtpException"/> class
         ///     with the server reply that triggered the error.
         /// </summary>
+        /// <param name="message">The message to process.</param>
+        /// <param name="response">Specifies the response value.</param>
         public SmtpException(string message, SmtpResponse? response)
             : base(message)
         {
@@ -38,6 +43,9 @@ namespace DRIT.Mail.Rfc.Smtp
         ///     Initializes a new instance of the <see cref="SmtpException"/> class
         ///     with the server reply that triggered the error and an inner exception.
         /// </summary>
+        /// <param name="message">The message to process.</param>
+        /// <param name="response">Specifies the response value.</param>
+        /// <param name="inner">Specifies the inner value.</param>
         public SmtpException(string message, SmtpResponse? response, Exception inner)
             : base(message, inner)
         {

@@ -25,7 +25,8 @@
             Assert.AreEqual(100, block.TotalBytes);
 
             Assert.AreEqual(8188, Unicode4kXBlock.Unicode4kXBlockMaximumEntries);
-            Assert.AreEqual(66887752, Unicode4kXBlock.Unicode4kXBlockMaximumCapacityBytes);
+            // 8,188 data blocks of 65,512 bytes (the capacity used to be calculated with the entry count of the 8 KB format).
+            Assert.AreEqual(8188 * 65512, Unicode4kXBlock.Unicode4kXBlockMaximumCapacityBytes);
         }
 
         /// <summary>
@@ -44,7 +45,7 @@
             block.lcbTotal = 100;
 
             block.rgbid.Add(2);
-            block.rgbid.Add(3);
+            block.rgbid.Add(4);
 
             var actual = new Unicode4kXBlock();
             byte[] buffer;
@@ -65,7 +66,7 @@
             Assert.AreEqual(2, actual.rgbid.Count);
 
             Assert.AreEqual(2U, actual.rgbid[0]);
-            Assert.AreEqual(3U, actual.rgbid[1]);
+            Assert.AreEqual(4U, actual.rgbid[1]);
         }
     }
 }

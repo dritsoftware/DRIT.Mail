@@ -13,13 +13,14 @@ namespace DRIT.Mail.Mapi.Structures.OXOCAL
         /// <summary>
         /// Initializes a new instance of the <see cref="PatternTypeSpecificMonthNth"/> class.
         /// </summary>
+        /// <param name="recurrencePatternStructure">The recurrence pattern structure used by the operation.</param>
         public PatternTypeSpecificMonthNth(RecurrencePatternStructure recurrencePatternStructure)
             : base(recurrencePatternStructure)
         {
         }
 
         /// <summary>
-        /// The DaysValue method.
+        /// Gets or sets the days value value.
         /// </summary>
         protected override uint DaysValue
         {
@@ -36,7 +37,7 @@ namespace DRIT.Mail.Mapi.Structures.OXOCAL
         }
 
         /// <summary>
-        /// The RecurrenceDaysOccurence method.
+        /// Gets or sets the recurrence days occurence value.
         /// </summary>
         public RecurrenceDaysOccurence RecurrenceDaysOccurence
         {

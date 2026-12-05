@@ -1,7 +1,7 @@
 ﻿namespace DRIT.Mail.Mapi.API.Messages
 {
     /// <summary>
-    /// Defines the BodyFormatValues enumeration.
+    /// Defines the available body format values values.
     /// </summary>
     public enum BodyFormatValues
     {

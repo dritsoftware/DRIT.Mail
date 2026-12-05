@@ -58,13 +58,14 @@ namespace DRIT.Mail.Mapi.Structures.OXCDATA
 
         /// <summary>
         ///     The EntryID of the Contact object that contains this address, which in turn has the format specified in section 2.2.4.2. 
-        ///     The size of this structure is specified by the EntryIdCount field.<4>
+        ///     The size of this structure is specified by the EntryIdCount field.&lt;4&gt;
         /// </summary>
         public byte[] EntryIdBytes;
 
         /// <summary>
         /// Reads values from the underlying storage.
         /// </summary>
+        /// <param name="reader">Specifies the reader value.</param>
         public void Read(BinaryReader reader)
         {
             this.Flags = reader.ReadUInt32();
@@ -73,12 +74,13 @@ namespace DRIT.Mail.Mapi.Structures.OXCDATA
             this.Type = reader.ReadUInt32();
             this.Index = reader.ReadUInt32();
             this.EntryIdCount = reader.ReadUInt32();
-            this.EntryIdBytes = reader.ReadBytes(Convert.ToInt32(this.EntryIdCount));
+            this.EntryIdBytes = DRIT.Mail.Mapi.Structures.SafeRead.Bytes(reader, this.EntryIdCount);
         }
 
         /// <summary>
         /// Writes values to the underlying storage.
         /// </summary>
+        /// <param name="writer">Specifies the writer value.</param>
         public void Write(BinaryWriter writer)
         {
             writer.Write(this.Flags);

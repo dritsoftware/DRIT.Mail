@@ -1,7 +1,7 @@
 namespace DRIT.Mail.Mapi.Structures
 {
     /// <summary>
-    /// Defines the TCIOffset enumeration.
+    /// Defines the available tcioffset values.
     /// </summary>
     internal enum TCIOffset : ushort
     {

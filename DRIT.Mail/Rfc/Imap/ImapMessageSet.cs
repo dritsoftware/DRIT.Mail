@@ -90,6 +90,7 @@ namespace DRIT.Mail.Rfc.Imap
         ///     Creates a set from a collection of UIDs. Produces a
         ///     <c>UID FETCH</c> / <c>UID STORE</c> / <c>UID SEARCH</c> command.
         /// </summary>
+        /// <param name="uids">Specifies the uids value.</param>
         public static ImapMessageSet FromUids(IEnumerable<long> uids)
         {
             if (uids == null)
@@ -109,6 +110,7 @@ namespace DRIT.Mail.Rfc.Imap
         /// <summary>
         ///     Creates a set from a collection of sequence numbers.
         /// </summary>
+        /// <param name="numbers">Specifies the numbers value.</param>
         public static ImapMessageSet FromSequenceNumbers(IEnumerable<long> numbers)
         {
             if (numbers == null)

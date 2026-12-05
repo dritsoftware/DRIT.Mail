@@ -1,12 +1,12 @@
 namespace DRIT.Mail.Pst.PhysicalLayout
 {
     /// <summary>
-    /// Defines the IPstCloner interface.
+    /// Defines operations for ipst cloner.
     /// </summary>
     internal interface IPstCloner
     {
         /// <summary>
-        /// The Clone method.
+        /// Processes the clone data.
         /// </summary>
         void Clone();
     }

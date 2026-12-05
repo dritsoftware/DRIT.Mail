@@ -34,7 +34,6 @@
         /// </summary>
         /// <param name="nodeDatabase"></param>
         /// <param name="node"></param>
-        /// <param name="pstFileStream"></param>
         /// <remarks>
         ///     node can be Node or UnicodeSubNode
         /// </remarks>
@@ -136,42 +135,22 @@
         /// </remarks>
         private Stream GetBlockStream(IBBTEntry block,Stream baseStream)
         {
+            if (_nodeDatabase.File.Header.CryptMethod == 2 || block.IsCompressed)
+            {
+                // A compressed block is inflated, and the key of the cyclic encoding is the id of each block, so the bytes cannot be decoded by a stream over
+                // the whole file: the block is decoded by itself.
+                var decoded = _nodeDatabase.GetSingleBlockDataStream(baseStream, block);
+                decoded.Position = 0;
+                return decoded;
+            }
+
             long startBoundary = Convert.ToInt64(block.BlockReference.Position);
             long endBoundary = startBoundary + block.AlignedBlockSize;
 
             Stream stream = new BoundStream(baseStream, startBoundary, endBoundary, false);
-
-            if (IsBlockDataZLibCompressed(stream))
-            {
-               return new DeflateStream(stream, CompressionMode.Decompress);
-            }
             stream.Position = 0;
-            
+
             return stream;
-        }
-
-        /// <summary>
-        ///     Determines whether the given stream in the current PST file is ZLib compressed.
-        /// </summary>
-        /// <param name="stream"></param>
-        /// <returns></returns>
-        /// <remarks>
-        ///     Compressed blocks are only available in Outlook 2013 OST files.
-        /// </remarks>
-        private bool IsBlockDataZLibCompressed(Stream stream)
-        {
-            if (_nodeDatabase.File.Header.ClientSignatureType == ClientSignatureType.Ost
-                && _nodeDatabase.File.Header.NdbVersion==NdbVersion.Unicode4k )
-            {
-                int first = stream.ReadByte();
-                int second = stream.ReadByte();
-
-                if (first == 120 && second == 156)
-                {
-                    return true;
-                }
-            }
-            return false;
         }
 
         internal void WriteHeader()

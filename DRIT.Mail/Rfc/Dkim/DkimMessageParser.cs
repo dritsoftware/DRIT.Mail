@@ -85,6 +85,7 @@ namespace DRIT.Mail.Rfc.Dkim
                 throw new ArgumentNullException(nameof(messageBytes));
             }
 
+            messageBytes = NormalizeLineEndings(messageBytes);
             int separatorIndex = FindHeaderBodySeparator(messageBytes);
             byte[] headerBlock;
             byte[] body;
@@ -111,6 +112,43 @@ namespace DRIT.Mail.Rfc.Dkim
 
             IReadOnlyList<DkimRawHeader> headers = ParseHeaders(headerBlock);
             return new DkimParsedMessage(headers, body);
+        }
+
+        /// <summary>
+        ///     Returns the message with every bare LF made CRLF (a message that was stored
+        ///     with Unix line ends is the same message as the one that was transmitted).
+        ///     The same array is returned when there is nothing to change.
+        /// </summary>
+        /// <param name="data">The raw message bytes.</param>
+        internal static byte[] NormalizeLineEndings(byte[] data)
+        {
+            int bare = 0;
+            for (int i = 0; i < data.Length; i++)
+            {
+                if (data[i] == 0x0A && (i == 0 || data[i - 1] != 0x0D))
+                {
+                    bare++;
+                }
+            }
+
+            if (bare == 0)
+            {
+                return data;
+            }
+
+            var result = new byte[data.Length + bare];
+            int position = 0;
+            for (int i = 0; i < data.Length; i++)
+            {
+                if (data[i] == 0x0A && (i == 0 || data[i - 1] != 0x0D))
+                {
+                    result[position++] = 0x0D;
+                }
+
+                result[position++] = data[i];
+            }
+
+            return result;
         }
 
         private static int FindHeaderBodySeparator(byte[] data)

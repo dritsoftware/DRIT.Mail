@@ -22,6 +22,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Sets the product identifier (PRODID).
         /// </summary>
+        /// <param name="productId">The product id identifier.</param>
         public CalendarBuilder ProductId(string productId)
         {
             this.productId = productId;
@@ -31,6 +32,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Sets the iCalendar version (VERSION). Defaults to <c>2.0</c>.
         /// </summary>
+        /// <param name="version">Specifies the version value.</param>
         public CalendarBuilder Version(string version)
         {
             this.version = version;
@@ -40,6 +42,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Sets the calendar scale (CALSCALE).
         /// </summary>
+        /// <param name="calendarScale">The calendar scale used by the operation.</param>
         public CalendarBuilder CalendarScale(string? calendarScale)
         {
             this.calendarScale = calendarScale;
@@ -49,6 +52,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Sets the calendar method (METHOD).
         /// </summary>
+        /// <param name="method">Specifies the method value.</param>
         public CalendarBuilder Method(CalendarMethod method)
         {
             this.method = method;
@@ -58,6 +62,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Adds a timezone (VTIMEZONE) configured by the specified callback.
         /// </summary>
+        /// <param name="configure">Specifies the configure value.</param>
         public CalendarBuilder TimeZone(Action<VTimeZoneBuilder> configure)
         {
             if (configure == null)
@@ -74,6 +79,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Adds an event (VEVENT) configured by the specified callback.
         /// </summary>
+        /// <param name="configure">Specifies the configure value.</param>
         public CalendarBuilder Event(Action<CalendarEventBuilder> configure)
         {
             if (configure == null)
@@ -90,6 +96,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Adds a to-do (VTODO) configured by the specified callback.
         /// </summary>
+        /// <param name="configure">Specifies the configure value.</param>
         public CalendarBuilder Todo(Action<TodoBuilder> configure)
         {
             if (configure == null)
@@ -106,6 +113,8 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Adds an X-* extension property.
         /// </summary>
+        /// <param name="name">Specifies the name value.</param>
+        /// <param name="value">The value to process.</param>
         public CalendarBuilder ExtendedProperty(string name, string value)
         {
             this.extendedProperties.Add(new ICalProperty(name, value));

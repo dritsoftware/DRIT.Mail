@@ -46,7 +46,12 @@ namespace DRIT.Mail.Rfc.Pop3
     /// </remarks>
     public sealed class Pop3Client : IDisposable
     {
-        private static readonly Regex ApopTimestampRegex = new Regex(@"<[^>]+>", RegexOptions.Compiled);
+        // The challenge of APOP is a message id (RFC 1939 §7: <process-ID.clock@hostname>): printable ASCII without spaces,
+        // an address with one @, no nested brackets. A server that is free to choose any bytes can pick a challenge that
+        // lets it learn the password from the digest (Leurent 2007), so nothing else is accepted.
+        private static readonly Regex ApopTimestampRegex = new Regex(
+            @"<[A-Za-z0-9!#$%&'*+/=?^_`{|}~.\-]{1,128}@[A-Za-z0-9.\-]{1,128}>",
+            RegexOptions.Compiled);
 
         private readonly Pop3ClientOptions options;
         private readonly ITextProtocolTransport transport;
@@ -118,6 +123,8 @@ namespace DRIT.Mail.Rfc.Pop3
 
             try
             {
+                (this.transport as TextProtocolTransport)?.SetMaxLineLength(this.options.MaxLineLength);
+                (this.transport as TextProtocolTransport)?.SetTlsOptions(this.options.SslProtocols, this.options.CheckCertificateRevocation, this.options.ClientCertificates);
                 bool useImplicitTls = this.options.SslMode == Pop3SslMode.ImplicitTls ||
                     (this.options.SslMode == Pop3SslMode.Auto && this.options.Port == 995);
                 this.transport.Connect(
@@ -261,6 +268,7 @@ namespace DRIT.Mail.Rfc.Pop3
                 Credentials = credentials,
                 UseApop = this.options.UseApop,
                 RequireEncryption = this.options.RequireEncryption,
+                AllowInsecureAuthentication = this.options.AllowInsecureAuthentication,
                 PreferredAuth = this.options.PreferredAuth,
             };
 
@@ -305,6 +313,7 @@ namespace DRIT.Mail.Rfc.Pop3
             {
                 OAuth2Token = token,
                 RequireEncryption = this.options.RequireEncryption,
+                AllowInsecureAuthentication = this.options.AllowInsecureAuthentication,
             };
 
             try
@@ -378,7 +387,7 @@ namespace DRIT.Mail.Rfc.Pop3
             this.EnsureConnected();
 
             this.WriteCommand(Pop3CommandFormatter.List());
-            Pop3Response response = Pop3ReplyReader.ReadMultiLineReply(this.transport);
+            Pop3Response response = Pop3ReplyReader.ReadMultiLineReply(this.transport, this.options.MaxMessageSize);
 
             if (!response.Success)
             {
@@ -397,7 +406,7 @@ namespace DRIT.Mail.Rfc.Pop3
             this.EnsureConnected();
 
             this.WriteCommand(Pop3CommandFormatter.Uidl());
-            Pop3Response response = Pop3ReplyReader.ReadMultiLineReply(this.transport);
+            Pop3Response response = Pop3ReplyReader.ReadMultiLineReply(this.transport, this.options.MaxMessageSize);
 
             if (!response.Success)
             {
@@ -431,7 +440,7 @@ namespace DRIT.Mail.Rfc.Pop3
             ValidateMessageNumber(messageNumber);
 
             this.WriteCommand(Pop3CommandFormatter.Retr(messageNumber));
-            return Pop3ReplyReader.ReadDataReply(this.transport);
+            return Pop3ReplyReader.ReadDataReply(this.transport, this.options.MaxMessageSize);
         }
 
         /// <summary>
@@ -545,13 +554,13 @@ namespace DRIT.Mail.Rfc.Pop3
             ValidateMessageNumber(messageNumber);
 
             this.WriteCommand(Pop3CommandFormatter.Top(messageNumber, lineCount));
-            return Pop3ReplyReader.ReadDataReply(this.transport);
+            return Pop3ReplyReader.ReadDataReply(this.transport, this.options.MaxMessageSize);
         }
 
         private Pop3ServerCapabilities QueryCapabilities()
         {
             this.WriteCommand(Pop3CommandFormatter.Capa());
-            Pop3Response response = Pop3ReplyReader.ReadMultiLineReply(this.transport);
+            Pop3Response response = Pop3ReplyReader.ReadMultiLineReply(this.transport, this.options.MaxMessageSize);
 
             if (!response.Success)
             {
@@ -617,10 +626,27 @@ namespace DRIT.Mail.Rfc.Pop3
             }
         }
 
-        private static string? ExtractApopTimestamp(string greetingText)
+        /// <summary>
+        ///     The challenge of the greeting for APOP, or null when the greeting has none that is valid (the client then
+        ///     does not use APOP).
+        /// </summary>
+        internal static string? ExtractApopTimestamp(string greetingText)
         {
-            Match match = ApopTimestampRegex.Match(greetingText);
-            return match.Success ? match.Value : null;
+            if (greetingText == null)
+            {
+                return null;
+            }
+
+            // text with another bracket than the challenge's own, or two challenges, is not a greeting to trust
+            MatchCollection matches = ApopTimestampRegex.Matches(greetingText);
+            if (matches.Count != 1)
+            {
+                return null;
+            }
+
+            string candidate = matches[0].Value;
+            string rest = greetingText.Remove(matches[0].Index, candidate.Length);
+            return rest.IndexOf('<') >= 0 || rest.IndexOf('>') >= 0 ? null : candidate;
         }
 
         private static void ValidateMessageNumber(int messageNumber)

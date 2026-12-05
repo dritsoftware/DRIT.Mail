@@ -22,6 +22,7 @@
         /// <summary>
         ///     Initializes a new <see cref="InternetAddressList"/> containing the specified addresses.
         /// </summary>
+        /// <param name="addresses">Specifies the addresses value.</param>
         public InternetAddressList(IEnumerable<InternetAddress> addresses)
         {
             this.addresses = new List<InternetAddress>(addresses);
@@ -60,6 +61,7 @@
         /// <summary>
         ///     Adds an address to the list.
         /// </summary>
+        /// <param name="address">Specifies the address value.</param>
         public void Add(InternetAddress address)
         {
             this.addresses.Add(address);
@@ -68,13 +70,14 @@
         /// <summary>
         ///     Adds multiple addresses to the list.
         /// </summary>
+        /// <param name="addresses">Specifies the addresses value.</param>
         public void AddRange(IEnumerable<InternetAddress> addresses)
         {
             this.addresses.AddRange(addresses);
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the enumerator.
         /// </summary>
         public IEnumerator<InternetAddress> GetEnumerator()
         {

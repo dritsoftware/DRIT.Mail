@@ -12,7 +12,7 @@
     /// </summary>
     internal struct AnsiSIEntry : ISIEntry
     {
-        public const int AnsiSIEntrySize = 16;
+        public const int AnsiSIEntrySize = 8;
 
         /// <summary>
         ///     The key NID value to the next-level child block. This NID is only unique within the parent node. 
@@ -54,7 +54,7 @@
         public void Read(BinaryReader reader)
         {
             this.nid = Convert.ToInt64(reader.ReadUInt32());
-            this.bid = Convert.ToInt64(reader.ReadUInt32());
+            this.bid = BlockIdNormalizer.ClearReservedBit(Convert.ToInt64(reader.ReadUInt32()));
         }
 
         public void Write(BinaryWriter writer)

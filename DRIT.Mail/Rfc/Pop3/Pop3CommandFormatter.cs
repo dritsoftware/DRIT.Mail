@@ -1,7 +1,9 @@
-﻿namespace DRIT.Mail.Rfc.Pop3
+namespace DRIT.Mail.Rfc.Pop3
 {
     using System.Security.Cryptography;
     using System.Text;
+
+    using DRIT.Mail.Rfc.Net;
 
     /// <summary>
     ///     Builds POP3 command lines as ASCII-encoded byte arrays, each
@@ -12,17 +14,19 @@
         /// <summary>
         ///     Formats a USER command.
         /// </summary>
+        /// <param name="userName">A value indicating whether user name.</param>
         public static byte[] User(string userName)
         {
-            return Encode("USER " + userName + "\r\n");
+            return Encode("USER " + CommandArgument.Check(userName, nameof(userName)) + "\r\n");
         }
 
         /// <summary>
         ///     Formats a PASS command.
         /// </summary>
+        /// <param name="password">Specifies the password value.</param>
         public static byte[] Pass(string password)
         {
-            return Encode("PASS " + password + "\r\n");
+            return Encode("PASS " + CommandArgument.Check(password, nameof(password)) + "\r\n");
         }
 
         /// <summary>
@@ -30,10 +34,11 @@
         /// </summary>
         /// <param name="userName">The user name.</param>
         /// <param name="timestamp">The timestamp from the server greeting.</param>
+        /// <param name="password">Specifies the password value.</param>
         public static byte[] Apop(string userName, string timestamp, string password)
         {
             string digest = ComputeApopDigest(timestamp, password);
-            return Encode("APOP " + userName + " " + digest + "\r\n");
+            return Encode("APOP " + CommandArgument.Check(userName, nameof(userName)) + " " + digest + "\r\n");
         }
 
         /// <summary>
@@ -55,6 +60,7 @@
         /// <summary>
         ///     Formats a LIST command for a specific message.
         /// </summary>
+        /// <param name="messageNumber">The message number used by the operation.</param>
         public static byte[] List(int messageNumber)
         {
             return Encode("LIST " + messageNumber + "\r\n");
@@ -71,6 +77,7 @@
         /// <summary>
         ///     Formats a UIDL command for a specific message.
         /// </summary>
+        /// <param name="messageNumber">The message number used by the operation.</param>
         public static byte[] Uidl(int messageNumber)
         {
             return Encode("UIDL " + messageNumber + "\r\n");
@@ -79,6 +86,7 @@
         /// <summary>
         ///     Formats a RETR command (RFC 1939 §6).
         /// </summary>
+        /// <param name="messageNumber">The message number used by the operation.</param>
         public static byte[] Retr(int messageNumber)
         {
             return Encode("RETR " + messageNumber + "\r\n");
@@ -99,6 +107,7 @@
         /// <summary>
         ///     Formats a DELE command (RFC 1939 §6).
         /// </summary>
+        /// <param name="messageNumber">The message number used by the operation.</param>
         public static byte[] Dele(int messageNumber)
         {
             return Encode("DELE " + messageNumber + "\r\n");
@@ -153,17 +162,18 @@
         /// </param>
         public static byte[] Auth(string mechanism, string? initialResponse = null)
         {
+            CommandArgument.Check(mechanism, nameof(mechanism));
             if (string.IsNullOrEmpty(initialResponse))
             {
                 return Encode("AUTH " + mechanism + "\r\n");
             }
 
-            return Encode("AUTH " + mechanism + " " + initialResponse + "\r\n");
+            return Encode("AUTH " + mechanism + " " + CommandArgument.Check(initialResponse, nameof(initialResponse)) + "\r\n");
         }
 
         private static byte[] Encode(string s)
         {
-            return Encoding.ASCII.GetBytes(s);
+            return Encoding.UTF8.GetBytes(s);
         }
 
         private static string ComputeApopDigest(string timestamp, string password)

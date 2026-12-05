@@ -13,6 +13,8 @@ namespace DRIT.Mail.Msg.Office.Compound.Core
         /// Reads exactly <paramref name="count"/> bytes from the stream.
         /// Throws <see cref="CompoundException"/> if insufficient data is available.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
+        /// <param name="count">The count value.</param>
         internal static byte[] ReadExact(this Stream stream, int count)
         {
             if (stream == null)
@@ -37,6 +39,7 @@ namespace DRIT.Mail.Msg.Office.Compound.Core
         /// <summary>
         /// Reads a 16-bit unsigned integer in little-endian order.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         internal static ushort ReadUInt16Le(this Stream stream)
         {
             var data = stream.ReadExact(2);
@@ -46,6 +49,7 @@ namespace DRIT.Mail.Msg.Office.Compound.Core
         /// <summary>
         /// Reads a 16-bit signed integer in little-endian order.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         internal static short ReadInt16Le(this Stream stream)
         {
             var data = stream.ReadExact(2);
@@ -55,6 +59,7 @@ namespace DRIT.Mail.Msg.Office.Compound.Core
         /// <summary>
         /// Reads a 32-bit unsigned integer in little-endian order.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         internal static uint ReadUInt32Le(this Stream stream)
         {
             var data = stream.ReadExact(4);
@@ -64,6 +69,7 @@ namespace DRIT.Mail.Msg.Office.Compound.Core
         /// <summary>
         /// Reads a 32-bit signed integer in little-endian order.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         internal static int ReadInt32Le(this Stream stream)
         {
             var data = stream.ReadExact(4);
@@ -73,6 +79,7 @@ namespace DRIT.Mail.Msg.Office.Compound.Core
         /// <summary>
         /// Reads a 64-bit unsigned integer in little-endian order.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         internal static ulong ReadUInt64Le(this Stream stream)
         {
             var data = stream.ReadExact(8);
@@ -89,6 +96,7 @@ namespace DRIT.Mail.Msg.Office.Compound.Core
         /// <summary>
         /// Reads a 64-bit signed integer in little-endian order.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         internal static long ReadInt64Le(this Stream stream)
         {
             var data = stream.ReadExact(8);
@@ -105,6 +113,7 @@ namespace DRIT.Mail.Msg.Office.Compound.Core
         /// <summary>
         /// Reads a GUID (16 bytes, little-endian format per MS-CFB).
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         internal static Guid ReadGuidLe(this Stream stream)
         {
             var data = stream.ReadExact(16);

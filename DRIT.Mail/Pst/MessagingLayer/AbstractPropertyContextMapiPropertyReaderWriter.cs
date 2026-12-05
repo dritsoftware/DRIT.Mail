@@ -2,6 +2,8 @@ namespace DRIT.Mail.Pst.MessagingLayer
 {
     using System;
     using System.Collections.Generic;
+    using System.Linq;
+    using DRIT.Mail.Pst.Validation;
     using DRIT.Mail.Pst.LTPLayer.PropertyContext;
     using DRIT.Mail.Mapi;
     using DRIT.Mail.Mapi.Property;
@@ -13,36 +15,36 @@ namespace DRIT.Mail.Pst.MessagingLayer
     {
         protected PropertyContextReaderWriter _propertyContext;
 
+        private const string ReadingProperties = "the properties of an item could not be read";
+
         public override IEnumerable<ushort> GetPropertyIds()
         {
-            return this._propertyContext.PropertyContextStorage.Records.Keys;
+            return PstCorruption.Guard(() => this._propertyContext.PropertyContextStorage.Records.Keys, ReadingProperties);
         }
 
         public override bool IsPropertyIdSet(ushort propertyId)
         {
-            return this._propertyContext.PropertyContextStorage.Records.ContainsKey(propertyId);
+            return PstCorruption.Guard(() => this._propertyContext.PropertyContextStorage.Records.ContainsKey(propertyId), ReadingProperties);
         }
 
         public override PropertyType GetPropertyType(ushort propertyId)
         {
-            return this._propertyContext.PropertyContextStorage.Records[propertyId].PropTypeValue;
+            return PstCorruption.Guard(() => this._propertyContext.PropertyContextStorage.Records[propertyId].PropTypeValue, ReadingProperties);
         }
 
         public override IEnumerable<PropertyIdTypePair> GetPropertyIdTypePairs()
         {
-            foreach (var record in this._propertyContext.PropertyContextStorage.GetRecords())
-            {
-                yield return
-                    new PropertyIdTypePair(record.wPropId,record.PropTypeValue);
-            }
+            // The records are read completely inside the guard; the caller then enumerates a plain list.
+            return PstCorruption.Guard(
+                () => this._propertyContext.PropertyContextStorage.GetRecords()
+                    .Select(record => new PropertyIdTypePair(record.wPropId, record.PropTypeValue))
+                    .ToList(),
+                ReadingProperties);
         }
-        
-
-        
 
         public override byte[] GetValue(ushort key)
         {
-            return this._propertyContext.GetValue(key);
+            return PstCorruption.Guard(() => this._propertyContext.GetValue(key), ReadingProperties);
         }
 
         

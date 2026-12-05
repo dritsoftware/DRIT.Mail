@@ -19,6 +19,7 @@
         /// <summary>
         ///     Initializes a new instance of the <see cref="CalendarReader"/> class.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         public CalendarReader(Stream stream)
             : this(stream, false)
         {
@@ -27,6 +28,8 @@
         /// <summary>
         ///     Initializes a new instance of the <see cref="CalendarReader"/> class.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
+        /// <param name="leaveOpen">The leave open used by the operation.</param>
         public CalendarReader(Stream stream, bool leaveOpen)
         {
             this.stream = stream ?? throw new ArgumentNullException(nameof(stream));
@@ -768,7 +771,8 @@
                 string trimmed = part.Trim();
                 if (trimmed.Length > 0)
                 {
-                    var dt = ParseDateTime(property);
+                    // each value of the list is read with the parameters of the property (VALUE, TZID)
+                    var dt = ParseDateTime(new ICalProperty(property.Name, trimmed, property.Parameters));
                     if (dt != null)
                     {
                         result.Add(dt);
@@ -1220,7 +1224,7 @@
         }
 
         /// <summary>
-        /// The Dispose method.
+        /// Processes the dispose data.
         /// </summary>
         public void Dispose()
         {

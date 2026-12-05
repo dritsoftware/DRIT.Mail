@@ -107,7 +107,13 @@ namespace DRIT.Mail.Pst.MessagingLayer
         {
             this._pstRecipientList.Write();
             this._pstNodeAttachmentList.Write();
-            this._file.NodeDatabase.UpdateNodeSubNodes(((INdbFolderItem)this).Node);
+            PstMessageDefaults.ApplyToMessage(this, this._pstNodeAttachmentList.Count);
+            if (this._propertyContextMapiPropertyReaderWriter.SubNode == null)
+            {
+                // The subnodes of an embedded message are written with those of the message that holds it.
+                this._file.NodeDatabase.UpdateNodeSubNodes(((INdbFolderItem)this).Node);
+            }
+
             this._propertyContextMapiPropertyReaderWriter.PropertyContext.Write();
         }
 

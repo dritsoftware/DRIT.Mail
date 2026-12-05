@@ -6,51 +6,51 @@ namespace DRIT.Mail.Mapi.Property
     internal enum PstPropertyTag : ushort
     {
         /// <summary>
-        /// The PidTagNameidBucketCount method.
+        /// Identifies the MAPI property tag for nameid bucket count.
         /// </summary>
         PidTagNameidBucketCount = 0x0001,
         /// <summary>
-        /// The PidTagNameidStreamGuid method.
+        /// Identifies the MAPI property tag for nameid stream guid.
         /// </summary>
         PidTagNameidStreamGuid = 0x0002,
         /// <summary>
-        /// The PidTagNameidStreamEntry method.
+        /// Identifies the MAPI property tag for nameid stream entry.
         /// </summary>
         PidTagNameidStreamEntry = 0x0003,
         /// <summary>
-        /// The PidTagNameidStreamString method.
+        /// Identifies the MAPI property tag for nameid stream string.
         /// </summary>
         PidTagNameidStreamString = 0x0004,
         /// <summary>
-        /// The PidTagNameidBucketBase method.
+        /// Identifies the MAPI property tag for nameid bucket base.
         /// </summary>
         PidTagNameidBucketBase = 0x1000,
         /// <summary>
-        /// The PidTagItemTemporaryFlags method.
+        /// Identifies the MAPI property tag for item temporary flags.
         /// </summary>
         PidTagItemTemporaryFlags = 0x1097,
         /// <summary>
-        /// The PidTagPstBodyPrefix method.
+        /// Identifies the MAPI property tag for pst body prefix.
         /// </summary>
         PidTagPstBodyPrefix = 0x6619,
         /// <summary>
-        /// The PidTagPstBestBodyProptag method.
+        /// Identifies the MAPI property tag for pst best body proptag.
         /// </summary>
         PidTagPstBestBodyProptag = 0x661D,
         /// <summary>
-        /// The PidTagPstLrNoRestrictions method.
+        /// Identifies the MAPI property tag for pst lr no restrictions.
         /// </summary>
         PidTagPstLrNoRestrictions = 0x6633,
         /// <summary>
-        /// The PidTagPstHiddenCount method.
+        /// Identifies the MAPI property tag for pst hidden count.
         /// </summary>
         PidTagPstHiddenCount = 0x6635,
         /// <summary>
-        /// The PidTagPstHiddenUnread method.
+        /// Identifies the MAPI property tag for pst hidden unread.
         /// </summary>
         PidTagPstHiddenUnread = 0x6636,
         /// <summary>
-        /// The PidTagLatestPstEnsure method.
+        /// Identifies the MAPI property tag for latest pst ensure.
         /// </summary>
         PidTagLatestPstEnsure = 0x66FA,
         /// <summary>
@@ -59,31 +59,31 @@ namespace DRIT.Mail.Mapi.Property
         /// </summary>
         PidTagPstEnsure = 0x66FC,
         /// <summary>
-        /// The PidTagPstIpmsubTreeDescendant method.
+        /// Identifies the MAPI property tag for pst ipmsub tree descendant.
         /// </summary>
         PidTagPstIpmsubTreeDescendant = 0x6705,
         /// <summary>
-        /// The PidTagPstSubTreeContainer method.
+        /// Identifies the MAPI property tag for pst sub tree container.
         /// </summary>
         PidTagPstSubTreeContainer = 0x6772,
         /// <summary>
-        /// The PidTagLtpParentNid method.
+        /// Identifies the MAPI property tag for ltp parent nid.
         /// </summary>
         PidTagLtpParentNid = 0x67f1,
         /// <summary>
-        /// The PidTagLtpRowId method.
+        /// Identifies the MAPI property tag for ltp row id.
         /// </summary>
         PidTagLtpRowId = 0x67f2,
         /// <summary>
-        /// The PidTagLtpRowVer method.
+        /// Identifies the MAPI property tag for ltp row ver.
         /// </summary>
         PidTagLtpRowVer = 0x67f3,
         /// <summary>
-        /// The PidTagPstPassword method.
+        /// Identifies the MAPI property tag for pst password.
         /// </summary>
         PidTagPstPassword = 0x67ff,
         /// <summary>
-        /// The PidTagMapiFormComposeCommand method.
+        /// Identifies the MAPI property tag for mapi form compose command.
         /// </summary>
         PidTagMapiFormComposeCommand = 0x682f
     }

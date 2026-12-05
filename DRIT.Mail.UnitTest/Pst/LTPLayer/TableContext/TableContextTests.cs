@@ -214,7 +214,8 @@ namespace DRIT.Mail.Pst.UnitTest.LTPLayer
                 file.Write();
 
                 var readFile = new PstFile(stream);
-                var readNode = readFile.NodeDatabase.GetNode(node.NbtEntry);
+                // The node of the file that is being changed, not an entry of the file that wrote it.
+                var readNode = readFile.NodeDatabase.GetNode(node.NbtEntry.Nid).Value;
                 var readTableContext = new TableContextReaderWriter(readFile, readNode);
                 readTableContext.Read(file.GetDataBlockStream());
                 readTableContext.DeleteRowById(0x00002223);
@@ -222,7 +223,7 @@ namespace DRIT.Mail.Pst.UnitTest.LTPLayer
                 readFile.Write();
 
                 var changedFile = new PstFile(stream);
-                var changedNode = changedFile.NodeDatabase.GetNode(node.NbtEntry);
+                var changedNode = changedFile.NodeDatabase.GetNode(node.NbtEntry.Nid).Value;
                 var changedTableContext = new TableContextReaderWriter(changedFile, changedNode);
                 changedTableContext.Read(file.GetDataBlockStream());
                 Assert.AreEqual(2,changedTableContext.Rows.Count);

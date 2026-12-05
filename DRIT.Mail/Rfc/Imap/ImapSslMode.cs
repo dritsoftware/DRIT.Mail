@@ -22,9 +22,15 @@ namespace DRIT.Mail.Rfc.Imap
         ImplicitTls,
 
         /// <summary>
-        ///     Automatically negotiate: use STARTTLS if the server advertises
-        ///     it, otherwise fall back to plaintext (unless
-        ///     <see cref="ImapClientOptions.RequireEncryption"/> is set).
+        ///     Opportunistic TLS: use STARTTLS if the server offers it, otherwise go on without encryption.
+        ///     <para>
+        ///         <b>This can be downgraded.</b> A man in the middle who removes STARTTLS from the reply of the server
+        ///         makes the connection stay plain, and the client does not notice. Passwords and tokens are not sent
+        ///         then (see <see cref="ImapClientOptions.AllowInsecureAuthentication"/>), but the mail is read or
+        ///         sent in clear text. When that must not happen, use <see cref="StartTls"/> (fails if the server does
+        ///         not offer STARTTLS), <see cref="ImplicitTls"/>, or set
+        ///         <see cref="ImapClientOptions.RequireEncryption"/>.
+        ///     </para>
         /// </summary>
         Auto,
     }

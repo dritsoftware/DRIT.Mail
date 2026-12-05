@@ -11,9 +11,9 @@ namespace DRIT.Mail.Pst.Shared.Collections
         /// <summary>
         /// 	Adds a value uniquely to to a collection and returns a value whether the value was added or not.
         /// </summary>
-        /// <typeparam name = "T">The generic collection value type</typeparam>
-        /// <param name = "collection">The collection.</param>
-        /// <param name = "value">The value to be added.</param>
+        /// <typeparam name="T">The type of item in the collection.</typeparam>
+        /// <param name="collection">The collection to search and update.</param>
+        /// <param name="value">The value to add when it is not already present.</param>
         /// <returns>Indicates whether the value was added or not</returns>
         /// <example>
         /// 	<code>

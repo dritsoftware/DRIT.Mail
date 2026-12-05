@@ -1,4 +1,4 @@
-﻿namespace DRIT.Mail.Rfc.Mime
+namespace DRIT.Mail.Rfc.Mime
 {
     using System;
     using System.IO;
@@ -12,12 +12,23 @@
     /// </summary>
     public sealed class MimeWriter : IDisposable
     {
+        // The text that is built has one character for each byte that is written (headers are ASCII, bodies
+        // with 8bit or binary encoding are their bytes), so the conversion is ISO-8859-1.
+        private static readonly Encoding Latin1 = TextEncodings.Get("ISO-8859-1");
+
         private readonly Stream stream;
+
+        /// <summary>
+        ///     Gets or sets a value indicating whether the Bcc header is left out. A message that is sent has
+        ///     no Bcc header (RFC 5322 §3.6.3): the recipients that are in it would be shown to all the others.
+        /// </summary>
+        internal bool OmitBcc { get; set; }
         private readonly bool leaveOpen;
 
         /// <summary>
         ///     Initializes a new instance of the <see cref="MimeWriter"/> class.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         public MimeWriter(Stream stream)
             : this(stream, false)
         {
@@ -26,6 +37,8 @@
         /// <summary>
         ///     Initializes a new instance of the <see cref="MimeWriter"/> class.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
+        /// <param name="leaveOpen">The leave open used by the operation.</param>
         public MimeWriter(Stream stream, bool leaveOpen)
         {
             this.stream = stream ?? throw new ArgumentNullException(nameof(stream));
@@ -35,6 +48,7 @@
         /// <summary>
         ///     Writes a complete <see cref="MimeMessage"/> to the stream.
         /// </summary>
+        /// <param name="message">The message to process.</param>
         public void WriteMessage(MimeMessage message)
         {
             if (message == null)
@@ -43,17 +57,24 @@
             }
 
             var sb = new StringBuilder();
-            WriteMessageHeaders(sb, message);
+            WriteMessageHeaders(sb, message, this.OmitBcc);
             WriteEntityHeaders(sb, message.Body);
             WriteEntityBody(sb, message.Body);
 
-            byte[] bytes = Encoding.ASCII.GetBytes(sb.ToString());
+            // the last line of a message ends with a line end (inside a multipart it is the one of the delimiter)
+            if (sb.Length >= 2 && !(sb[sb.Length - 2] == '\r' && sb[sb.Length - 1] == '\n'))
+            {
+                sb.Append("\r\n");
+            }
+
+            byte[] bytes = Latin1.GetBytes(sb.ToString());
             this.stream.Write(bytes, 0, bytes.Length);
         }
 
         /// <summary>
         ///     Writes a single <see cref="MimeEntity"/> to the stream.
         /// </summary>
+        /// <param name="entity">Specifies the entity value.</param>
         public void WriteEntity(MimeEntity entity)
         {
             if (entity == null)
@@ -63,60 +84,159 @@
 
             var sb = new StringBuilder();
             WriteEntity(sb, entity);
-            byte[] bytes = Encoding.ASCII.GetBytes(sb.ToString());
+            byte[] bytes = Latin1.GetBytes(sb.ToString());
             this.stream.Write(bytes, 0, bytes.Length);
         }
 
-        internal static void WriteMessageHeaders(StringBuilder sb, MimeMessage message)
+        private static readonly string[] CoreFieldOrder =
         {
-            if (message.Date.HasValue)
+            "Date", "Subject", "Message-ID", "In-Reply-To", "References", "From", "To", "Cc", "Bcc", "Reply-To",
+        };
+
+        internal static void WriteMessageHeaders(StringBuilder sb, MimeMessage message, bool omitBcc = false)
+        {
+            // A message that was read keeps its headers in the order they had (the Received headers are a
+            // trace and stay on top); a message that was built has only the extra headers in the collection and
+            // gets the usual order.
+            bool inOrder = false;
+            foreach (string field in CoreFieldOrder)
             {
-                HeaderWriter.Write(sb, "Date", FormatDate(message.Date.Value));
+                if (message.Headers.Contains(field))
+                {
+                    inOrder = true;
+                    break;
+                }
             }
 
-            if (!string.IsNullOrEmpty(message.Subject))
+            var written = new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            bool mimeVersionWritten = false;
+
+            if (!inOrder)
             {
-                HeaderWriter.Write(sb, "Subject", EncodeHeader(message.Subject!));
+                foreach (string field in CoreFieldOrder)
+                {
+                    WriteCoreField(sb, field, message, written, omitBcc);
+                }
+
+                HeaderWriter.Write(sb, "MIME-Version", message.Headers.GetValue("MIME-Version") ?? "1.0");
+                mimeVersionWritten = true;
             }
 
-            if (!string.IsNullOrEmpty(message.MessageId))
-            {
-                HeaderWriter.Write(sb, "Message-ID", "<" + message.MessageId + ">");
-            }
-
-            if (!string.IsNullOrEmpty(message.InReplyTo))
-            {
-                HeaderWriter.Write(sb, "In-Reply-To", "<" + message.InReplyTo + ">");
-            }
-
-            if (!string.IsNullOrEmpty(message.References))
-            {
-                HeaderWriter.Write(sb, "References", message.References);
-            }
-
-            WriteAddressHeader(sb, "From", message.From);
-            WriteAddressHeader(sb, "To", message.To);
-            WriteAddressHeader(sb, "Cc", message.Cc);
-            WriteAddressHeader(sb, "Bcc", message.Bcc);
-            WriteAddressHeader(sb, "Reply-To", message.ReplyTo);
-
-            // Write MIME-Version if not already present
-            if (!message.Headers.Contains("MIME-Version"))
-            {
-                HeaderWriter.Write(sb, "MIME-Version", "1.0");
-            }
-
-            // Write any remaining headers not already written
             foreach (var header in message.Headers)
             {
                 string name = header.Name;
-                if (IsCoreHeader(name))
+                if (string.Equals(name, "MIME-Version", StringComparison.OrdinalIgnoreCase))
                 {
+                    if (!mimeVersionWritten)
+                    {
+                        HeaderWriter.Write(sb, "MIME-Version", header.Value);
+                        mimeVersionWritten = true;
+                    }
+
                     continue;
                 }
 
-                HeaderWriter.Write(sb, name, header.Value);
+                if (IsCoreHeader(name))
+                {
+                    // the content headers belong to the entity; the fields are written from the properties
+                    if (inOrder && Array.Exists(CoreFieldOrder, f => string.Equals(f, name, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        WriteCoreField(sb, name, message, written, omitBcc);
+                    }
+
+                    continue;
+                }
+
+                HeaderWriter.Write(sb, name, HeaderText(header.Value));
             }
+
+            if (inOrder)
+            {
+                foreach (string field in CoreFieldOrder)
+                {
+                    WriteCoreField(sb, field, message, written, omitBcc);
+                }
+
+                if (!mimeVersionWritten)
+                {
+                    HeaderWriter.Write(sb, "MIME-Version", "1.0");
+                }
+            }
+        }
+
+        private static void WriteCoreField(StringBuilder sb, string field, MimeMessage message, System.Collections.Generic.HashSet<string> written, bool omitBcc)
+        {
+            if (!written.Add(field))
+            {
+                return;
+            }
+
+            switch (field.ToLowerInvariant())
+            {
+                case "date":
+                    if (message.Date.HasValue)
+                    {
+                        HeaderWriter.Write(sb, "Date", FormatDate(message.Date.Value));
+                    }
+
+                    break;
+                case "subject":
+                    if (!string.IsNullOrEmpty(message.Subject))
+                    {
+                        HeaderWriter.Write(sb, "Subject", EncodeHeader(message.Subject!));
+                    }
+
+                    break;
+                case "message-id":
+                    if (!string.IsNullOrEmpty(message.MessageId))
+                    {
+                        HeaderWriter.Write(sb, "Message-ID", "<" + message.MessageId + ">");
+                    }
+
+                    break;
+                case "in-reply-to":
+                    if (!string.IsNullOrEmpty(message.InReplyTo))
+                    {
+                        HeaderWriter.Write(sb, "In-Reply-To", "<" + message.InReplyTo + ">");
+                    }
+
+                    break;
+                case "references":
+                    if (!string.IsNullOrEmpty(message.References))
+                    {
+                        HeaderWriter.Write(sb, "References", message.References);
+                    }
+
+                    break;
+                case "from":
+                    WriteAddressHeader(sb, "From", message.From);
+                    break;
+                case "to":
+                    WriteAddressHeader(sb, "To", message.To);
+                    break;
+                case "cc":
+                    WriteAddressHeader(sb, "Cc", message.Cc);
+                    break;
+                case "bcc":
+                    if (!omitBcc)
+                    {
+                        WriteAddressHeader(sb, "Bcc", message.Bcc);
+                    }
+
+                    break;
+                case "reply-to":
+                    WriteAddressHeader(sb, "Reply-To", message.ReplyTo);
+                    break;
+            }
+        }
+
+        /// <summary>
+        ///     The value of an extra header was decoded when it was read; text that is not ASCII is written as
+        ///     an encoded word again.
+        /// </summary>
+        private static string HeaderText(string value)
+        {
+            return EncodedWordEncoder.Encode(value);
         }
 
         internal static void WriteEntity(StringBuilder sb, MimeEntity entity)
@@ -189,15 +309,7 @@
                 string? value = parameters[name];
                 if (value != null)
                 {
-                    sb.Append("; ").Append(name).Append('=');
-                    if (NeedsQuoting(value))
-                    {
-                        sb.Append('"').Append(value).Append('"');
-                    }
-                    else
-                    {
-                        sb.Append(value);
-                    }
+                    AppendParameter(sb, name, value);
                 }
             }
 
@@ -215,47 +327,140 @@
 
                 if (!skip)
                 {
-                    sb.Append("; ").Append(p.Name).Append('=');
-                    if (NeedsQuoting(p.Value))
-                    {
-                        sb.Append('"').Append(p.Value).Append('"');
-                    }
-                    else
-                    {
-                        sb.Append(p.Value);
-                    }
+                    AppendParameter(sb, p.Name, p.Value);
                 }
             }
         }
 
+        private const int ExtendedSegmentLength = 40;
+
+        private static void AppendParameter(StringBuilder sb, string name, string value)
+        {
+            if (NeedsExtendedEncoding(value))
+            {
+                AppendExtendedParameter(sb, name, value);
+                return;
+            }
+
+            sb.Append("; ").Append(name).Append('=');
+            if (value.Length == 0 || NeedsQuoting(value))
+            {
+                sb.Append('"').Append(value.Replace("\\", "\\\\").Replace("\"", "\\\"")).Append('"');
+            }
+            else
+            {
+                sb.Append(value);
+            }
+        }
+
+        private static bool NeedsExtendedEncoding(string value)
+        {
+            foreach (char c in value)
+            {
+                if (c < 0x20 || c > 0x7E)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        ///     RFC 2231: <c>name*=utf-8''%C3%81...</c>, and for a long value the continuations
+        ///     <c>name*0*=utf-8''...; name*1*=...</c>, cut between characters.
+        /// </summary>
+        private static void AppendExtendedParameter(StringBuilder sb, string name, string value)
+        {
+            var segments = new System.Collections.Generic.List<string>();
+            var current = new StringBuilder();
+            for (int i = 0; i < value.Length; i++)
+            {
+                int length = char.IsHighSurrogate(value[i]) && i + 1 < value.Length ? 2 : 1;
+                foreach (byte b in Encoding.UTF8.GetBytes(value.Substring(i, length)))
+                {
+                    if (IsAttributeChar(b))
+                    {
+                        current.Append((char)b);
+                    }
+                    else
+                    {
+                        current.Append('%').Append(b.ToString("X2"));
+                    }
+                }
+
+                i += length - 1;
+                if (current.Length >= ExtendedSegmentLength)
+                {
+                    segments.Add(current.ToString());
+                    current.Clear();
+                }
+            }
+
+            if (current.Length > 0 || segments.Count == 0)
+            {
+                segments.Add(current.ToString());
+            }
+
+            if (segments.Count == 1)
+            {
+                sb.Append("; ").Append(name).Append("*=utf-8''").Append(segments[0]);
+                return;
+            }
+
+            for (int i = 0; i < segments.Count; i++)
+            {
+                sb.Append("; ").Append(name).Append('*').Append(i).Append("*=");
+                if (i == 0)
+                {
+                    sb.Append("utf-8''");
+                }
+
+                sb.Append(segments[i]);
+            }
+        }
+
+        private static bool IsAttributeChar(byte b)
+        {
+            if ((b >= '0' && b <= '9') || (b >= 'A' && b <= 'Z') || (b >= 'a' && b <= 'z'))
+            {
+                return true;
+            }
+
+            return "!#$&+-.^_`|~".IndexOf((char)b) >= 0;
+        }
+
         private static void WriteTextPartBody(StringBuilder sb, TextPart textPart)
         {
-            byte[] bytes = textPart.Encoding.GetBytes(textPart.Text);
-            string encoded = EncodeBody(bytes, textPart.TransferEncoding);
-            sb.Append(encoded);
-            if (!encoded.EndsWith("\r\n"))
+            byte[] bytes = textPart.Encoding.GetBytes(NormalizeLineEnds(textPart.Text));
+            sb.Append(EncodeBody(bytes, textPart.TransferEncoding));
+        }
+
+        /// <summary>
+        ///     Text is written with CRLF line ends (RFC 5322 §2.3); a bare LF or CR does not stay in a CRLF message.
+        /// </summary>
+        private static string NormalizeLineEnds(string text)
+        {
+            if (text.IndexOf('\n') < 0 && text.IndexOf('\r') < 0)
             {
-                sb.Append("\r\n");
+                return text;
             }
+
+            return text.Replace("\r\n", "\n").Replace('\r', '\n').Replace("\n", "\r\n");
         }
 
         private static void WriteMimePartBody(StringBuilder sb, MimePart mimePart)
         {
             byte[] content = mimePart.GetContent();
-            string encoded = EncodeBody(content, mimePart.TransferEncoding);
-            sb.Append(encoded);
-            if (!encoded.EndsWith("\r\n"))
-            {
-                sb.Append("\r\n");
-            }
+            sb.Append(EncodeBody(content, mimePart.TransferEncoding));
         }
 
         private static void WriteMessagePartBody(StringBuilder sb, MessagePart messagePart)
         {
-            using var ms = new MemoryStream();
-            messagePart.Message.Write(ms);
-            byte[] bytes = ms.ToArray();
-            sb.Append(Encoding.ASCII.GetString(bytes));
+            MimeMessage inner = messagePart.Message;
+            WriteMessageHeaders(sb, inner);
+            WriteEntityHeaders(sb, inner.Body);
+            WriteEntityBody(sb, inner.Body);
         }
 
         private static string EncodeBody(byte[] data, ContentTransferEncoding encoding)
@@ -267,7 +472,7 @@
                 case ContentTransferEncoding.QuotedPrintable:
                     return QuotedPrintableEncoder.Encode(data);
                 default:
-                    return Encoding.ASCII.GetString(data);
+                    return Latin1.GetString(data);
             }
         }
 
@@ -327,7 +532,7 @@
             {
                 if (c == ' ' || c == ';' || c == '(' || c == ')' || c == '<' || c == '>' ||
                     c == '@' || c == ',' || c == ':' || c == '"' || c == '\\' || c == '/' ||
-                    c == '[' || c == ']' || c == '?')
+                    c == '[' || c == ']' || c == '?' || c == '=' || c == '\t')
                 {
                     return true;
                 }
@@ -356,7 +561,7 @@
         }
 
         /// <summary>
-        /// The Dispose method.
+        /// Processes the dispose data.
         /// </summary>
         public void Dispose()
         {

@@ -1,10 +1,13 @@
 namespace DRIT.Mail.Rfc.Net.Transport
 {
     using System;
+    using System.Diagnostics;
     using System.IO;
     using System.Net;
     using System.Net.Security;
     using System.Net.Sockets;
+    using System.Security.Authentication;
+    using System.Security.Cryptography.X509Certificates;
     using System.Threading;
 
     /// <summary>
@@ -24,7 +27,53 @@ namespace DRIT.Mail.Rfc.Net.Transport
         private Stream? stream;
         private int readBufferPos;
         private int readBufferCount;
+        private int timeoutMs = -1;
         private bool disposed;
+
+        /// <summary>
+        ///     Gets or sets the longest line that <see cref="ReadLine"/> accepts, in bytes. A server that sends more
+        ///     without a line end would otherwise make the client use memory without a limit.
+        /// </summary>
+        internal int MaxLineLength { get; set; } = 16 * 1024 * 1024;
+
+        internal void SetMaxLineLength(int maxLineLength)
+        {
+            this.MaxLineLength = maxLineLength > 0 ? maxLineLength : 16 * 1024 * 1024;
+        }
+
+        /// <summary>Gets the TLS protocol versions that the handshake may use; <see cref="SslProtocols.None"/> lets the operating system choose.</summary>
+        internal SslProtocols TlsProtocols { get; private set; } = SslProtocols.None;
+
+        /// <summary>Gets a value indicating whether the handshake checks the revocation of the certificate of the server.</summary>
+        internal bool CheckCertificateRevocation { get; private set; }
+
+        /// <summary>Gets the client certificates that the handshake may present, or null.</summary>
+        internal X509CertificateCollection? ClientCertificates { get; private set; }
+
+        /// <summary>
+        ///     Sets how the TLS handshake (implicit TLS and STARTTLS) is made. Takes effect at the next handshake.
+        /// </summary>
+        internal void SetTlsOptions(SslProtocols protocols, bool checkCertificateRevocation, X509CertificateCollection? clientCertificates)
+        {
+            this.TlsProtocols = protocols;
+            this.CheckCertificateRevocation = checkCertificateRevocation;
+            this.ClientCertificates = clientCertificates;
+        }
+
+        /// <summary>
+        ///     Sets the time that a read waits for the server (the connection is lost when a read times out). A session
+        ///     that waits for the server to speak (IMAP IDLE) needs a longer time than a command that waits for its reply.
+        /// </summary>
+        /// <param name="timeout">The timeout, or <see cref="Timeout.InfiniteTimeSpan"/> for none.</param>
+        internal void SetReadTimeout(TimeSpan timeout)
+        {
+            int milliseconds = GetTimeoutMs(timeout);
+            this.timeoutMs = milliseconds;
+            if (this.stream != null)
+            {
+                this.stream.ReadTimeout = milliseconds;
+            }
+        }
 
         /// <summary>
         ///     Gets a value indicating whether the transport is connected.
@@ -39,6 +88,9 @@ namespace DRIT.Mail.Rfc.Net.Transport
         /// <summary>
         ///     Connects to the specified host and port.
         /// </summary>
+        /// <param name="host">Specifies the host value.</param>
+        /// <param name="port">Specifies the port value.</param>
+        /// <param name="timeout">Specifies the timeout value.</param>
         public void Connect(string host, int port, TimeSpan timeout)
         {
             this.Connect(host, port, timeout, false, null);
@@ -71,6 +123,7 @@ namespace DRIT.Mail.Rfc.Net.Transport
             }
 
             int timeoutMs = GetTimeoutMs(timeout);
+            this.timeoutMs = timeoutMs;
             this.tcpClient = new TcpClient();
 
             IAsyncResult connectResult = this.tcpClient.BeginConnect(host, port, null, null);
@@ -108,6 +161,8 @@ namespace DRIT.Mail.Rfc.Net.Transport
         ///     <see cref="NetworkStream"/> in an <see cref="SslStream"/> and
         ///     authenticates as a client.
         /// </summary>
+        /// <param name="host">Specifies the host value.</param>
+        /// <param name="validationCallback">The validation callback used by the operation.</param>
         public void UpgradeToSsl(string host, RemoteCertificateValidationCallback? validationCallback)
         {
             if (!this.IsConnected || this.stream == null)
@@ -128,7 +183,18 @@ namespace DRIT.Mail.Rfc.Net.Transport
 
             try
             {
-                sslStream.AuthenticateAsClient(host);
+                if (this.TlsProtocols == SslProtocols.None && !this.CheckCertificateRevocation && this.ClientCertificates == null)
+                {
+                    sslStream.AuthenticateAsClient(host);
+                }
+                else
+                {
+                    sslStream.AuthenticateAsClient(
+                        host,
+                        this.ClientCertificates ?? new X509CertificateCollection(),
+                        this.TlsProtocols,
+                        this.CheckCertificateRevocation);
+                }
             }
             catch (Exception ex)
             {
@@ -149,6 +215,9 @@ namespace DRIT.Mail.Rfc.Net.Transport
         /// <summary>
         ///     Writes a range of bytes to the transport.
         /// </summary>
+        /// <param name="buffer">The byte data to process.</param>
+        /// <param name="offset">The offset within the data.</param>
+        /// <param name="count">The count value.</param>
         public void Write(byte[] buffer, int offset, int count)
         {
             if (buffer == null)
@@ -181,6 +250,7 @@ namespace DRIT.Mail.Rfc.Net.Transport
         /// <summary>
         ///     Writes all bytes in the buffer to the transport.
         /// </summary>
+        /// <param name="buffer">The byte data to process.</param>
         public void Write(byte[] buffer)
         {
             if (buffer == null)
@@ -206,6 +276,8 @@ namespace DRIT.Mail.Rfc.Net.Transport
             }
 
             this.lineBuffer.SetLength(0);
+            long started = Stopwatch.GetTimestamp();
+            long received = 0;
 
             while (true)
             {
@@ -215,6 +287,8 @@ namespace DRIT.Mail.Rfc.Net.Transport
                     try
                     {
                         read = this.stream.Read(this.readBuffer, 0, this.readBuffer.Length);
+                        received += read;
+                        this.CheckProgress(started, received);
                     }
                     catch (IOException ex)
                     {
@@ -261,6 +335,13 @@ namespace DRIT.Mail.Rfc.Net.Transport
                         return data;
                     }
 
+                    if (this.lineBuffer.Length >= this.MaxLineLength)
+                    {
+                        this.IsConnected = false;
+                        throw new TextProtocolException(
+                            "The server sent a line of more than " + this.MaxLineLength + " bytes.");
+                    }
+
                     this.lineBuffer.WriteByte(b);
                 }
             }
@@ -290,15 +371,23 @@ namespace DRIT.Mail.Rfc.Net.Transport
                 throw new InvalidOperationException("Transport is not connected.");
             }
 
-            var result = new byte[count];
+            // The array grows with what arrives: a server that announces a literal of 2 GB does not make the client
+            // allocate 2 GB before it has sent one byte.
+            var result = new byte[Math.Min(count, 1 << 20)];
             int written = 0;
+            long started = Stopwatch.GetTimestamp();
 
             while (written < count)
             {
+                if (written == result.Length)
+                {
+                    Array.Resize(ref result, (int)Math.Min((long)count, (long)result.Length * 2));
+                }
+
                 if (this.readBufferPos < this.readBufferCount)
                 {
                     int available = this.readBufferCount - this.readBufferPos;
-                    int toCopy = available < (count - written) ? available : (count - written);
+                    int toCopy = Math.Min(Math.Min(available, count - written), result.Length - written);
                     Array.Copy(this.readBuffer, this.readBufferPos, result, written, toCopy);
                     this.readBufferPos += toCopy;
                     written += toCopy;
@@ -312,6 +401,7 @@ namespace DRIT.Mail.Rfc.Net.Transport
                 try
                 {
                     read = this.stream.Read(this.readBuffer, 0, this.readBuffer.Length);
+                    this.CheckProgress(started, written + (long)read);
                 }
                 catch (IOException ex)
                 {
@@ -390,6 +480,26 @@ namespace DRIT.Mail.Rfc.Net.Transport
             this.disposed = true;
             this.Close();
             this.lineBuffer.Dispose();
+        }
+
+        /// <summary>
+        ///     The timeout is for each read; a server that sends a byte now and then keeps every read alive. A line or a
+        ///     literal has to arrive at 1 KiB per second at least (and the time of one timeout to begin with).
+        /// </summary>
+        private void CheckProgress(long startedTimestamp, long bytes)
+        {
+            if (this.timeoutMs <= 0)
+            {
+                return;
+            }
+
+            double elapsedMs = (Stopwatch.GetTimestamp() - startedTimestamp) * 1000.0 / Stopwatch.Frequency;
+            if (elapsedMs > this.timeoutMs + (bytes / 1024.0 * 1000.0))
+            {
+                this.IsConnected = false;
+                throw new TextProtocolTimeoutException(
+                    "The server sends too slowly (less than 1 KiB per second).");
+            }
         }
 
         private static int GetTimeoutMs(TimeSpan timeout)

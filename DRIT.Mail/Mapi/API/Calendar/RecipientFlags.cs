@@ -16,24 +16,21 @@
         /// <summary>
         /// Initializes a new instance of the <see cref="RecipientFlags"/> class.
         /// </summary>
+        /// <param name="mapiRecipient">The mapi recipient used by the operation.</param>
         public RecipientFlags(MapiRecipient mapiRecipient)
         {
             _mapiRecipient = mapiRecipient;
 
-            if (!_mapiRecipient.RecipientFlags.HasValue)
-            {
-                _mapiRecipient.RecipientFlags = 0;
-            }
         }
 
         /// <summary>
-        /// The Value method.
+        /// Gets or sets the value; a value that is not set is 0, and reading does not set it.
         /// </summary>
         public int Value
         {
             get
             {
-                return _mapiRecipient.RecipientFlags.Value;
+                return _mapiRecipient.RecipientFlags ?? 0;
             }
 
             set
@@ -43,7 +40,7 @@
         }
 
         /// <summary>
-        /// The HasValue method.
+        /// Gets a value indicating whether this object has value.
         /// </summary>
         public bool HasValue
         {
@@ -92,7 +89,7 @@
         }
 
         /// <summary>
-        /// The ExceptionalResponse method.
+        /// Gets or sets the exceptional response value.
         /// </summary>
         public bool ExceptionalResponse
         {
@@ -108,7 +105,7 @@
         }
 
         /// <summary>
-        /// The ExceptionalDeleted method.
+        /// Gets or sets the exceptional deleted value.
         /// </summary>
         public bool ExceptionalDeleted
         {
@@ -124,7 +121,7 @@
         }
 
         /// <summary>
-        /// The Original method.
+        /// Gets or sets the original value.
         /// </summary>
         public bool Original
         {

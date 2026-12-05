@@ -14,4 +14,11 @@
     <InternalsVisibleTo Include="DRIT.Mail.StressTest" />
     <InternalsVisibleTo Include="DRIT.Mail.Examples.Mbox" />
   </ItemGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
+    <!-- The Windows code pages (1252, 1250, 932, ...) are not built in on .NET Core and later; the library registers this provider itself. -->
+    <PackageReference Include="System.Text.Encoding.CodePages" Version="8.0.0" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+    <Reference Include="System.IO.Compression" />
+  </ItemGroup>
 </Project>

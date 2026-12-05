@@ -12,6 +12,7 @@ namespace DRIT.Mail.Rfc.Crypto.Cms
         ///     Initializes a new instance of the <see cref="AlgorithmIdentifier"/> class with
         ///     no parameters.
         /// </summary>
+        /// <param name="oid">The oid identifier.</param>
         public AlgorithmIdentifier(string oid)
             : this(oid, null)
         {
@@ -20,6 +21,8 @@ namespace DRIT.Mail.Rfc.Crypto.Cms
         /// <summary>
         ///     Initializes a new instance of the <see cref="AlgorithmIdentifier"/> class.
         /// </summary>
+        /// <param name="oid">The oid identifier.</param>
+        /// <param name="parameters">Specifies the parameters value.</param>
         public AlgorithmIdentifier(string oid, byte[]? parameters)
         {
             this.Oid = oid ?? throw new ArgumentNullException(nameof(oid));

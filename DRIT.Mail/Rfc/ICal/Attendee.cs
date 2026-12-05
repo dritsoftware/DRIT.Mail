@@ -11,18 +11,6 @@
         /// <summary>
         ///     Initializes a new instance of the <see cref="Attendee"/> class.
         /// </summary>
-        /// <param name="email">The attendee's email as a <c>mailto:</c> URI or bare address.</param>
-        /// <param name="commonName">The display name (CN parameter), or null.</param>
-        /// <param name="calendarUserType">The calendar user type (CUTYPE parameter), or null.</param>
-        /// <param name="role">The participation role (ROLE parameter), or null.</param>
-        /// <param name="participationStatus">The participation status (PARTSTAT parameter), or null.</param>
-        /// <param name="rsvp">The RSVP expectation (RSVP parameter), or null.</param>
-        /// <param name="sentBy">The sent-by address (SENT-BY parameter), or null.</param>
-        /// <param name="directoryUri">The directory URI (DIR parameter), or null.</param>
-        /// <param name="language">The language (LANGUAGE parameter), or null.</param>
-        /// <param name="delegatedFrom">The delegated-from addresses (DELEGATED-FROM parameter).</param>
-        /// <param name="delegatedTo">The delegated-to addresses (DELEGATED-TO parameter).</param>
-        /// <param name="members">The group members (MEMBER parameter).</param>
         public Attendee(
             string email,
             string? commonName = null,
@@ -113,7 +101,7 @@
         public IReadOnlyList<string> Members { get; }
 
         /// <summary>
-        /// The ToString method.
+        /// Processes the to string data.
         /// </summary>
         public override string ToString()
         {

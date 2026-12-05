@@ -1,32 +1,32 @@
 namespace DRIT.Mail.Mapi.Property
 {
     /// <summary>
-    /// Defines the PropertySize enumeration.
+    /// Defines the available property size values.
     /// </summary>
     internal enum PropertySize : byte
     {
         /// <summary>
-        /// The One method.
+        /// Stores the one value used by this type.
         /// </summary>
         One = 1,
         /// <summary>
-        /// The Two method.
+        /// Stores the two value used by this type.
         /// </summary>
         Two = 2,
         /// <summary>
-        /// The Four method.
+        /// Stores the four value used by this type.
         /// </summary>
         Four = 4,
         /// <summary>
-        /// The Eight method.
+        /// Stores the eight value used by this type.
         /// </summary>
         Eight = 8,
         /// <summary>
-        /// The Sixteen method.
+        /// Stores the sixteen value used by this type.
         /// </summary>
         Sixteen = 16,
         /// <summary>
-        /// The Variable method.
+        /// Stores the variable value used by this type.
         /// </summary>
         Variable = 255
     }

@@ -45,21 +45,16 @@ namespace DRIT.Mail.Pst.NDBLayer
 
         public void Validate()
         {
-            //TODO Should fill somewhere else
-            this._nodeDatabase.LargeBlocks.FillEntryReferencesByBlockId();
-            this._nodeDatabase.SubNodeBlocks.FillEntryReferencesByBlockId();
+            var referenceCounts = this._nodeDatabase.GetBlockReferenceCounts();
             foreach (var entry in this._nodeDatabase.Blocks.Values)
             {
-               
-                if (!this._nodeDatabase.HasNonBlockPageReference(entry.BlockReference.BlockIdValue))
+                int count;
+                if (!referenceCounts.TryGetValue(entry.BlockReference.BlockIdValue, out count))
                 {
-                    //var node = this._nodeDatabase.GetNode(entry);
                     this._validationResults.AddError("NDB", "NodeDatabaseValidator",
                         string.Format("Couldn't find BBT entry in the RBT ({0})", entry.BlockReference.BlockIdValue.ToString("X")));
                     continue;
                 }
-
-                int count = this._nodeDatabase.GetNonBlockPageReferenceCount(entry.BlockReference.BlockIdValue);
 
                 if (count + 1 != entry.ReferenceCount)
                 {

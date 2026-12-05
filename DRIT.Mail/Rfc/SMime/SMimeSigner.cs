@@ -19,6 +19,7 @@ namespace DRIT.Mail.Rfc.SMime
         ///     Initializes a new instance of the <see cref="SMimeSigner"/> class with the
         ///     specified options.
         /// </summary>
+        /// <param name="options">The options controlling the operation.</param>
         public SMimeSigner(SMimeSignerOptions options)
         {
             this.options = options ?? throw new ArgumentNullException(nameof(options));
@@ -39,6 +40,7 @@ namespace DRIT.Mail.Rfc.SMime
         ///     <c>multipart/signed</c> message. The original message body entity becomes the
         ///     first MIME part and the CMS signature becomes the second.
         /// </summary>
+        /// <param name="message">The message to process.</param>
         public MimeMessage SignDetached(MimeMessage message)
         {
             if (message == null)
@@ -64,6 +66,7 @@ namespace DRIT.Mail.Rfc.SMime
         ///     <c>application/pkcs7-mime; smime-type=signed-data</c> message. The message
         ///     body entity is embedded inside the CMS SignedData.
         /// </summary>
+        /// <param name="message">The message to process.</param>
         public MimeMessage SignOpaque(MimeMessage message)
         {
             if (message == null)

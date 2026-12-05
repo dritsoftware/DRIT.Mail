@@ -25,6 +25,7 @@ namespace DRIT.Mail.Msg
         /// <summary>
         /// Initializes a new instance of the <see cref="VariableLengthOrMultipleValuedPropertyEntry"/> class.
         /// </summary>
+        /// <param name="propertyEntry">The property entry used by the operation.</param>
         public VariableLengthOrMultipleValuedPropertyEntry(PropertyEntry propertyEntry)
             : base(propertyEntry)
         {
@@ -34,6 +35,9 @@ namespace DRIT.Mail.Msg
         /// <summary>
         /// Initializes a new instance of the <see cref="VariableLengthOrMultipleValuedPropertyEntry"/> class.
         /// </summary>
+        /// <param name="propertyIdentifier">The property identifier identifier.</param>
+        /// <param name="propertyType">The property type used by the operation.</param>
+        /// <param name="size">The size value.</param>
         public VariableLengthOrMultipleValuedPropertyEntry(ushort propertyIdentifier, PropertyType propertyType, int size)
         {
             this.PropertyIdentifier = propertyIdentifier;
@@ -42,7 +46,7 @@ namespace DRIT.Mail.Msg
         }
 
         /// <summary>
-        /// The Size method.
+        /// Gets or sets the size value.
         /// </summary>
         public int Size
         {

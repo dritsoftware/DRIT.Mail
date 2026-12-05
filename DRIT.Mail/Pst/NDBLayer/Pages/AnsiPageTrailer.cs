@@ -69,8 +69,9 @@
             this.ptypeRepeat = (PageType)reader.ReadByte();
 
             this.wSig = reader.ReadUInt16();
-            this.crc = Convert.ToInt64(reader.ReadUInt32());
+            // In 32-bit files the block id comes before the CRC (in 64-bit files after it).
             this.bid.Value = reader.ReadUInt32();
+            this.crc = Convert.ToInt64(reader.ReadUInt32());
         }
 
         public override void Write(BinaryWriter writer)
@@ -79,8 +80,8 @@
             writer.Write(Convert.ToByte(this.ptypeRepeat));
 
             writer.Write(this.wSig);
-            writer.Write(Convert.ToUInt32(this.crc));
             writer.Write(this.bid.Value);
+            writer.Write(Convert.ToUInt32(this.crc));
         }
 
         public override int Size()

@@ -70,6 +70,7 @@ namespace DRIT.Mail.Rfc.Pop3.UnitTest
                 AutoConnect = false,
                 AutoAuthenticate = false,
                 Credentials = new SaslCredentials("user", "pass"),
+                AllowInsecureAuthentication = true,
                 UseApop = false,
             };
             using var client = new Pop3Client(options, transport);
@@ -92,6 +93,7 @@ namespace DRIT.Mail.Rfc.Pop3.UnitTest
                 AutoConnect = false,
                 AutoAuthenticate = false,
                 Credentials = new SaslCredentials("bad", "pass"),
+                AllowInsecureAuthentication = true,
                 UseApop = false,
             };
             using var client = new Pop3Client(options, transport);
@@ -114,6 +116,7 @@ namespace DRIT.Mail.Rfc.Pop3.UnitTest
                 AutoConnect = false,
                 AutoAuthenticate = false,
                 Credentials = new SaslCredentials("user", "bad"),
+                AllowInsecureAuthentication = true,
                 UseApop = false,
             };
             using var client = new Pop3Client(options, transport);
@@ -138,6 +141,7 @@ namespace DRIT.Mail.Rfc.Pop3.UnitTest
                 AutoConnect = false,
                 AutoAuthenticate = false,
                 Credentials = new SaslCredentials("user", "pass"),
+                AllowInsecureAuthentication = true,
                 UseApop = true,
             };
             using var client = new Pop3Client(options, transport);
@@ -163,6 +167,7 @@ namespace DRIT.Mail.Rfc.Pop3.UnitTest
                 AutoConnect = false,
                 AutoAuthenticate = false,
                 Credentials = new SaslCredentials("user", "pass"),
+                AllowInsecureAuthentication = true,
                 RequireEncryption = true,
                 UseApop = false,
             };
@@ -388,6 +393,7 @@ namespace DRIT.Mail.Rfc.Pop3.UnitTest
                 AutoConnect = true,
                 AutoAuthenticate = true,
                 Credentials = new SaslCredentials("user", "pass"),
+                AllowInsecureAuthentication = true,
                 UseApop = false,
             };
             using var client = new Pop3Client(options, transport);

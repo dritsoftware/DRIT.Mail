@@ -49,80 +49,77 @@ namespace DRIT.Mail.Mapi.Structures.OXCDATA
         //L (1 bit): (mask 0x0010) A flag that indicates whether the server can look up an address in the address book. If b'1', server cannot look up this user's email address in the address book. If b'0', server can look up this user's email address in the address book.
         //Pad (4 bits): (mask 0x000F) Reserved. This value is set to b'0000'.
         /// <summary>
-        /// The Flags2 method.
+        /// Stores the flags2 value used by this type.
         /// </summary>
         public int Flags2;
 
-        /// <summary>
-        /// The MacintoshSpecificEncoding method.
-        /// </summary>
+        // The two bytes of the flags field, read as a little-endian number, are laid out like this in the files of
+        // Outlook (the specification draws the same field with the bytes swapped, so its masks are 0x0080 for U, 0x0100 for
+        // M and 0x0010 for L): U 0x8000 (the strings are Unicode), R 0x6000, L 0x1000 (the address book cannot be used to
+        // look the address up), Pad 0x0F00, MAE 0x0060, Pad 0x0080, Format 0x001E, M 0x0001 (the message is sent in MIME).
+        private const int UnicodeMask = 0x8000;
+
+        private const int LookupNotPossibleMask = 0x1000;
+
+        private const int MimeMask = 0x0001;
+
+        private const int FormatMask = 0x001E;
+
+        private const int FormatShift = 1;
+
+        private const int MacintoshEncodingMask = 0x0060;
+
+        private const int MacintoshEncodingShift = 5;
+
         public MacintoshSpecificEncodingValues MacintoshSpecificEncoding
         {
             get
             {
-                var result = BitManipulation.GetBits(this.Flags2, 1, 2);
-                return (MacintoshSpecificEncodingValues)result;
+                return (MacintoshSpecificEncodingValues)((this.Flags2 & MacintoshEncodingMask) >> MacintoshEncodingShift);
             }
             set
             {
-                this.Flags2 = BitManipulation.SetBits(this.Flags2, (int)value, 1, 2);
+                this.Flags2 = (this.Flags2 & ~MacintoshEncodingMask) | (((int)value << MacintoshEncodingShift) & MacintoshEncodingMask);
             }
         }
 
-        /// <summary>
-        /// The Format method.
-        /// </summary>
         public FormatValues Format
         {
             get
             {
-                var result = BitManipulation.GetBits(this.Flags2, 3, 4);
-                return (FormatValues)result;
+                return (FormatValues)((this.Flags2 & FormatMask) >> FormatShift);
             }
             set
             {
-                this.Flags2 = BitManipulation.SetBits(this.Flags2, (int)value, 3, 4);
+                this.Flags2 = (this.Flags2 & ~FormatMask) | (((int)value << FormatShift) & FormatMask);
             }
         }
 
-        /// <summary>
-        ///     Gets or sets whether the messages should be sent as MIME.
-        /// </summary>
-        /// <value>True, messages are sent to the recipient in pure MIME format.</value>
-        /// <value>False, messages are to be sent to the recipient in Transport Neutral Encapsulation Format (TNEF) format.</value>
         public bool IsMime
         {
             get
             {
-                return BitManipulation.GetBit(this.Flags2, 7);
+                return (this.Flags2 & MimeMask) != 0;
             }
             set
             {
-                this.Flags2 = BitManipulation.SetBit(this.Flags2, 7, value);
+                this.Flags2 = value ? this.Flags2 | MimeMask : this.Flags2 & ~MimeMask;
             }
         }
 
-        /// <summary>
-        ///     Gets or sets whether the format of the string fields that follow is Unicode.
-        /// </summary>
-        /// <value>True, the string fields following are in Unicode (UTF-16 form) with 2-byte terminating null characters</value>
-        /// <value>False, the string fields following are multibyte character set (MBCS) characters terminated by a single 0 byte</value>
         public bool IsUnicode
         {
             get
             {
-                return BitManipulation.GetBit(this.Flags2, 8);
+                return (this.Flags2 & UnicodeMask) != 0;
             }
 
             set
             {
-                this.Flags2 = BitManipulation.SetBit(this.Flags2, 8, value);
+                this.Flags2 = value ? this.Flags2 | UnicodeMask : this.Flags2 & ~UnicodeMask;
             }
         }
 
-        /// <summary>
-        /// The Encoding method.
-        /// </summary>
         public Encoding Encoding
         {
             get
@@ -136,25 +133,21 @@ namespace DRIT.Mail.Mapi.Structures.OXCDATA
         }
 
         /// <summary>
-        ///     Gets or sets whether the server can look up an address in the address book.
+        ///     Gets or sets whether the flag is set that says that the address book cannot be used to look the address up.
         /// </summary>
         public bool ShouldLookupInAddressBook
         {
             get
             {
-                return BitManipulation.GetBit(this.Flags2, 10);
+                return (this.Flags2 & LookupNotPossibleMask) != 0;
             }
 
             set
             {
-                this.Flags2 = BitManipulation.SetBit(this.Flags2, 10, value);
+                this.Flags2 = value ? this.Flags2 | LookupNotPossibleMask : this.Flags2 & ~LookupNotPossibleMask;
             }
         }
 
-        /// <summary>
-        ///     The recipient's display name (in the recipient table, the PidTagDisplayName property ([MS-OXCFOLD] section 2.2.2.2.2.5)) as a null-terminated string. 
-        ///     If the U field is b'1', the terminating null character is 2 bytes long; otherwise, 1 byte.
-        /// </summary>
         public string DisplayName;
 
         /// <summary>
@@ -172,6 +165,7 @@ namespace DRIT.Mail.Mapi.Structures.OXCDATA
         /// <summary>
         /// Reads values from the underlying storage.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         public void Read(byte[] value)
         {
             using (var stream = new MemoryStream(value))
@@ -184,6 +178,7 @@ namespace DRIT.Mail.Mapi.Structures.OXCDATA
         /// <summary>
         /// Reads values from the underlying storage.
         /// </summary>
+        /// <param name="reader">Specifies the reader value.</param>
         public void Read(BinaryReader reader)
         {
             this.Flags = reader.ReadUInt32();
@@ -208,6 +203,7 @@ namespace DRIT.Mail.Mapi.Structures.OXCDATA
         /// <summary>
         /// Writes values to the underlying storage.
         /// </summary>
+        /// <param name="writer">Specifies the writer value.</param>
         public void Write(BinaryWriter writer)
         {
             writer.Write(this.Flags);
@@ -215,9 +211,9 @@ namespace DRIT.Mail.Mapi.Structures.OXCDATA
             writer.Write(this.Version);
             writer.Write(Convert.ToUInt16(this.Flags2));
 
-            writer.WriteNullTerminatedString(this.DisplayName,this.Encoding);
-            writer.WriteNullTerminatedString(this.AddressType,this.Encoding);
-            writer.WriteNullTerminatedString(this.EmailAddress,this.Encoding);
+            writer.WriteNullTerminatedString(this.DisplayName ?? string.Empty, this.Encoding);
+            writer.WriteNullTerminatedString(this.AddressType ?? string.Empty, this.Encoding);
+            writer.WriteNullTerminatedString(this.EmailAddress ?? string.Empty, this.Encoding);
             
         }
         /// <summary>
@@ -259,7 +255,7 @@ namespace DRIT.Mail.Mapi.Structures.OXCDATA
             /// <remarks>
             ///     b'0011'
             /// </remarks>
-            TextOnly = 12,
+            TextOnly = 3,
 
             /// <summary>
             ///     Send an HTML message body.
@@ -267,7 +263,7 @@ namespace DRIT.Mail.Mapi.Structures.OXCDATA
             /// <remarks>
             ///     b'0111'
             /// </remarks>
-            HtmlOnly = 14,
+            HtmlOnly = 7,
 
             /// <summary>
             ///     Send a multipart/alternative body with both plain text and HTML.
@@ -275,7 +271,7 @@ namespace DRIT.Mail.Mapi.Structures.OXCDATA
             /// <remarks>
             ///     b'1011'
             /// </remarks>
-            TextAndHtml = 15
+            TextAndHtml = 11
         }
     }
 }

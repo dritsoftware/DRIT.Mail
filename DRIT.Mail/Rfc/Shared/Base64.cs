@@ -12,6 +12,7 @@ namespace DRIT.Mail.Rfc.Shared
         /// <summary>
         ///     Encodes binary data to a Base64 string without line wrapping.
         /// </summary>
+        /// <param name="data">The data to process.</param>
         public static string Encode(byte[] data)
         {
             if (data == null)
@@ -27,6 +28,7 @@ namespace DRIT.Mail.Rfc.Shared
         ///     within the input are silently skipped, as permitted by RFC 2045 §6.8.
         ///     Malformed input is handled gracefully.
         /// </summary>
+        /// <param name="text">Specifies the text value.</param>
         public static byte[] Decode(string text)
         {
             if (text == null)

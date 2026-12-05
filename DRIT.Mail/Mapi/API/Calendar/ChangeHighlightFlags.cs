@@ -4,20 +4,21 @@
     using System;
 
     /// <summary>
-    /// Represents the ChangeHighlightFlags class.
+    /// Provides change highlight flags functionality.
     /// </summary>
     public class ChangeHighlightFlags
     {
         /// <summary>
         /// Initializes a new instance of the <see cref="ChangeHighlightFlags"/> class.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         public ChangeHighlightFlags(int value)
         {
             Value = value;
         }
 
         /// <summary>
-        /// Gets or sets the Value.
+        /// Gets or sets the value value.
         /// </summary>
         public int Value { get; set; }
 

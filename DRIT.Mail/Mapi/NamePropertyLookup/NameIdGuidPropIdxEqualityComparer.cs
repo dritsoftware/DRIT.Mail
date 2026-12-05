@@ -7,13 +7,15 @@ using System.Threading.Tasks;
 namespace DRIT.Mail.Mapi.NamePropertyLookup
 {
     /// <summary>
-    /// Represents the NameIdGuidPropIdxEqualityComparer class.
+    /// Provides name id guid prop idx equality comparer functionality.
     /// </summary>
     internal class NameIdGuidPropIdxEqualityComparer : IEqualityComparer<NAMEID>
     {
         /// <summary>
-        /// The Equals method.
+        /// Processes the equals data.
         /// </summary>
+        /// <param name="x">Specifies the x value.</param>
+        /// <param name="y">Specifies the y value.</param>
         public bool Equals(NAMEID x, NAMEID y)
         {
             if (x.N != y.N)
@@ -35,8 +37,9 @@ namespace DRIT.Mail.Mapi.NamePropertyLookup
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the hash code.
         /// </summary>
+        /// <param name="obj">Specifies the obj value.</param>
         public int GetHashCode(NAMEID obj)
         {
             if (obj == null)

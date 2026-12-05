@@ -28,6 +28,7 @@ namespace DRIT.Mail.Rfc.Crypto
         ///     Reads the first PEM block from the given text. Returns null if no block is
         ///     found.
         /// </summary>
+        /// <param name="pemText">The pem text used by the operation.</param>
         public static PemBlock? ReadFirst(string pemText)
         {
             if (pemText == null)
@@ -42,6 +43,7 @@ namespace DRIT.Mail.Rfc.Crypto
         /// <summary>
         ///     Reads all PEM blocks from the given text.
         /// </summary>
+        /// <param name="pemText">The pem text used by the operation.</param>
         public static IReadOnlyList<PemBlock> ReadAll(string pemText)
         {
             if (pemText == null)
@@ -90,6 +92,8 @@ namespace DRIT.Mail.Rfc.Crypto
         ///     Writes a PEM block with the given label and DER data. The base64 content is
         ///     wrapped at 64 characters per line.
         /// </summary>
+        /// <param name="label">Specifies the label value.</param>
+        /// <param name="derData">The der data used by the operation.</param>
         public static string Write(string label, byte[] derData)
         {
             if (label == null)

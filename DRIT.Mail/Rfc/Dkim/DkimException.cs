@@ -10,6 +10,7 @@ namespace DRIT.Mail.Rfc.Dkim
         /// <summary>
         ///     Initializes a new instance of the <see cref="DkimException"/> class.
         /// </summary>
+        /// <param name="message">The message to process.</param>
         public DkimException(string message)
             : base(message)
         {
@@ -18,6 +19,8 @@ namespace DRIT.Mail.Rfc.Dkim
         /// <summary>
         ///     Initializes a new instance of the <see cref="DkimException"/> class.
         /// </summary>
+        /// <param name="message">The message to process.</param>
+        /// <param name="inner">Specifies the inner value.</param>
         public DkimException(string message, Exception inner)
             : base(message, inner)
         {

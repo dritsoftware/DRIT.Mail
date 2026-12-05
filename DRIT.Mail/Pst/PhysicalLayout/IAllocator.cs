@@ -17,6 +17,11 @@ namespace DRIT.Mail.Pst.PhysicalLayout
         BlockAllocationDefinition Allocate(int size);
 
         /// <summary>
+        ///     Gets the number of bytes one bit of the allocation map stands for: the unit blocks are aligned to.
+        /// </summary>
+        int AllocationUnitSize { get; }
+
+        /// <summary>
         ///     Allocates the specified size of bytes starting from the specified position.
         /// </summary>
         /// <param name="size"></param>

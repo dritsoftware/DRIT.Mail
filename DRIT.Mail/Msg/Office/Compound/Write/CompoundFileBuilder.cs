@@ -43,6 +43,8 @@ namespace DRIT.Mail.Msg.Office.Compound.Write
         /// Adds a stream with the given name and data under the root storage.
         /// Sets up sibling pointers to form a red-black tree (all black, simple linked list).
         /// </summary>
+        /// <param name="name">Specifies the name value.</param>
+        /// <param name="data">The data to process.</param>
         internal int AddStream(string name, byte[] data)
         {
             int streamId = _nextStreamId++;
@@ -102,6 +104,8 @@ namespace DRIT.Mail.Msg.Office.Compound.Write
         /// <summary>
         /// Adds a stream with string content (ASCII encoded).
         /// </summary>
+        /// <param name="name">Specifies the name value.</param>
+        /// <param name="content">Specifies the content value.</param>
         internal int AddStream(string name, string content)
         {
             return AddStream(name, System.Text.Encoding.ASCII.GetBytes(content ?? ""));

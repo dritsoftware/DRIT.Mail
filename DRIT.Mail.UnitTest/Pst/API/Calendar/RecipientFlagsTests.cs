@@ -22,7 +22,7 @@ namespace DRIT.Mail.Pst.UnitTest.API.Calendar
         public void Test()
         {
             var flags = new RecipientFlags(this._mapiRecipient);
-            Assert.IsTrue(flags.HasValue);
+            Assert.IsFalse(flags.HasValue, "reading the flags of a recipient that has none does not set them");
             Assert.AreEqual(0,flags.Value);
 
             Assert.IsFalse(flags.Sendable);
@@ -37,6 +37,7 @@ namespace DRIT.Mail.Pst.UnitTest.API.Calendar
             flags.ExceptionalDeleted = true;
             flags.Original = true;
 
+            Assert.IsTrue(flags.HasValue);
             Assert.IsTrue(flags.Sendable);
             Assert.IsTrue(flags.MeetingOrganizer);
             Assert.IsTrue(flags.ExceptionalResponse);

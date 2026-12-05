@@ -195,7 +195,8 @@ namespace DRIT.Mail.Rfc.Dkim
 
             if (end == 0)
             {
-                return Array.Empty<byte>();
+                // RFC 6376 §3.4.3: an empty body is a single CRLF with "simple".
+                return new[] { CR, LF };
             }
 
             byte[] result = new byte[end + 2];

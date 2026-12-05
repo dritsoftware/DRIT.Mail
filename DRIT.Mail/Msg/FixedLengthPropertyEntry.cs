@@ -22,6 +22,8 @@ namespace DRIT.Mail.Msg
         /// <summary>
         /// Initializes a new instance of the <see cref="FixedLengthPropertyEntry"/> class.
         /// </summary>
+        /// <param name="propertyIdentifier">The property identifier identifier.</param>
+        /// <param name="propertyType">The property type used by the operation.</param>
         public FixedLengthPropertyEntry(ushort propertyIdentifier,PropertyType propertyType)
         {
             this.PropertyIdentifier = propertyIdentifier;
@@ -32,6 +34,7 @@ namespace DRIT.Mail.Msg
         /// <summary>
         /// Initializes a new instance of the <see cref="FixedLengthPropertyEntry"/> class.
         /// </summary>
+        /// <param name="propertyEntry">The property entry used by the operation.</param>
         public FixedLengthPropertyEntry(PropertyEntry propertyEntry):base(propertyEntry)
         {
             

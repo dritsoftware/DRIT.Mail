@@ -11,6 +11,7 @@ namespace DRIT.Mail.Rfc.Smtp
         /// <summary>
         ///     Initializes a new instance of the <see cref="SmtpProtocolException"/> class.
         /// </summary>
+        /// <param name="message">The message to process.</param>
         public SmtpProtocolException(string message)
             : base(message)
         {
@@ -19,6 +20,8 @@ namespace DRIT.Mail.Rfc.Smtp
         /// <summary>
         ///     Initializes a new instance of the <see cref="SmtpProtocolException"/> class.
         /// </summary>
+        /// <param name="message">The message to process.</param>
+        /// <param name="response">Specifies the response value.</param>
         public SmtpProtocolException(string message, SmtpResponse? response)
             : base(message, response)
         {
@@ -27,6 +30,8 @@ namespace DRIT.Mail.Rfc.Smtp
         /// <summary>
         ///     Initializes a new instance of the <see cref="SmtpProtocolException"/> class.
         /// </summary>
+        /// <param name="message">The message to process.</param>
+        /// <param name="inner">Specifies the inner value.</param>
         public SmtpProtocolException(string message, Exception inner)
             : base(message, inner)
         {

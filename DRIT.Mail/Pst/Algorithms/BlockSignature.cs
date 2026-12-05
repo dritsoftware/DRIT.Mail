@@ -7,7 +7,7 @@ namespace DRIT.Mail.Pst.Algorithms
     ///     The following is the algorithm to calculate the signature of a block. The signature is calculated by 
     ///     first obtaining the DWORD XOR result between the absolute file offset of the block and its BID.The
     ///     WORD signature is then obtained by obtaining the XOR result between the higher and lower 16 bits
-    //      of the DWORD obtained previously.
+    ///     of the DWORD obtained previously.
     /// </summary>
     internal static class BlockSignature
     {
@@ -15,7 +15,8 @@ namespace DRIT.Mail.Pst.Algorithms
 
         internal static ushort ComputeSignature(IBlockReference reference)
         {
-            return ComputeSignature(Convert.ToUInt32(reference.BlockIdValue), Convert.ToUInt32(reference.Position));
+            // Only the low 32 bits of the position and the id take part (a Unicode file can be bigger than 4 GB).
+            return ComputeSignature(reference.BlockIdValue, reference.Position);
         }
 
         internal static ushort ComputeSignature(AnsiBlockReference reference) 
@@ -27,7 +28,6 @@ namespace DRIT.Mail.Pst.Algorithms
         /// <para>Calculate the signature of an item</para>
         /// <para>[MS-PST] 5.5</para>
         /// </summary>
-        /// <typeparam name="T">UInt64 for a unicode store, UInt32  for an ANSI store</typeparam>
         /// <param name="reference">A block_reference to the item</param>
         /// <returns>The computed signature</returns>
         internal static ushort ComputeSignature(UnicodeBlockReference reference)
@@ -36,8 +36,10 @@ namespace DRIT.Mail.Pst.Algorithms
         }
 
         /// <summary>
-        /// The ComputeSignature method.
+        /// Processes the compute signature data.
         /// </summary>
+        /// <param name="id">The id identifier.</param>
+        /// <param name="address">Specifies the address value.</param>
         public static ushort ComputeSignature(uint id, uint address)
         {
             uint value = address ^ id;
@@ -46,8 +48,10 @@ namespace DRIT.Mail.Pst.Algorithms
         }
 
         /// <summary>
-        /// The ComputeSignature method.
+        /// Processes the compute signature data.
         /// </summary>
+        /// <param name="id">The id identifier.</param>
+        /// <param name="address">Specifies the address value.</param>
         public static ushort ComputeSignature(ulong id, ulong address)
         {
             ulong value = address ^ id;
@@ -56,8 +60,10 @@ namespace DRIT.Mail.Pst.Algorithms
         }
 
         /// <summary>
-        /// The ComputeSignature method.
+        /// Processes the compute signature data.
         /// </summary>
+        /// <param name="id">The id identifier.</param>
+        /// <param name="address">Specifies the address value.</param>
         public static ushort ComputeSignature(long id, long address)
         {
             long value = address ^ id;

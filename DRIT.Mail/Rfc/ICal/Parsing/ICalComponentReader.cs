@@ -39,6 +39,7 @@
         /// <summary>
         ///     Gets the first property with the specified name (case-insensitive), or null.
         /// </summary>
+        /// <param name="name">Specifies the name value.</param>
         public ICalProperty? GetProperty(string name)
         {
             foreach (var p in this.Properties)
@@ -55,6 +56,7 @@
         /// <summary>
         ///     Gets all properties with the specified name (case-insensitive).
         /// </summary>
+        /// <param name="name">Specifies the name value.</param>
         public IReadOnlyList<ICalProperty> GetProperties(string name)
         {
             var result = new List<ICalProperty>();
@@ -72,6 +74,7 @@
         /// <summary>
         ///     Gets all sub-components with the specified name (case-insensitive).
         /// </summary>
+        /// <param name="name">Specifies the name value.</param>
         public IReadOnlyList<ICalComponent> GetComponents(string name)
         {
             var result = new List<ICalComponent>();
@@ -175,7 +178,7 @@
         }
 
         /// <summary>
-        /// The Dispose method.
+        /// Processes the dispose data.
         /// </summary>
         public void Dispose()
         {

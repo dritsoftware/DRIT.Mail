@@ -94,6 +94,7 @@ namespace DRIT.Mail.Pst.PhysicalLayout
         /// <summary>
         /// 
         /// </summary>
+        /// <param name="blockAllocation">The block allocation used by the operation.</param>
         /// <returns></returns>
         /// <remarks>
         ///     If absolute position is defined allocate the exact blocks.
@@ -165,7 +166,8 @@ namespace DRIT.Mail.Pst.PhysicalLayout
             {
                 throw new ArgumentException("Multi AMap Page allocation is not supported.");
             }
-            if (Pages.Count == allocationIndexes.StartPageIndex)
+            // A position can be several pages beyond the end (a block of a file that is cloned to the same place).
+            while (Pages.Count <= allocationIndexes.StartPageIndex)
             {
                 AddPage();
             }
@@ -244,8 +246,9 @@ namespace DRIT.Mail.Pst.PhysicalLayout
             
 
 
-            int startBlockIndex = Convert.ToInt32((relativeStart - startPageIndex * AllocatorConfiguration.AMapPageConfiguration.ByteCoverage) / 64);
-            int endBlockIndex = Convert.ToInt32((relativEnd - endPageIndex * AllocatorConfiguration.AMapPageConfiguration.ByteCoverage) / 64);
+            int allocationSize = AllocatorConfiguration.AMapPageConfiguration.AMapAllocationSize;
+            int startBlockIndex = Convert.ToInt32((relativeStart - startPageIndex * AllocatorConfiguration.AMapPageConfiguration.ByteCoverage) / allocationSize);
+            int endBlockIndex = Convert.ToInt32((relativEnd - endPageIndex * AllocatorConfiguration.AMapPageConfiguration.ByteCoverage) / allocationSize);
 
             return new AllocationIndexes(startPageIndex,endPageIndex,startBlockIndex,endBlockIndex);
         }
@@ -320,30 +323,33 @@ namespace DRIT.Mail.Pst.PhysicalLayout
         /// </remarks>
         public void ReadAllPagesAfterFirst(Stream stream)
         {
-            if (_pages.Count == 1)
+            if (_pages.Count > 1)
             {
-                if (AllocatorConfiguration.FirstAMapPageAbsolutePosition + AllocatorConfiguration.AMapPageConfiguration.ByteCoverage < stream.Length)
-                {
-                    stream.Position = AllocatorConfiguration.FirstAMapPageAbsolutePosition + AllocatorConfiguration.AMapPageConfiguration.ByteCoverage;
-                }
-                else
-                {
-                    return;
-                }
-            }
-            else
-            {
-                stream.Position = AllocatorConfiguration.FirstAMapPageAbsolutePosition;
+                // Already loaded.
+                return;
             }
 
+            // One when the first page was read with the file, zero when nothing has been read yet.
+            int pageIndex = _pages.Count;
             var reader = new BinaryReader(stream);
 
-            while (stream.Position < stream.Length)
+            while (true)
             {
+                // Every page sits at a fixed distance from the first one. The position has to be set for each page:
+                // after a page has been read the stream is already positioned inside its own coverage range.
+                long position = AllocatorConfiguration.FirstAMapPageAbsolutePosition
+                                + (long)pageIndex * AllocatorConfiguration.AMapPageConfiguration.ByteCoverage;
+                if (position + AllocatorConfiguration.AMapPageConfiguration.PageDataSize > stream.Length)
+                {
+                    break;
+                }
+
+                stream.Position = position;
                 var amapPage = _pstFactory.AllocatorFactory.CreateAMapPage();
                 amapPage.Read(reader);
+                amapPage.AMapPageIndex = pageIndex;
                 Pages.Add(amapPage);
-                stream.Position += AllocatorConfiguration.AMapPageConfiguration.ByteCoverage;
+                pageIndex++;
             }
         }
 
@@ -363,20 +369,15 @@ namespace DRIT.Mail.Pst.PhysicalLayout
             int pageIndex = 0;
             foreach (var aMapPage in Pages)
             {
-                
-                if (pageIndex == 0)
-                {
-                    stream.Position = AllocatorConfiguration.FirstAMapPageAbsolutePosition;
-                }
-                else
-                {
-                    stream.Position += AllocatorConfiguration.AMapPageConfiguration.ByteCoverage - AllocatorConfiguration.PstSettings.PageSize;
-                }
-
+                // Every page sits at a fixed distance from the first one, whether the pages before it were written
+                // or not.
+                long position = AllocatorConfiguration.FirstAMapPageAbsolutePosition
+                                + (long)pageIndex * AllocatorConfiguration.AMapPageConfiguration.ByteCoverage;
 
                 if (aMapPage.HasChanged)
                 {
-                    SetPageTrailerBidAndCrc(aMapPage, stream.Position);
+                    stream.Position = position;
+                    SetPageTrailerBidAndCrc(aMapPage, position);
                     aMapPage.Write(writer);
                 }
                 pageIndex++;

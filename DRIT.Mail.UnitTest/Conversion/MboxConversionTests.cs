@@ -278,7 +278,7 @@ namespace DRIT.Mail.UnitTest.Conversion
         }
 
         [TestMethod]
-        public void MboxToMapiMessages_GemBoxCollectionFile_RoundTripsViaMapi()
+        public void MboxToMapiMessages_SampleCollectionFile_RoundTripsViaMapi()
         {
             byte[] mbox = LoadEmbeddedResource("DRIT.Mail.Rfc.Mbox.UnitTest.TestFiles.Collection.mbox");
 

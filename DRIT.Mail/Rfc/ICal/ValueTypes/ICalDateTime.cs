@@ -51,6 +51,7 @@ namespace DRIT.Mail.Rfc.ICal
         ///     provided and has a matching <see cref="TimeZoneId"/>, that timezone's offset is
         ///     used. Otherwise the local offset is assumed.
         /// </summary>
+        /// <param name="tz">Specifies the tz value.</param>
         public DateTimeOffset AsDateTimeOffset(TimeZoneInfo? tz = null)
         {
             if (this.IsUtc)
@@ -77,6 +78,7 @@ namespace DRIT.Mail.Rfc.ICal
         ///     <c>YYYYMMDD</c> (date only). The TZID is set separately from the parsing of the
         ///     property's TZID parameter; this method only parses the raw value text.
         /// </summary>
+        /// <param name="text">Specifies the text value.</param>
         public static ICalDateTime Parse(string text)
         {
             if (text == null)

@@ -95,7 +95,7 @@ namespace DRIT.Mail.Pst.Shared.Bytes
         /// <summary>
         /// Gets the bits.
         /// </summary>
-        /// <param name="input">The p input.</param>
+        /// <param name="input">Specifies the input value.</param>
         /// <param name="startIndex">Start index of the p.</param>
         /// <param name="shift">if set to <c>true</c> [p shift].</param>
         /// <returns></returns>
@@ -108,7 +108,7 @@ namespace DRIT.Mail.Pst.Shared.Bytes
         /// <summary>
         /// Gets the bits.
         /// </summary>
-        /// <param name="input">The p input.</param>
+        /// <param name="input">Specifies the input value.</param>
         /// <param name="startIndex">Start index of the p.</param>
         /// <param name="length">Length of the p.</param>
         /// <returns></returns>
@@ -121,6 +121,10 @@ namespace DRIT.Mail.Pst.Shared.Bytes
         /// <summary>
         /// Gets a number in the specified range of bits
         /// </summary>
+        /// <param name="input">Specifies the input value.</param>
+        /// <param name="startIndex">The start index.</param>
+        /// <param name="length">The length value.</param>
+        /// <param name="shift">Specifies the shift value.</param>
         /// <returns></returns>
         public static byte GetBits(byte input, int startIndex, int length, bool shift)
         {
@@ -164,7 +168,7 @@ namespace DRIT.Mail.Pst.Shared.Bytes
         /// Sets the bits.
         /// </summary>
         /// <param name="destination">The p dest.</param>
-        /// <param name="source">The p source.</param>
+        /// <param name="source">The source of the data.</param>
         /// <param name="sourceIndex">Index of the p source.</param>
         /// <returns></returns>
         public static byte SetBits(byte destination, byte source, int sourceIndex)
@@ -177,7 +181,7 @@ namespace DRIT.Mail.Pst.Shared.Bytes
         /// Sets the bits.
         /// </summary>
         /// <param name="destination">The p dest.</param>
-        /// <param name="source">The p source.</param>
+        /// <param name="source">The source of the data.</param>
         /// <param name="sourceIndex">Index of the p source.</param>
         /// <param name="length">Length of the p.</param>
         /// <returns></returns>
@@ -190,9 +194,6 @@ namespace DRIT.Mail.Pst.Shared.Bytes
         /// <summary>
         /// Sets the bits.
         /// </summary>
-        /// <param name="sourceIndex">Index of the source.</param>
-        /// <param name="destinationIndex">Index of the dest.</param>
-        /// <param name="length">Length to read.</param>
         /// <returns></returns>
         public static byte SetBits(byte destination, byte source, int sourceIndex,
             int destinationIndex, int length)
@@ -239,8 +240,8 @@ namespace DRIT.Mail.Pst.Shared.Bytes
         /// <summary>
         /// Determines whether [is bit set] [the specified p input].
         /// </summary>
-        /// <param name="input">The p input.</param>
-        /// <param name="position">The p position.</param>
+        /// <param name="input">Specifies the input value.</param>
+        /// <param name="position">The position within the data.</param>
         /// <returns>
         /// 	<c>true</c> if [is bit set] [the specified p input]; otherwise, <c>false</c>.
         /// </returns>
@@ -267,8 +268,8 @@ namespace DRIT.Mail.Pst.Shared.Bytes
         /// <summary>
         /// Sets the value of a bit
         /// </summary>
-        /// <param name="input">The p input.</param>
-        /// <param name="position">The p position.</param>
+        /// <param name="input">Specifies the input value.</param>
+        /// <param name="position">The position within the data.</param>
         /// <param name="on">if set to <c>true</c> [p on].</param>
         /// <returns></returns>
         public static byte SetBit(byte input, int position, bool @on)
@@ -352,7 +353,7 @@ namespace DRIT.Mail.Pst.Shared.Bytes
         /// Gets the bits from a number as a number.
         /// </summary>
         /// <param name="input">The input value.</param>
-        /// <param name="pStart">The start position.</param>
+        /// <param name="startIndex">The start index.</param>
         /// <returns></returns>
         public static short GetBits(short input, int startIndex)
         {
@@ -363,7 +364,7 @@ namespace DRIT.Mail.Pst.Shared.Bytes
         /// <summary>
         /// Gets the bits.
         /// </summary>
-        /// <param name="input">The p input.</param>
+        /// <param name="input">Specifies the input value.</param>
         /// <param name="startIndex">Start index of the p.</param>
         /// <param name="shift">if set to <c>true</c> [p shift].</param>
         /// <returns></returns>
@@ -376,7 +377,7 @@ namespace DRIT.Mail.Pst.Shared.Bytes
         /// <summary>
         /// Gets the bits.
         /// </summary>
-        /// <param name="input">The p input.</param>
+        /// <param name="input">Specifies the input value.</param>
         /// <param name="startIndex">Start index of the p.</param>
         /// <param name="length">Length of the p.</param>
         /// <returns></returns>
@@ -389,6 +390,10 @@ namespace DRIT.Mail.Pst.Shared.Bytes
         /// <summary>
         /// Gets a number in the specified range of bits
         /// </summary>
+        /// <param name="input">Specifies the input value.</param>
+        /// <param name="startIndex">The start index.</param>
+        /// <param name="length">The length value.</param>
+        /// <param name="shift">Specifies the shift value.</param>
         /// <returns></returns>
         public static short GetBits(short input, int startIndex, int length, bool shift)
         {
@@ -429,6 +434,10 @@ namespace DRIT.Mail.Pst.Shared.Bytes
         /// <summary>
         /// Gets a number in the specified range of bits
         /// </summary>
+        /// <param name="input">Specifies the input value.</param>
+        /// <param name="startIndex">The start index.</param>
+        /// <param name="length">The length value.</param>
+        /// <param name="shift">Specifies the shift value.</param>
         /// <returns></returns>
         public static ushort GetBits(ushort input, int startIndex, int length, bool shift)
         {
@@ -473,7 +482,7 @@ namespace DRIT.Mail.Pst.Shared.Bytes
         /// Sets the bits.
         /// </summary>
         /// <param name="destination">The p dest.</param>
-        /// <param name="source">The p source.</param>
+        /// <param name="source">The source of the data.</param>
         /// <param name="sourceIndex">Index of the p source.</param>
         /// <returns></returns>
         public static short SetBits(short destination, short source, int sourceIndex)
@@ -485,7 +494,7 @@ namespace DRIT.Mail.Pst.Shared.Bytes
         /// Sets the bits.
         /// </summary>
         /// <param name="destination">The p dest.</param>
-        /// <param name="source">The p source.</param>
+        /// <param name="source">The source of the data.</param>
         /// <param name="sourceIndex">Index of the p source.</param>
         /// <param name="length">Length of the p.</param>
         /// <returns></returns>
@@ -498,9 +507,6 @@ namespace DRIT.Mail.Pst.Shared.Bytes
         /// <summary>
         /// Sets the bits.
         /// </summary>
-        /// <param name="sourceIndex">Index of the source.</param>
-        /// <param name="destinationIndex">Index of the dest.</param>
-        /// <param name="length">Length to read.</param>
         /// <returns></returns>
         public static short SetBits(short destination, short source, int sourceIndex,
             int destinationIndex, int length)
@@ -547,8 +553,8 @@ namespace DRIT.Mail.Pst.Shared.Bytes
         /// <summary>
         /// Determines whether [is bit set] [the specified p input].
         /// </summary>
-        /// <param name="input">The p input.</param>
-        /// <param name="position">The p position.</param>
+        /// <param name="input">Specifies the input value.</param>
+        /// <param name="position">The position within the data.</param>
         /// <returns>
         /// 	<c>true</c> if [is bit set] [the specified p input]; otherwise, <c>false</c>.
         /// </returns>
@@ -576,8 +582,8 @@ namespace DRIT.Mail.Pst.Shared.Bytes
         /// <summary>
         /// Sets the value of a bit
         /// </summary>
-        /// <param name="input">The p input.</param>
-        /// <param name="position">The p position.</param>
+        /// <param name="input">Specifies the input value.</param>
+        /// <param name="position">The position within the data.</param>
         /// <param name="on">if set to <c>true</c> [p on].</param>
         /// <returns></returns>
         public static short SetBit(short input, int position, bool @on)
@@ -673,7 +679,7 @@ namespace DRIT.Mail.Pst.Shared.Bytes
         /// <summary>
         /// Gets the bits.
         /// </summary>
-        /// <param name="input">The p input.</param>
+        /// <param name="input">Specifies the input value.</param>
         /// <param name="startIndex">Start index of the p.</param>
         /// <param name="shift">if set to <c>true</c> [p shift].</param>
         /// <returns></returns>
@@ -686,7 +692,7 @@ namespace DRIT.Mail.Pst.Shared.Bytes
         /// <summary>
         /// Gets the bits.
         /// </summary>
-        /// <param name="input">The p input.</param>
+        /// <param name="input">Specifies the input value.</param>
         /// <param name="startIndex">Start index of the p.</param>
         /// <param name="length">Length of the p.</param>
         /// <returns></returns>
@@ -743,7 +749,7 @@ namespace DRIT.Mail.Pst.Shared.Bytes
         /// Sets the bits.
         /// </summary>
         /// <param name="destination">The p dest.</param>
-        /// <param name="source">The p source.</param>
+        /// <param name="source">The source of the data.</param>
         /// <param name="sourceIndex">Index of the p source.</param>
         /// <returns></returns>
         public static int SetBits(int destination, int source, int sourceIndex)
@@ -755,7 +761,7 @@ namespace DRIT.Mail.Pst.Shared.Bytes
         /// Sets the bits.
         /// </summary>
         /// <param name="destination">The p dest.</param>
-        /// <param name="source">The p source.</param>
+        /// <param name="source">The source of the data.</param>
         /// <param name="sourceIndex">Index of the p source.</param>
         /// <param name="length">Length of the p.</param>
         /// <returns></returns>
@@ -768,9 +774,6 @@ namespace DRIT.Mail.Pst.Shared.Bytes
         /// <summary>
         /// Sets the bits.
         /// </summary>
-        /// <param name="sourceIndex">Index of the source.</param>
-        /// <param name="destinationIndex">Index of the dest.</param>
-        /// <param name="length">Length to read.</param>
         /// <returns></returns>
         public static int SetBits(int destination, int source, int sourceIndex,
             int destinationIndex, int length)
@@ -817,8 +820,8 @@ namespace DRIT.Mail.Pst.Shared.Bytes
         /// <summary>
         /// Determines whether [is bit set] [the specified p input].
         /// </summary>
-        /// <param name="input">The p input.</param>
-        /// <param name="position">The p position.</param>
+        /// <param name="input">Specifies the input value.</param>
+        /// <param name="position">The position within the data.</param>
         /// <returns>
         /// 	<c>true</c> if [is bit set] [the specified p input]; otherwise, <c>false</c>.
         /// </returns>
@@ -845,8 +848,8 @@ namespace DRIT.Mail.Pst.Shared.Bytes
         /// <summary>
         /// Sets the value of a bit
         /// </summary>
-        /// <param name="input">The p input.</param>
-        /// <param name="position">The p position.</param>
+        /// <param name="input">Specifies the input value.</param>
+        /// <param name="position">The position within the data.</param>
         /// <param name="on">if set to <c>true</c> [p on].</param>
         /// <returns></returns>
         public static int SetBit(int input, int position, bool @on)
@@ -973,7 +976,7 @@ namespace DRIT.Mail.Pst.Shared.Bytes
         /// Gets the bits from a number as a number.
         /// </summary>
         /// <param name="input">The input value.</param>
-        /// <param name="pStart">The start position.</param>
+        /// <param name="startIndex">The start index.</param>
         /// <returns></returns>
         public static long GetBits(long input, int startIndex)
         {
@@ -984,7 +987,7 @@ namespace DRIT.Mail.Pst.Shared.Bytes
         /// <summary>
         /// Gets the bits.
         /// </summary>
-        /// <param name="input">The p input.</param>
+        /// <param name="input">Specifies the input value.</param>
         /// <param name="startIndex">Start index of the p.</param>
         /// <param name="shift">if set to <c>true</c> [p shift].</param>
         /// <returns></returns>
@@ -997,7 +1000,7 @@ namespace DRIT.Mail.Pst.Shared.Bytes
         /// <summary>
         /// Gets the bits.
         /// </summary>
-        /// <param name="input">The p input.</param>
+        /// <param name="input">Specifies the input value.</param>
         /// <param name="startIndex">Start index of the p.</param>
         /// <param name="length">Length of the p.</param>
         /// <returns></returns>
@@ -1010,8 +1013,10 @@ namespace DRIT.Mail.Pst.Shared.Bytes
         /// <summary>
         /// Gets a number in the specified range of bits
         /// </summary>
-        /// <param name="pStart"></param>
-        /// <param name="pEnd"></param>
+        /// <param name="input">Specifies the input value.</param>
+        /// <param name="startIndex">The start index.</param>
+        /// <param name="length">The length value.</param>
+        /// <param name="shift">Specifies the shift value.</param>
         /// <returns></returns>
         public static long GetBits(long input, int startIndex, int length, bool shift)
         {
@@ -1082,9 +1087,6 @@ namespace DRIT.Mail.Pst.Shared.Bytes
         /// <summary>
         /// Sets the bits.
         /// </summary>
-        /// <param name="sourceIndex">Index of the source.</param>
-        /// <param name="destinationIndex">Index of the dest.</param>
-        /// <param name="length">Length to read.</param>
         /// <returns></returns>
         public static long SetBits(long destination, long pSource, int sourceIndex,
             int destinationIndex, int length)
@@ -1131,8 +1133,8 @@ namespace DRIT.Mail.Pst.Shared.Bytes
         /// <summary>
         /// Determines whether [is bit set] [the specified p input].
         /// </summary>
-        /// <param name="input">The p input.</param>
-        /// <param name="position">The p position.</param>
+        /// <param name="input">Specifies the input value.</param>
+        /// <param name="position">The position within the data.</param>
         /// <returns>
         /// 	<c>true</c> if [is bit set] [the specified p input]; otherwise, <c>false</c>.
         /// </returns>
@@ -1159,8 +1161,8 @@ namespace DRIT.Mail.Pst.Shared.Bytes
         /// <summary>
         /// Sets the value of a bit
         /// </summary>
-        /// <param name="input">The p input.</param>
-        /// <param name="position">The p position.</param>
+        /// <param name="input">Specifies the input value.</param>
+        /// <param name="position">The position within the data.</param>
         /// <param name="on">if set to <c>true</c> [p on].</param>
         /// <returns></returns>
         public static long SetBit(long input, int position, bool @on)

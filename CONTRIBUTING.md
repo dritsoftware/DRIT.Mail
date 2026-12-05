@@ -50,7 +50,6 @@ DRIT.Mail is developed internally in Azure DevOps. The public GitHub repository 
 |---|---|
 | `DRIT.Mail/` | Core library — MAPI model, MSG, PST, RFC layer, conversion, security. |
 | `DRIT.Mail.UnitTest/` | Unit tests. |
-| `DRIT.Mail.Examples.Mbox/` | Runnable example. |
 
 ## License
 

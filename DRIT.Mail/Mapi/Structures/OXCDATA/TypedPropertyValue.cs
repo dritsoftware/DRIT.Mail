@@ -3,17 +3,17 @@ namespace DRIT.Mail.Mapi.Structures.OXCDATA
     using DRIT.Mail.Mapi.Property;
 
     /// <summary>
-    /// Represents the TypedPropertyValue class.
+    /// Provides typed property value functionality.
     /// </summary>
     internal class TypedPropertyValue
     {
         /// <summary>
-        /// The PropertyType method.
+        /// Stores the property type value used by this type.
         /// </summary>
         public PropertyType PropertyType;
 
         /// <summary>
-        /// The PropertyValue method.
+        /// Stores the property value value used by this type.
         /// </summary>
         public byte[] PropertyValue;
     }

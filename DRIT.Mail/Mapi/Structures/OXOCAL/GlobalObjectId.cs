@@ -76,7 +76,7 @@ namespace DRIT.Mail.Mapi.Structures.OXOCAL
         }
 
         /// <summary>
-        /// The TotalSize method.
+        /// Gets or sets the total size value.
         /// </summary>
         public int TotalSize
         {
@@ -89,6 +89,7 @@ namespace DRIT.Mail.Mapi.Structures.OXOCAL
         /// <summary>
         /// Reads values from the underlying storage.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         public void Read(byte[] value)
         {
             using (var stream = new MemoryStream(value))
@@ -100,6 +101,7 @@ namespace DRIT.Mail.Mapi.Structures.OXOCAL
         /// <summary>
         /// Reads values from the underlying storage.
         /// </summary>
+        /// <param name="reader">Specifies the reader value.</param>
         public void Read(BinaryReader reader)
         {
             this.ByteArrayID = new Guid(reader.ReadBytes(16));
@@ -110,12 +112,13 @@ namespace DRIT.Mail.Mapi.Structures.OXOCAL
             this.CreationTime = DateTime.FromFileTime(reader.ReadInt64());
             this.X = reader.ReadUInt64();
             this.Size = reader.ReadUInt32();
-            this.Data = reader.ReadBytes(Convert.ToInt32(this.Size));
+            this.Data = DRIT.Mail.Mapi.Structures.SafeRead.Bytes(reader, this.Size);
         }
 
         /// <summary>
         /// Writes values to the underlying storage.
         /// </summary>
+        /// <param name="writer">Specifies the writer value.</param>
         public void Write(BinaryWriter writer)
         {
             writer.Write(this.ByteArrayID.ToByteArray());

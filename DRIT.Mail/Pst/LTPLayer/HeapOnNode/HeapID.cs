@@ -96,7 +96,7 @@
         /// <param name="id"></param>
         /// <returns></returns>
         /// <remarks>
-        ///     (id & 0xFFFF) >> 5
+        ///     (id &amp; 0xFFFF) &gt;&gt; 5
         ///     First AND with a value maximum placeable to the right of the value. In this case 2 Pow 16-1.
         ///     Second shift with the length of the bits we want to retrieve.
         /// </remarks>

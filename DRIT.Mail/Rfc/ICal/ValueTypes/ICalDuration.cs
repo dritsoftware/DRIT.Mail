@@ -34,6 +34,7 @@ namespace DRIT.Mail.Rfc.ICal
         ///     Parses an iCalendar duration string (RFC 5545 §3.3.6). Supports formats such as
         ///     <c>P1D</c>, <c>P1W</c>, <c>PT1H30M</c>, <c>P1DT2H30M</c>, <c>-P1D</c>.
         /// </summary>
+        /// <param name="text">Specifies the text value.</param>
         public static ICalDuration Parse(string text)
         {
             if (text == null)

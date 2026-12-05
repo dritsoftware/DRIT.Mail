@@ -13,6 +13,8 @@ namespace DRIT.Mail.Mapi
         /// <summary>
         /// Initializes a new instance of the <see cref="MapiMeetingCancellation"/> class.
         /// </summary>
+        /// <param name="mapiPropertyReader">The mapi property reader used by the operation.</param>
+        /// <param name="mapiPropertyWriter">The mapi property writer used by the operation.</param>
         internal MapiMeetingCancellation(IMapiPropertyReader mapiPropertyReader,IMapiPropertyWriter mapiPropertyWriter)
             : base(mapiPropertyReader, mapiPropertyWriter)
         {
@@ -73,12 +75,12 @@ namespace DRIT.Mail.Mapi
         {
             get
             {
-                return this.GetNullableInteger32(PropertySetIdentifier.Meeting, Constants.PidLidIntendedBusyStatus);
+                return this.GetNullableInteger32(PropertySetIdentifier.Appointment, Constants.PidLidIntendedBusyStatus);
             }
 
             set
             {
-                this.SetInteger32(PropertySetIdentifier.Meeting, Constants.PidLidIntendedBusyStatus, value);
+                this.SetInteger32(PropertySetIdentifier.Appointment, Constants.PidLidIntendedBusyStatus, value);
             }
         }
 
@@ -92,12 +94,12 @@ namespace DRIT.Mail.Mapi
         {
             get
             {
-                return this.GetNullableInteger32(PropertySetIdentifier.Meeting, Constants.PidLidResponseStatus);
+                return this.GetNullableInteger32(PropertySetIdentifier.Appointment, Constants.PidLidResponseStatus);
             }
 
             set
             {
-                this.SetInteger32(PropertySetIdentifier.Meeting, Constants.PidLidResponseStatus,value);
+                this.SetInteger32(PropertySetIdentifier.Appointment, Constants.PidLidResponseStatus,value);
             }
         }
 
@@ -111,12 +113,12 @@ namespace DRIT.Mail.Mapi
         {
             get
             {
-                return this.GetNullableInteger32(PropertySetIdentifier.Meeting, Constants.PidLidBusyStatus);
+                return this.GetNullableInteger32(PropertySetIdentifier.Appointment, Constants.PidLidBusyStatus);
             }
 
             set
             {
-                this.SetInteger32(PropertySetIdentifier.Meeting, Constants.PidLidBusyStatus, value);
+                this.SetInteger32(PropertySetIdentifier.Appointment, Constants.PidLidBusyStatus, value);
             }
         }
 

@@ -45,6 +45,7 @@
         /// <summary>
         ///     Sets Heap item values from another Heap-On_Node
         /// </summary>
+        /// <param name="heapOnNode">The heap on node used by the operation.</param>
         public void From(AbstractHeapOnNodeReaderWriter heapOnNode)
         {
             foreach (var otherHeapOnNodeBlock in heapOnNode.HeapOnNodeBlocks)
@@ -77,6 +78,7 @@
         ///     Replaces the validator's ValidationResults with a shared instance
         ///     (typically the file-level ValidationResults).
         /// </summary>
+        /// <param name="results">Specifies the results value.</param>
         internal void SetValidationResults(ValidationResults results)
         {
             if (results != null)
@@ -116,7 +118,7 @@
             bool freeBlockFound = false;
             for (int hidBlockIndex = 0; hidBlockIndex < _heapOnNodeBlocks.Count; hidBlockIndex++)
             {
-                if (HeapOnNodeBlocks[hidBlockIndex].HeapItemsBytesFree >= size)
+                if (HeapOnNodeBlocks[hidBlockIndex].HeapItemsBytesFree >= size && HeapOnNodeBlocks[hidBlockIndex].CanAllocateAnother)
                 {
                     allocationHidBlockIndex = hidBlockIndex;
                     freeBlockFound = true;

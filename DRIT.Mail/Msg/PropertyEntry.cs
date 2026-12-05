@@ -7,12 +7,12 @@ namespace DRIT.Mail.Msg
     using DRIT.Mail.Mapi.Property;
 
     /// <summary>
-    /// Represents the PropertyEntry class.
+    /// Provides property entry functionality.
     /// </summary>
     internal class PropertyEntry
     {
         /// <summary>
-        /// The EntrySize method.
+        /// Stores the entry size value used by this type.
         /// </summary>
         public const int EntrySize = 16;
 
@@ -26,6 +26,7 @@ namespace DRIT.Mail.Msg
         /// <summary>
         /// Initializes a new instance of the <see cref="PropertyEntry"/> class.
         /// </summary>
+        /// <param name="propertyEntry">The property entry used by the operation.</param>
         public PropertyEntry(PropertyEntry propertyEntry)
         {
             this.PropertyIdentifier = propertyEntry.PropertyIdentifier;
@@ -44,7 +45,7 @@ namespace DRIT.Mail.Msg
         public PropertyType PropertyType;
 
         /// <summary>
-        /// The PropertyIdentifier method.
+        /// Stores the property identifier value used by this type.
         /// </summary>
         public ushort PropertyIdentifier;
 
@@ -56,7 +57,7 @@ namespace DRIT.Mail.Msg
         private byte[] value;
 
         /// <summary>
-        /// The Value method.
+        /// Gets or sets the value value.
         /// </summary>
         public byte[] Value
         {
@@ -87,7 +88,7 @@ namespace DRIT.Mail.Msg
         }
 
         /// <summary>
-        /// The Mandatory method.
+        /// Gets or sets the mandatory value.
         /// </summary>
         public bool Mandatory
         {
@@ -107,7 +108,7 @@ namespace DRIT.Mail.Msg
         }
 
         /// <summary>
-        /// The Readable method.
+        /// Gets or sets the readable value.
         /// </summary>
         public bool Readable
         {
@@ -131,7 +132,7 @@ namespace DRIT.Mail.Msg
         }
 
         /// <summary>
-        /// The Writeable method.
+        /// Gets or sets the writeable value.
         /// </summary>
         public bool Writeable
         {
@@ -157,6 +158,7 @@ namespace DRIT.Mail.Msg
         /// <summary>
         /// Reads values from the underlying storage.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         public void Read(byte[] value)
         {
             using (var stream = new MemoryStream(value))
@@ -168,6 +170,7 @@ namespace DRIT.Mail.Msg
         /// <summary>
         /// Reads values from the underlying storage.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         public void Read(Stream stream)
         {
             var reader = new BinaryReader(stream);
@@ -177,6 +180,7 @@ namespace DRIT.Mail.Msg
         /// <summary>
         /// Reads values from the underlying storage.
         /// </summary>
+        /// <param name="reader">Specifies the reader value.</param>
         public void Read(BinaryReader reader)
         {
             this.PropertyType = (PropertyType)reader.ReadUInt16();
@@ -194,6 +198,7 @@ namespace DRIT.Mail.Msg
         /// <summary>
         /// Writes values to the underlying storage.
         /// </summary>
+        /// <param name="writer">Specifies the writer value.</param>
         public void Write(BinaryWriter writer)
         {
             writer.Write((ushort)this.PropertyType);

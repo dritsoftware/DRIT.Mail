@@ -161,21 +161,21 @@ namespace DRIT.Mail.Pst.UnitTest.Algorithms
         }
 
         [TestMethod]
-        [ExpectedException(typeof(Exception))]
+        [ExpectedException(typeof(System.IO.InvalidDataException))]
         public void DecompressRTF_NullInput_Throws()
         {
             CLZF.DecompressRTF(null);
         }
 
         [TestMethod]
-        [ExpectedException(typeof(Exception))]
+        [ExpectedException(typeof(System.IO.InvalidDataException))]
         public void DecompressRTF_TooShortInput_Throws()
         {
             CLZF.DecompressRTF(new byte[4]);
         }
 
         [TestMethod]
-        [ExpectedException(typeof(Exception))]
+        [ExpectedException(typeof(System.IO.InvalidDataException))]
         public void DecompressRTF_SizeMismatch_Throws()
         {
             byte[] rtf = BuildUncompressedRtf(new byte[] { 1, 2, 3 });
@@ -185,7 +185,7 @@ namespace DRIT.Mail.Pst.UnitTest.Algorithms
         }
 
         [TestMethod]
-        [ExpectedException(typeof(Exception))]
+        [ExpectedException(typeof(System.IO.InvalidDataException))]
         public void DecompressRTF_BadCrc_Throws()
         {
             byte[] rtf = BuildUncompressedRtf(new byte[] { 1, 2, 3 });

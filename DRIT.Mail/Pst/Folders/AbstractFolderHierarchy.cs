@@ -10,12 +10,12 @@ namespace DRIT.Mail.Pst.Folders
     using DRIT.Mail.Pst.Validation;
 
     /// <summary>
-    /// Represents the AbstractFolderHierarchy class.
+    /// Provides abstract folder hierarchy functionality.
     /// </summary>
     public class AbstractFolderHierarchy
     {
         /// <summary>
-        /// The _file method.
+        /// Stores the file value used by this type.
         /// </summary>
         protected AbstractPstFile _file;
 
@@ -23,6 +23,7 @@ namespace DRIT.Mail.Pst.Folders
         /// <summary>
         /// Initializes a new instance of the <see cref="AbstractFolderHierarchy"/> class.
         /// </summary>
+        /// <param name="file">The file or path to process.</param>
         public AbstractFolderHierarchy(AbstractPstFile file)
         {
             this._file = file;
@@ -30,7 +31,7 @@ namespace DRIT.Mail.Pst.Folders
         }
 
         /// <summary>
-        /// The ValidationResults method.
+        /// Gets or sets the validation results value.
         /// </summary>
         protected ValidationResults ValidationResults
         {

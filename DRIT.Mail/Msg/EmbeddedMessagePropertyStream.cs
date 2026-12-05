@@ -4,7 +4,7 @@ using DRIT.Mail.Msg.Office.Compound;
 namespace DRIT.Mail.Msg
 {
     /// <summary>
-    /// Represents the EmbeddedMessagePropertyStream class.
+    /// Provides embedded message property stream functionality.
     /// </summary>
     internal class EmbeddedMessagePropertyStream : CachedPropertyStream
     {
@@ -20,6 +20,7 @@ namespace DRIT.Mail.Msg
         /// <summary>
         /// Initializes a new instance of the <see cref="EmbeddedMessagePropertyStream"/> class.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         public EmbeddedMessagePropertyStream(ICompoundStream stream)
             : base(stream)
         {
@@ -27,7 +28,7 @@ namespace DRIT.Mail.Msg
         }
 
         /// <summary>
-        /// Gets or sets the Header.
+        /// Gets or sets the header value.
         /// </summary>
         public EmbeddedMessagePropertyStreamHeader Header { get; set; }
 
@@ -35,23 +36,25 @@ namespace DRIT.Mail.Msg
         {
             this.Header = new EmbeddedMessagePropertyStreamHeader();
             this.Header.Reserved = 0;
-            this.Header.NextAttachmentID = 1;
-            this.Header.NextRecipientID = 1;
+            this.Header.NextAttachmentID = 0;
+            this.Header.NextRecipientID = 0;
             this.Header.AttachmentCount = 0;
             this.Header.RecipientCount = 0;
         }
 
         /// <summary>
-        /// The ReadHeader method.
+        /// Reads the header.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         protected override void ReadHeader(Stream stream)
         {
             this.Header.Read(stream);
         }
 
         /// <summary>
-        /// The WriteHeader method.
+        /// Writes the header.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         protected override void WriteHeader(Stream stream)
         {
             this.Header.Write(stream);

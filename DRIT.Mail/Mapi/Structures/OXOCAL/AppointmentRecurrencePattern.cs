@@ -5,7 +5,7 @@ namespace DRIT.Mail.Mapi.Structures.OXOCAL
     using System.IO;
 
     /// <summary>
-    /// Represents the AppointmentRecurrencePattern class.
+    /// Provides appointment recurrence pattern functionality.
     /// </summary>
     internal class AppointmentRecurrencePattern
     {
@@ -22,6 +22,7 @@ namespace DRIT.Mail.Mapi.Structures.OXOCAL
         /// <summary>
         /// Initializes a new instance of the <see cref="AppointmentRecurrencePattern"/> class.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         public AppointmentRecurrencePattern(byte[] value):this()
         {
             using (var stream = new MemoryStream(value))
@@ -104,7 +105,7 @@ namespace DRIT.Mail.Mapi.Structures.OXOCAL
         public byte[] ReservedBlock2;
 
         /// <summary>
-        /// The ToByteArray method.
+        /// Processes the to byte array data.
         /// </summary>
         public byte[] ToByteArray()
         {
@@ -119,6 +120,7 @@ namespace DRIT.Mail.Mapi.Structures.OXOCAL
         /// <summary>
         /// Reads values from the underlying storage.
         /// </summary>
+        /// <param name="reader">Specifies the reader value.</param>
         public void Read(BinaryReader reader)
         {
             
@@ -136,7 +138,7 @@ namespace DRIT.Mail.Mapi.Structures.OXOCAL
             }
 
             this.ReservedBlock1Size = reader.ReadUInt32();
-            this.ReservedBlock1 = reader.ReadBytes(Convert.ToInt32(this.ReservedBlock1Size));
+            this.ReservedBlock1 = Structures.OXOCAL.ExceptionInfo.ReadChecked(reader, this.ReservedBlock1Size);
 
 
             for (int i = 0; i < this.ExceptionCount; i++)
@@ -150,7 +152,7 @@ namespace DRIT.Mail.Mapi.Structures.OXOCAL
             if (reader.BaseStream.Position < reader.BaseStream.Length)
             {
                 this.ReservedBlock2Size = reader.ReadUInt32();
-                this.ReservedBlock2 = reader.ReadBytes(Convert.ToInt32(this.ReservedBlock2Size));
+                this.ReservedBlock2 = Structures.OXOCAL.ExceptionInfo.ReadChecked(reader, this.ReservedBlock2Size);
             }
             
         }
@@ -158,6 +160,7 @@ namespace DRIT.Mail.Mapi.Structures.OXOCAL
         /// <summary>
         /// Writes values to the underlying storage.
         /// </summary>
+        /// <param name="writer">Specifies the writer value.</param>
         public void Write(BinaryWriter writer)
         {
             this.RecurrencePattern.Write(writer);
@@ -171,20 +174,19 @@ namespace DRIT.Mail.Mapi.Structures.OXOCAL
                 this.ExceptionInfo[i].Write(writer);
             }
 
-            writer.Write(this.ReservedBlock1Size);
-
+            writer.Write((uint)(this.ReservedBlock1 == null ? 0 : this.ReservedBlock1.Length));
             if (this.ReservedBlock1 != null)
             {
                 writer.Write(this.ReservedBlock1);
             }
-            
 
             for (int i = 0; i < this.ExceptionCount; i++)
             {
-                this.ExtendedException[i].Write(writer, this, this.ExceptionInfo[i]);
+                var extended = i < this.ExtendedException.Count ? this.ExtendedException[i] : new ExtendedException();
+                extended.Write(writer, this, this.ExceptionInfo[i]);
             }
 
-            writer.Write(this.ReservedBlock2Size);
+            writer.Write((uint)(this.ReservedBlock2 == null ? 0 : this.ReservedBlock2.Length));
             if (this.ReservedBlock2 != null)
             {
                 writer.Write(this.ReservedBlock2);

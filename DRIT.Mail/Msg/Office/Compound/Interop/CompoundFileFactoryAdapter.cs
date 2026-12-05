@@ -47,10 +47,18 @@ namespace DRIT.Mail.Msg.Office.Compound.Interop
             if (fileName == null)
                 throw new ArgumentNullException(nameof(fileName));
 
-            var stream = new FileStream(fileName, FileMode.Open, FileAccess.ReadWrite, FileShare.Read);
-            var reader = new CompoundFileReader(stream);
+            // The file is read and closed: it can be read-only, and it is not locked while the message is used. Saving writes
+            // the file again.
+            var memory = new MemoryStream();
+            using (var file = new FileStream(fileName, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                file.CopyTo(memory);
+            }
+
+            memory.Position = 0;
+            var reader = new CompoundFileReader(memory);
             var model = reader.Read();
-            return new CompoundFileAdapter(model, stream, writable: true, ownsStream: true);
+            return new CompoundFileAdapter(model, memory, writable: true, ownsStream: true, savePath: fileName);
         }
 
         public ICompoundFile Load(Stream stream)

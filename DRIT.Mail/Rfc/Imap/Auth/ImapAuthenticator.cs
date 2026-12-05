@@ -27,10 +27,6 @@ namespace DRIT.Mail.Rfc.Imap.Auth
         /// <summary>
         ///     Authenticates using the most appropriate mechanism available.
         /// </summary>
-        /// <param name="sender">The command sender.</param>
-        /// <param name="transport">The transport (for SASL reads/writes).</param>
-        /// <param name="options">The client options.</param>
-        /// <param name="capabilities">The server capabilities.</param>
         public static void Authenticate(
             ImapCommandSender sender,
             ITextProtocolTransport transport,
@@ -59,6 +55,13 @@ namespace DRIT.Mail.Rfc.Imap.Auth
 
             if (options.OAuth2Token != null)
             {
+                if (!transport.IsEncrypted && RefusesCleartext(options))
+                {
+                    throw new ImapAuthenticationException(
+                        "XOAUTH2 sends the access token in clear text and cannot be used over an unencrypted " +
+                        "connection (set AllowInsecureAuthentication to allow it).");
+                }
+
                 AuthenticateXOAuth2(sender, transport, options.OAuth2Token, capabilities);
                 return;
             }
@@ -83,7 +86,12 @@ namespace DRIT.Mail.Rfc.Imap.Auth
                 return;
             }
 
-            AuthenticateLogin(sender, transport, options.Credentials, options.RequireEncryption, transport.IsEncrypted);
+            AuthenticateLogin(sender, transport, options.Credentials, RefusesCleartext(options), transport.IsEncrypted);
+        }
+
+        private static bool RefusesCleartext(ImapClientOptions options)
+        {
+            return options.RequireEncryption || !options.AllowInsecureAuthentication;
         }
 
         private static bool HasSupportedCredentialMechanism(ImapServerCapabilities capabilities)
@@ -113,7 +121,7 @@ namespace DRIT.Mail.Rfc.Imap.Auth
                 serverMechanisms,
                 options.PreferredAuth,
                 transport.IsEncrypted,
-                options.RequireEncryption,
+                RefusesCleartext(options),
                 msg => new ImapAuthenticationException(msg));
 
             switch (mechanism)
@@ -144,7 +152,7 @@ namespace DRIT.Mail.Rfc.Imap.Auth
             {
                 throw new ImapAuthenticationException(
                     "LOGIN transmits credentials in cleartext and cannot be " +
-                    "used over an unencrypted connection (RequireEncryption is set).");
+                    "used over an unencrypted connection (set AllowInsecureAuthentication to allow it).");
             }
 
             var cmd = ImapCommandFormatter.Login(credentials.UserName, credentials.Password);
@@ -333,6 +341,11 @@ namespace DRIT.Mail.Rfc.Imap.Auth
 
         private static byte[] BuildPlainPayload(SaslCredentials credentials)
         {
+            if (credentials.UserName.IndexOf('\0') >= 0 || credentials.Password.IndexOf('\0') >= 0)
+            {
+                throw new ArgumentException("The user name and the password of PLAIN must not contain NUL.");
+            }
+
             byte[] userBytes = Encoding.UTF8.GetBytes(credentials.UserName);
             byte[] passBytes = Encoding.UTF8.GetBytes(credentials.Password);
             var payload = new byte[userBytes.Length + passBytes.Length + 2];

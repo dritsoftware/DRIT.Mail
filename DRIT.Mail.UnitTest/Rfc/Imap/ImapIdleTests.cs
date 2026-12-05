@@ -48,6 +48,7 @@ namespace DRIT.Mail.Rfc.Imap.UnitTest
                 AutoConnect = false,
                 AutoAuthenticate = false,
                 Credentials = new SaslCredentials("user", "pass"),
+                AllowInsecureAuthentication = true,
                 SslMode = ImapSslMode.None,
             };
 
@@ -107,6 +108,7 @@ namespace DRIT.Mail.Rfc.Imap.UnitTest
                 AutoConnect = false,
                 AutoAuthenticate = false,
                 Credentials = new SaslCredentials("user", "pass"),
+                AllowInsecureAuthentication = true,
                 SslMode = ImapSslMode.None,
             };
 
@@ -168,6 +170,7 @@ namespace DRIT.Mail.Rfc.Imap.UnitTest
                 AutoConnect = false,
                 AutoAuthenticate = false,
                 Credentials = new SaslCredentials("user", "pass"),
+                AllowInsecureAuthentication = true,
                 SslMode = ImapSslMode.None,
             };
 
@@ -229,6 +232,7 @@ namespace DRIT.Mail.Rfc.Imap.UnitTest
                 AutoConnect = false,
                 AutoAuthenticate = false,
                 Credentials = new SaslCredentials("user", "pass"),
+                AllowInsecureAuthentication = true,
                 SslMode = ImapSslMode.None,
             };
 
@@ -291,6 +295,7 @@ namespace DRIT.Mail.Rfc.Imap.UnitTest
                 AutoConnect = false,
                 AutoAuthenticate = false,
                 Credentials = new SaslCredentials("user", "pass"),
+                AllowInsecureAuthentication = true,
                 SslMode = ImapSslMode.None,
             };
 
@@ -356,6 +361,7 @@ namespace DRIT.Mail.Rfc.Imap.UnitTest
                 AutoConnect = false,
                 AutoAuthenticate = false,
                 Credentials = new SaslCredentials("user", "pass"),
+                AllowInsecureAuthentication = true,
                 SslMode = ImapSslMode.None,
             };
 
@@ -412,6 +418,7 @@ namespace DRIT.Mail.Rfc.Imap.UnitTest
                 AutoConnect = false,
                 AutoAuthenticate = false,
                 Credentials = new SaslCredentials("user", "pass"),
+                AllowInsecureAuthentication = true,
                 SslMode = ImapSslMode.None,
             };
 
@@ -461,6 +468,7 @@ namespace DRIT.Mail.Rfc.Imap.UnitTest
                 AutoConnect = false,
                 AutoAuthenticate = false,
                 Credentials = new SaslCredentials("user", "pass"),
+                AllowInsecureAuthentication = true,
                 SslMode = ImapSslMode.None,
             };
 
@@ -501,6 +509,7 @@ namespace DRIT.Mail.Rfc.Imap.UnitTest
                 AutoConnect = false,
                 AutoAuthenticate = false,
                 Credentials = new SaslCredentials("user", "pass"),
+                AllowInsecureAuthentication = true,
                 SslMode = ImapSslMode.None,
             };
 
@@ -547,6 +556,7 @@ namespace DRIT.Mail.Rfc.Imap.UnitTest
                 AutoConnect = false,
                 AutoAuthenticate = false,
                 Credentials = new SaslCredentials("user", "pass"),
+                AllowInsecureAuthentication = true,
                 SslMode = ImapSslMode.None,
             };
 
@@ -609,6 +619,7 @@ namespace DRIT.Mail.Rfc.Imap.UnitTest
                 AutoConnect = false,
                 AutoAuthenticate = false,
                 Credentials = new SaslCredentials("user", "pass"),
+                AllowInsecureAuthentication = true,
                 SslMode = ImapSslMode.None,
             };
 
@@ -668,6 +679,7 @@ namespace DRIT.Mail.Rfc.Imap.UnitTest
                 AutoConnect = false,
                 AutoAuthenticate = false,
                 Credentials = new SaslCredentials("user", "pass"),
+                AllowInsecureAuthentication = true,
                 SslMode = ImapSslMode.None,
             };
 

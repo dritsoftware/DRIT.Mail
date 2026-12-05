@@ -5,6 +5,7 @@ using System.Text;
 using DRIT.Mail.Mapi;
 using DRIT.Mail.Mapi.Property;
 using DRIT.Mail.Pst.Shared.Extensions;
+using DRIT.Mail.Pst.Validation;
 
 namespace DRIT.Mail.Pst.LTPLayer.TableContext
 {
@@ -51,9 +52,11 @@ namespace DRIT.Mail.Pst.LTPLayer.TableContext
             }
         }
 
+        private const string ReadingRow = "a table row could not be read";
+
         public override bool IsPropertyIdSet(ushort propertyId)
         {
-            return _tableRow.GetCellExists(propertyId);
+            return PstCorruption.Guard(() => _tableRow.GetCellExists(propertyId), ReadingRow);
         }
 
         public IMapiPropertyReader MapiPropertyReader
@@ -87,22 +90,21 @@ namespace DRIT.Mail.Pst.LTPLayer.TableContext
 
         public override PropertyType GetPropertyType(ushort propertyId)
         {
-            return _tableContext.TCINFO.rgTCOLDESC[propertyId].PropertyType;
+            return PstCorruption.Guard(() => _tableContext.TCINFO.rgTCOLDESC[propertyId].PropertyType, ReadingRow);
         }
 
         public override IEnumerable<PropertyIdTypePair> GetPropertyIdTypePairs()
         {
-            foreach (var column in _tableContext.TableColumns.IbdataOrderedColumns)
-            {
-                yield return
-                    new PropertyIdTypePair(column.PropertyIdentifier, column.PropertyType);
-            }
+            return PstCorruption.Guard(
+                () => _tableContext.TableColumns.IbdataOrderedColumns
+                    .Select(column => new PropertyIdTypePair(column.PropertyIdentifier, column.PropertyType))
+                    .ToList(),
+                ReadingRow);
         }
 
         public override byte[] GetValue(ushort propertyId)
         {
-
-            return _tableContext.GetRowValue(_tableRow, propertyId);
+            return PstCorruption.Guard(() => _tableContext.GetRowValue(_tableRow, propertyId), ReadingRow);
         }
 
         public override byte[][] GetMultipleBinary(ushort propertyId)

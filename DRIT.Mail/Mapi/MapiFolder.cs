@@ -13,6 +13,8 @@ namespace DRIT.Mail.Mapi
         /// <summary>
         /// Initializes a new instance of the <see cref="MapiFolder"/> class.
         /// </summary>
+        /// <param name="mapiPropertyReader">The mapi property reader used by the operation.</param>
+        /// <param name="mapiPropertyWriter">The mapi property writer used by the operation.</param>
         internal MapiFolder(IMapiPropertyReader mapiPropertyReader, IMapiPropertyWriter mapiPropertyWriter)
             : base(mapiPropertyReader, mapiPropertyWriter)
         {
@@ -136,7 +138,7 @@ namespace DRIT.Mail.Mapi
         }
 
         /// <summary>
-        /// The ContainerFlags method.
+        /// Gets or sets the container flags value.
         /// </summary>
         public int? ContainerFlags
         {
@@ -167,7 +169,7 @@ namespace DRIT.Mail.Mapi
 
             set
             {
-                this.SetBinary(Constants.PidTagContainerHierarchy, value);
+                this.SetObject(Constants.PidTagContainerHierarchy, value);
             }
         }
 
@@ -282,7 +284,7 @@ namespace DRIT.Mail.Mapi
 
             set
             {
-                this.SetBinary(Constants.PidTagFolderAssociatedContents, value);
+                this.SetObject(Constants.PidTagFolderAssociatedContents, value);
             }
         }
 

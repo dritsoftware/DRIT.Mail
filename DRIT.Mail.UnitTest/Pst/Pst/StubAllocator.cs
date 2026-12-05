@@ -12,6 +12,8 @@ namespace DRIT.Mail.Pst.UnitTest.Pst
     {
         public AMap AMap { get; private set; }
 
+        public int AllocationUnitSize { get { return 64; } }
+
         public BlockAllocationDefinition Allocate(int size)
         {
             throw new NotImplementedException();

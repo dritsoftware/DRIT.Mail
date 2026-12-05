@@ -20,6 +20,7 @@ namespace DRIT.Mail.Rfc.Mime
         /// <summary>
         ///     Initializes a new instance of the <see cref="MailboxAddress"/> class with no display name.
         /// </summary>
+        /// <param name="address">Specifies the address value.</param>
         public MailboxAddress(string address)
             : this(null, address)
         {

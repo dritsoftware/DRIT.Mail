@@ -1,4 +1,4 @@
-﻿namespace DRIT.Mail.Rfc.VCard
+namespace DRIT.Mail.Rfc.VCard
 {
     using System;
     using System.Collections.Generic;
@@ -20,6 +20,7 @@
         /// <summary>
         ///     Initializes a new instance of the <see cref="VCardReader"/> class.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         public VCardReader(Stream stream)
             : this(stream, false)
         {
@@ -28,6 +29,8 @@
         /// <summary>
         ///     Initializes a new instance of the <see cref="VCardReader"/> class.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
+        /// <param name="leaveOpen">The leave open used by the operation.</param>
         public VCardReader(Stream stream, bool leaveOpen)
         {
             this.stream = stream ?? throw new ArgumentNullException(nameof(stream));
@@ -125,6 +128,7 @@
             string? title = null;
             string? role = null;
             string? organization = null;
+            IReadOnlyList<string> organizationalUnits = Array.Empty<string>();
             var categories = new List<string>();
             string? note = null;
             string? productId = null;
@@ -140,6 +144,17 @@
                 if (string.IsNullOrEmpty(pname))
                 {
                     continue;
+                }
+
+                // "item1.EMAIL" is the property EMAIL in the group "item1" (RFC 6350 §3.3)
+                int groupEnd = pname.LastIndexOf('.');
+                if (groupEnd >= 0)
+                {
+                    pname = pname.Substring(groupEnd + 1);
+                    if (pname.Length == 0)
+                    {
+                        continue;
+                    }
                 }
 
                 switch (pname.ToUpperInvariant())
@@ -206,6 +221,7 @@
                         break;
                     case "ORG":
                         organization = ParseOrg(prop.Value);
+                        organizationalUnits = ParseOrgUnits(prop.Value);
                         break;
                     case "CATEGORIES":
                         categories.AddRange(ParseMultiValue(prop.Value));
@@ -238,7 +254,7 @@
                 }
             }
 
-            return new VCard(
+            var card = new VCard(
                 version,
                 formattedName,
                 name,
@@ -263,6 +279,8 @@
                 classification,
                 extended,
                 properties);
+            card.OrganizationalUnits = organizationalUnits;
+            return card;
         }
 
         private static string Unescape(string text)
@@ -360,6 +378,22 @@
 
             string first = parts[0];
             return first.Length == 0 ? null : Unescape(first);
+        }
+
+        private static IReadOnlyList<string> ParseOrgUnits(string value)
+        {
+            string[] parts = VCardPropertyParser.SplitStructured(value, ';');
+            var units = new List<string>();
+            for (int i = 1; i < parts.Length; i++)
+            {
+                string unit = Unescape(parts[i]);
+                if (unit.Length > 0)
+                {
+                    units.Add(unit);
+                }
+            }
+
+            return units;
         }
 
         private static DateTime? ParseBirthday(string value)
@@ -541,6 +575,13 @@
         private static VCardPhoneNumber? ParsePhone(VCardProperty property)
         {
             string number = Unescape(property.Value);
+
+            // vCard 4: TEL;VALUE=uri:tel:+1-555-0100 (RFC 3966); the number is what is after the scheme
+            if (number.StartsWith("tel:", StringComparison.OrdinalIgnoreCase))
+            {
+                number = number.Substring(4);
+            }
+
             if (number.Length == 0)
             {
                 return null;
@@ -743,7 +784,7 @@
         }
 
         /// <summary>
-        /// The Dispose method.
+        /// Processes the dispose data.
         /// </summary>
         public void Dispose()
         {

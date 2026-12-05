@@ -46,5 +46,14 @@ namespace DRIT.Mail.Rfc.Mime
         ///     Gets the Content-Transfer-Encoding of this entity.
         /// </summary>
         public ContentTransferEncoding TransferEncoding { get; }
+
+        /// <summary>
+        ///     Gets or sets the bytes of this entity (headers, blank line and body) exactly as they
+        ///     were read from a multipart body, without the line end before the next boundary.
+        ///     Null for an entity that was not read from a multipart. A signature over a part
+        ///     (S/MIME multipart/signed, RFC 8551 §3.5) covers these bytes, not what the writer
+        ///     would produce from the parsed entity.
+        /// </summary>
+        internal byte[]? RawBytes { get; set; }
     }
 }

@@ -14,6 +14,7 @@ namespace DRIT.Mail.Rfc.Shared
         /// <summary>
         ///     Encodes binary data to a Quoted-Printable string with lines wrapped at 76 characters.
         /// </summary>
+        /// <param name="data">The data to process.</param>
         public static string Encode(byte[] data)
         {
             if (data == null)
@@ -72,6 +73,7 @@ namespace DRIT.Mail.Rfc.Shared
         /// <summary>
         ///     Decodes Quoted-Printable bytes to the original binary data.
         /// </summary>
+        /// <param name="data">The data to process.</param>
         public static byte[] Decode(byte[] data)
         {
             if (data == null)
@@ -122,6 +124,7 @@ namespace DRIT.Mail.Rfc.Shared
         /// <summary>
         ///     Decodes a Quoted-Printable string (ASCII) to the original binary data.
         /// </summary>
+        /// <param name="text">Specifies the text value.</param>
         public static byte[] Decode(string text)
         {
             if (text == null)

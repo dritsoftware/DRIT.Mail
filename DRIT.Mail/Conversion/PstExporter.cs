@@ -1,51 +1,46 @@
 namespace DRIT.Mail.Conversion
 {
     using System;
+    using System.Collections.Generic;
     using System.IO;
+    using System.Text;
 
     using DRIT.Mail.Mapi;
     using DRIT.Mail.Pst.Folders;
     using DRIT.Mail.Pst.MessagingLayer;
-    using DRIT.Mail.Rfc.ICal;
-    using DRIT.Mail.Rfc.VCard;
 
     /// <summary>
     /// Exports messages, contacts, and appointments from a PST folder to
     /// individual files on disk (MSG, EML, VCF, ICS).
     /// </summary>
+    /// <remarks>
+    /// The files are named after the subject (or the name of the contact); items with the same name get a number
+    /// (<c>Re status.msg</c>, <c>Re status (2).msg</c>), so none is overwritten. A file that already exists in the
+    /// directory is replaced by the export. An item that cannot be converted is listed in
+    /// <see cref="PstExportResult.Failures"/> and the export goes on with the next one.
+    /// </remarks>
     public static class PstExporter
     {
+        private const int MaxNameLength = 100;
+
+        private static readonly string[] ReservedNames =
+        {
+            "CON", "PRN", "AUX", "NUL",
+            "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+            "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+        };
+
         /// <summary>
         /// Exports all messages in a folder to individual MSG files.
         /// </summary>
         /// <param name="folder">The PST folder to export from.</param>
         /// <param name="outputDirectory">The directory to write the MSG files to.</param>
-        /// <param name="recursive"><c>true</c> to export sub-folders recursively; otherwise <c>false</c>.</param>
+        /// <param name="recursive"><c>true</c> to export sub-folders recursively (each in a directory of its own); otherwise <c>false</c>.</param>
+        /// <returns>The number of files and the items that could not be exported.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="folder"/> or <paramref name="outputDirectory"/> is <c>null</c>.</exception>
-        public static void ExportFolderToMsg(CompositeFolder folder, string outputDirectory, bool recursive = true)
+        public static PstExportResult ExportFolderToMsg(CompositeFolder folder, string outputDirectory, bool recursive = true)
         {
-            if (folder == null) throw new ArgumentNullException(nameof(folder));
-            if (outputDirectory == null) throw new ArgumentNullException(nameof(outputDirectory));
-
-            Directory.CreateDirectory(outputDirectory);
-
-            foreach (var message in folder.GetMapiMessages())
-            {
-                var fileName = SanitizeFileName(message.Subject) + ".msg";
-                var filePath = Path.Combine(outputDirectory, fileName);
-                MailMessageConverter.PstMessageToMsg(message, filePath);
-            }
-
-            if (recursive)
-            {
-                var subFolderEnumerator = folder.GetDepthFirstSubFolderEnumerator();
-                while (subFolderEnumerator.MoveNext())
-                {
-                    var subFolder = subFolderEnumerator.Current;
-                    var subDir = Path.Combine(outputDirectory, SanitizeFileName(subFolder.DisplayName));
-                    ExportFolderToMsg(subFolder, subDir, true);
-                }
-            }
+            return ExportMessages(folder, outputDirectory, recursive, ".msg", (message, path) => MailMessageConverter.PstMessageToMsg(message, path));
         }
 
         /// <summary>
@@ -53,32 +48,12 @@ namespace DRIT.Mail.Conversion
         /// </summary>
         /// <param name="folder">The PST folder to export from.</param>
         /// <param name="outputDirectory">The directory to write the EML files to.</param>
-        /// <param name="recursive"><c>true</c> to export sub-folders recursively; otherwise <c>false</c>.</param>
+        /// <param name="recursive"><c>true</c> to export sub-folders recursively (each in a directory of its own); otherwise <c>false</c>.</param>
+        /// <returns>The number of files and the items that could not be exported.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="folder"/> or <paramref name="outputDirectory"/> is <c>null</c>.</exception>
-        public static void ExportFolderToEml(CompositeFolder folder, string outputDirectory, bool recursive = true)
+        public static PstExportResult ExportFolderToEml(CompositeFolder folder, string outputDirectory, bool recursive = true)
         {
-            if (folder == null) throw new ArgumentNullException(nameof(folder));
-            if (outputDirectory == null) throw new ArgumentNullException(nameof(outputDirectory));
-
-            Directory.CreateDirectory(outputDirectory);
-
-            foreach (var message in folder.GetMapiMessages())
-            {
-                var fileName = SanitizeFileName(message.Subject) + ".eml";
-                var filePath = Path.Combine(outputDirectory, fileName);
-                MailMessageConverter.MapiMessageToEml(message, filePath);
-            }
-
-            if (recursive)
-            {
-                var subFolderEnumerator = folder.GetDepthFirstSubFolderEnumerator();
-                while (subFolderEnumerator.MoveNext())
-                {
-                    var subFolder = subFolderEnumerator.Current;
-                    var subDir = Path.Combine(outputDirectory, SanitizeFileName(subFolder.DisplayName));
-                    ExportFolderToEml(subFolder, subDir, true);
-                }
-            }
+            return ExportMessages(folder, outputDirectory, recursive, ".eml", (message, path) => MailMessageConverter.MapiMessageToEml(message, path));
         }
 
         /// <summary>
@@ -86,20 +61,40 @@ namespace DRIT.Mail.Conversion
         /// </summary>
         /// <param name="folder">The PST folder to export from.</param>
         /// <param name="outputDirectory">The directory to write the VCF files to.</param>
+        /// <returns>The number of files and the items that could not be exported.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="folder"/> or <paramref name="outputDirectory"/> is <c>null</c>.</exception>
-        public static void ExportContactsToVcf(CompositeFolder folder, string outputDirectory)
+        public static PstExportResult ExportContactsToVcf(CompositeFolder folder, string outputDirectory)
         {
             if (folder == null) throw new ArgumentNullException(nameof(folder));
             if (outputDirectory == null) throw new ArgumentNullException(nameof(outputDirectory));
 
             Directory.CreateDirectory(outputDirectory);
+            var result = new PstExportResult();
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            foreach (var contact in folder.GetMapiContacts())
+            foreach (var contact in Enumerate(folder.GetMapiContacts(), folder.DisplayName, result))
             {
-                var fileName = SanitizeFileName(contact.DisplayName) + ".vcf";
-                var filePath = Path.Combine(outputDirectory, fileName);
-                MapiContactToVcf(contact, filePath);
+                string subject = null;
+                try
+                {
+                    subject = contact.DisplayName;
+                    string filePath = Path.Combine(outputDirectory, UniqueName(names, subject, ".vcf"));
+                    var vcard = CalendarContactConverter.ContactToVCard(contact);
+                    using (var memory = new MemoryStream())
+                    {
+                        vcard.Write(memory);
+                        File.WriteAllBytes(filePath, memory.ToArray());
+                    }
+
+                    result.ExportedCount++;
+                }
+                catch (Exception ex) when (!IsFatal(ex))
+                {
+                    result.AddFailure(Describe(folder, subject), ex);
+                }
             }
+
+            return result;
         }
 
         /// <summary>
@@ -111,68 +106,193 @@ namespace DRIT.Mail.Conversion
         /// <c>true</c> to write all appointments into a single ICS file;
         /// <c>false</c> to write one ICS file per appointment.
         /// </param>
+        /// <returns>The number of files and the items that could not be exported.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="folder"/> or <paramref name="outputDirectory"/> is <c>null</c>.</exception>
-        public static void ExportAppointmentsToIcs(CompositeFolder folder, string outputDirectory, bool singleFile = false)
+        public static PstExportResult ExportAppointmentsToIcs(CompositeFolder folder, string outputDirectory, bool singleFile = false)
         {
             if (folder == null) throw new ArgumentNullException(nameof(folder));
             if (outputDirectory == null) throw new ArgumentNullException(nameof(outputDirectory));
 
             Directory.CreateDirectory(outputDirectory);
+            var result = new PstExportResult();
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var all = new List<MapiAppointment>();
 
-            if (singleFile)
+            foreach (var appointment in Enumerate(folder.GetMapiAppointments(), folder.DisplayName, result))
             {
-                var filePath = Path.Combine(outputDirectory, SanitizeFileName(folder.DisplayName) + ".ics");
-                MapiAppointmentsToSingleIcs(folder, filePath);
-            }
-            else
-            {
-                foreach (var appointment in folder.GetMapiAppointments())
+                if (singleFile)
                 {
-                    var fileName = SanitizeFileName(appointment.Subject) + ".ics";
-                    var filePath = Path.Combine(outputDirectory, fileName);
-                    MapiAppointmentToIcs(appointment, filePath);
+                    all.Add(appointment);
+                    continue;
+                }
+
+                string subject = null;
+                try
+                {
+                    subject = appointment.Subject;
+                    string filePath = Path.Combine(outputDirectory, UniqueName(names, subject, ".ics"));
+                    WriteCalendar(CalendarContactConverter.AppointmentsToCalendar(new[] { appointment }), filePath);
+                    result.ExportedCount++;
+                }
+                catch (Exception ex) when (!IsFatal(ex))
+                {
+                    result.AddFailure(Describe(folder, subject), ex);
+                }
+            }
+
+            if (singleFile && all.Count > 0)
+            {
+                try
+                {
+                    string filePath = Path.Combine(outputDirectory, UniqueName(names, folder.DisplayName, ".ics"));
+                    WriteCalendar(CalendarContactConverter.AppointmentsToCalendar(all), filePath);
+                    result.ExportedCount++;
+                }
+                catch (Exception ex) when (!IsFatal(ex))
+                {
+                    result.AddFailure(Describe(folder, null), ex);
+                }
+            }
+
+            return result;
+        }
+
+        private static PstExportResult ExportMessages(
+            CompositeFolder folder,
+            string outputDirectory,
+            bool recursive,
+            string extension,
+            Action<PstMapiMessage, string> write)
+        {
+            if (folder == null) throw new ArgumentNullException(nameof(folder));
+            if (outputDirectory == null) throw new ArgumentNullException(nameof(outputDirectory));
+
+            var result = new PstExportResult();
+            ExportMessages(folder, outputDirectory, recursive, extension, write, result);
+            return result;
+        }
+
+        private static void ExportMessages(
+            CompositeFolder folder,
+            string outputDirectory,
+            bool recursive,
+            string extension,
+            Action<PstMapiMessage, string> write,
+            PstExportResult result)
+        {
+            Directory.CreateDirectory(outputDirectory);
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var message in Enumerate(folder.GetMapiMessages(), folder.DisplayName, result))
+            {
+                string subject = null;
+                try
+                {
+                    subject = message.Subject;
+                    write(message, Path.Combine(outputDirectory, UniqueName(names, subject, extension)));
+                    result.ExportedCount++;
+                }
+                catch (Exception ex) when (!IsFatal(ex))
+                {
+                    result.AddFailure(Describe(folder, subject), ex);
+                }
+            }
+
+            if (!recursive)
+            {
+                return;
+            }
+
+            // the direct sub folders only: each of them exports its own sub folders
+            var directories = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var subFolder in folder.SubFolders)
+            {
+                string directory = null;
+                try
+                {
+                    directory = Path.Combine(outputDirectory, UniqueName(directories, subFolder.DisplayName, string.Empty));
+                    ExportMessages(subFolder, directory, true, extension, write, result);
+                }
+                catch (Exception ex) when (!IsFatal(ex))
+                {
+                    result.AddFailure("folder " + subFolder.DisplayName, ex);
                 }
             }
         }
 
-        private static void MapiContactToVcf(MapiContact contact, string filePath)
+        /// <summary>
+        /// Walks the items of a folder; damage in the list of the items is recorded as a failure of the folder.
+        /// </summary>
+        private static IEnumerable<T> Enumerate<T>(IEnumerable<T> items, string folderName, PstExportResult result)
         {
-            var builder = new VCardBuilder().FormattedName(contact.DisplayName ?? string.Empty);
-            if (!string.IsNullOrEmpty(contact.GivenName) || !string.IsNullOrEmpty(contact.Surname))
+            IEnumerator<T> enumerator = null;
+            try
             {
-                builder.Name(contact.Surname, contact.GivenName);
-            }
+                enumerator = items.GetEnumerator();
+                while (true)
+                {
+                    bool hasNext = false;
+                    try
+                    {
+                        hasNext = enumerator.MoveNext();
+                    }
+                    catch (Exception ex) when (!IsFatal(ex))
+                    {
+                        result.AddFailure("folder " + folderName, ex);
+                    }
 
-            if (!string.IsNullOrEmpty(contact.CompanyName))
+                    if (!hasNext)
+                    {
+                        yield break;
+                    }
+
+                    yield return enumerator.Current;
+                }
+            }
+            finally
             {
-                builder.Organization(contact.CompanyName);
+                enumerator?.Dispose();
             }
-
-            var vcard = builder.Build();
-            vcard.Write(filePath);
         }
 
-        private static void MapiAppointmentToIcs(MapiAppointment appointment, string filePath)
+        private static void WriteCalendar(DRIT.Mail.Rfc.ICal.Calendar calendar, string filePath)
         {
-            var calendar = new CalendarBuilder()
-                .Event(b => b.Summary(appointment.Subject ?? string.Empty))
-                .Build();
-            calendar.Write(filePath);
+            using (var memory = new MemoryStream())
+            {
+                calendar.Write(memory);
+                File.WriteAllBytes(filePath, memory.ToArray());
+            }
         }
 
-        private static void MapiAppointmentsToSingleIcs(CompositeFolder folder, string filePath)
+        private static string Describe(CompositeFolder folder, string subject)
         {
-            var builder = new CalendarBuilder();
-            foreach (var appointment in folder.GetMapiAppointments())
+            return "folder " + folder.DisplayName + ", item '" + (subject ?? string.Empty) + "'";
+        }
+
+        private static bool IsFatal(Exception ex)
+        {
+            return ex is OutOfMemoryException || ex is StackOverflowException || ex is System.Threading.ThreadAbortException;
+        }
+
+        /// <summary>
+        /// The file name for a name that has not been used in the directory yet: <c>name.ext</c>, then
+        /// <c>name (2).ext</c> and so on.
+        /// </summary>
+        private static string UniqueName(HashSet<string> used, string name, string extension)
+        {
+            string stem = SanitizeFileName(name);
+            string candidate = stem + extension;
+            int number = 2;
+            while (!used.Add(candidate))
             {
-                builder.Event(b => b.Summary(appointment.Subject ?? string.Empty));
+                candidate = stem + " (" + number.ToString(System.Globalization.CultureInfo.InvariantCulture) + ")" + extension;
+                number++;
             }
 
-            var calendar = builder.Build();
-            calendar.Write(filePath);
+            return candidate;
         }
 
-        private static string SanitizeFileName(string name)
+        internal static string SanitizeFileName(string name)
         {
             if (string.IsNullOrWhiteSpace(name))
             {
@@ -180,17 +300,40 @@ namespace DRIT.Mail.Conversion
             }
 
             var invalid = Path.GetInvalidFileNameChars();
-            foreach (var c in invalid)
+            var sb = new StringBuilder(name.Length);
+            foreach (char c in name)
             {
-                name = name.Replace(c, '_');
+                sb.Append(c < ' ' || Array.IndexOf(invalid, c) >= 0 ? '_' : c);
             }
 
-            if (name.Length > 100)
+            string result = sb.ToString();
+            if (result.Length > MaxNameLength)
             {
-                name = name.Substring(0, 100);
+                int length = MaxNameLength;
+                if (char.IsHighSurrogate(result[length - 1]))
+                {
+                    length--;
+                }
+
+                result = result.Substring(0, length);
             }
 
-            return name.Trim();
+            // Windows does not keep a trailing dot or space
+            result = result.Trim().TrimEnd('.', ' ');
+            if (result.Length == 0)
+            {
+                return "unnamed";
+            }
+
+            // a device name is not a file name, with or without an extension
+            int dot = result.IndexOf('.');
+            string device = dot < 0 ? result : result.Substring(0, dot);
+            if (Array.Exists(ReservedNames, r => string.Equals(r, device.TrimEnd(), StringComparison.OrdinalIgnoreCase)))
+            {
+                result = "_" + result;
+            }
+
+            return result;
         }
     }
 }

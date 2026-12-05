@@ -137,10 +137,10 @@ namespace DRIT.Mail.Pst.PhysicalLayout
             {             
                 if (freeBlockIndexRange.Count >= unallocatedBlockCount)
                 {
-                    if (blockAllocation.StartPositionDivideable != BlockAllocationDefinition.BlockAllocationBytes)
+                    if (blockAllocation.StartPositionDivideable != blockAllocation.UnitSize)
                     {
                         int startBlockIndexDivider = blockAllocation.StartPositionDivideable /
-                                            BlockAllocationDefinition.BlockAllocationBytes;
+                                            blockAllocation.UnitSize;
 
                         int startBlockIndexModulo = freeBlockIndexRange.Minimum % startBlockIndexDivider;
 
@@ -301,8 +301,8 @@ namespace DRIT.Mail.Pst.PhysicalLayout
                 throw new ArgumentException(string.Format("start and end should be divideable by {0}", _aMapPageConfiguration.AMapAllocationSize));
             }
 
-            int startBlockIndex = Convert.ToInt32(start / 64);
-            int endBlockIndex = Convert.ToInt32(end / 64);
+            int startBlockIndex = Convert.ToInt32(start / _aMapPageConfiguration.AMapAllocationSize);
+            int endBlockIndex = Convert.ToInt32(end / _aMapPageConfiguration.AMapAllocationSize);
 
             for (int blockIndex = startBlockIndex; blockIndex < endBlockIndex; blockIndex++)
             {
@@ -512,8 +512,11 @@ namespace DRIT.Mail.Pst.PhysicalLayout
             {
                 SetBlockAllocation(blockIndex, false);
             }
-            //TODO This messes up the block CRCs
-            //this.UnallocateUpdateFreeBlockRanges(startBlockIndex,endBlockIndex);
+
+            // The page has to be written, or the freed space stays allocated in the file while the header says it is
+            // free. The cache of free ranges is not updated: the space is not reused in this session, and the cache is
+            // built from the bits when the file is opened.
+            _hasChanged = true;
         }
 
         /// <summary>

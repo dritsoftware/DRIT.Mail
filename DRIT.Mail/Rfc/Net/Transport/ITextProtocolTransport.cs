@@ -34,17 +34,11 @@ namespace DRIT.Mail.Rfc.Net.Transport
         ///     Connects to the specified host and port, optionally using
         ///     implicit TLS from the moment of TCP connect.
         /// </summary>
-        /// <param name="host">The server hostname.</param>
-        /// <param name="port">The server port.</param>
+        /// <param name="host">The remote host name or address.</param>
+        /// <param name="port">The remote service port.</param>
         /// <param name="timeout">The connection timeout.</param>
-        /// <param name="useImplicitTls">
-        ///     If <c>true</c>, wrap the connection in TLS immediately after
-        ///     TCP connect.
-        /// </param>
-        /// <param name="validationCallback">
-        ///     Optional certificate validation callback for the TLS handshake,
-        ///     or null to use the platform default.
-        /// </param>
+        /// <param name="useImplicitTls">A value indicating whether TLS starts immediately after connecting.</param>
+        /// <param name="validationCallback">Optional certificate validation callback for the TLS handshake.</param>
         void Connect(
             string host,
             int port,
@@ -65,11 +59,15 @@ namespace DRIT.Mail.Rfc.Net.Transport
         /// <summary>
         ///     Writes a range of bytes to the transport.
         /// </summary>
+        /// <param name="buffer">The byte data to process.</param>
+        /// <param name="offset">The offset within the data.</param>
+        /// <param name="count">The count value.</param>
         void Write(byte[] buffer, int offset, int count);
 
         /// <summary>
         ///     Writes all bytes in the buffer to the transport.
         /// </summary>
+        /// <param name="buffer">The byte data to process.</param>
         void Write(byte[] buffer);
 
         /// <summary>

@@ -8,7 +8,7 @@ namespace DRIT.Mail.Msg.Office.Compound.Read
 {
     /// <summary>
     /// Reads the mini stream data and resolves stream data for entries
-    /// whose size is at or below the mini stream cutoff (4096 bytes).
+    /// whose size is below the mini stream cutoff (4096 bytes).
     /// </summary>
     internal sealed class MiniStreamReader
     {
@@ -19,6 +19,7 @@ namespace DRIT.Mail.Msg.Office.Compound.Read
         private readonly IReadOnlyList<DirectoryEntryModel> _directoryEntries;
 
         private byte[]? _cachedMiniStreamData;
+        private bool _miniStreamRead;
 
         internal MiniStreamReader(
             Stream stream,
@@ -51,7 +52,7 @@ namespace DRIT.Mail.Msg.Office.Compound.Read
             int startingSector = rootEntry.StartingSector;
             long streamSize = rootEntry.StreamSize;
 
-            if (startingSector == SidConstants.NOSTREAM || streamSize <= 0)
+            if (startingSector == SidConstants.NOSTREAM || startingSector == SidConstants.ENDOFCHAIN || streamSize <= 0)
                 return null;
 
             // Follow the FAT chain for the mini stream
@@ -64,8 +65,7 @@ namespace DRIT.Mail.Msg.Office.Compound.Read
             for (int i = 0; i < chain.Count; i++)
             {
                 long sectorOffset = SectorMath.SectorOffset(chain[i], _header.Version);
-                _stream.Position = sectorOffset;
-                byte[] sectorData = _stream.ReadExact(sectorSize);
+                byte[] sectorData = SectorReader.Read(_stream, sectorOffset, sectorSize);
                 Buffer.BlockCopy(sectorData, 0, data, i * sectorSize, sectorSize);
             }
 
@@ -83,6 +83,7 @@ namespace DRIT.Mail.Msg.Office.Compound.Read
         /// <summary>
         /// Determines whether a stream should use the mini stream based on its size.
         /// </summary>
+        /// <param name="streamSize">The stream size used by the operation.</param>
         internal static bool UsesMiniStream(long streamSize)
         {
             return streamSize > 0 && streamSize < SectorMath.MiniStreamCutoff;
@@ -91,8 +92,9 @@ namespace DRIT.Mail.Msg.Office.Compound.Read
         /// <summary>
         /// Reads stream data for a given directory entry.
         /// Automatically selects mini stream or regular FAT chain based on stream size.
-        /// Falls back to regular FAT if mini stream is not available.
+        /// A file that has no mini stream at all has the small streams in regular sectors.
         /// </summary>
+        /// <param name="entry">The entry to process.</param>
         internal byte[] ReadStreamData(DirectoryEntryModel entry)
         {
             if (entry == null)
@@ -102,56 +104,55 @@ namespace DRIT.Mail.Msg.Office.Compound.Read
             if (streamSize == 0)
                 return Array.Empty<byte>();
 
-            if (UsesMiniStream(streamSize) && _miniFat != null)
-            {
-                try
-                {
-                    return ReadMiniStreamData(entry);
-                }
-                catch (CompoundException)
-                {
-                    // Mini stream unavailable — fall back to regular FAT chain.
-                    // Some files have a Mini FAT header but no actual mini stream data.
-                }
-            }
+            if (UsesMiniStream(streamSize) && _miniFat != null && GetMiniStream() != null)
+                return ReadMiniStreamData(entry);
 
             return ReadRegularStreamData(entry);
+        }
+
+        private byte[]? GetMiniStream()
+        {
+            // The mini stream is read once: every small stream is cut out of it.
+            if (!_miniStreamRead)
+            {
+                _cachedMiniStreamData = ReadMiniStream();
+                _miniStreamRead = true;
+            }
+
+            return _cachedMiniStreamData;
         }
 
         /// <summary>
         /// Reads stream data from the mini stream using the Mini FAT chain.
         /// </summary>
+        /// <param name="entry">The entry to process.</param>
         private byte[] ReadMiniStreamData(DirectoryEntryModel entry)
         {
-            if (_miniFat == null)
-                throw new CompoundException(
-                    CompoundErrorCode.InvalidMiniFat,
-                    "Mini FAT is null but stream requires mini stream access.");
-
-            // Ensure mini stream data is loaded
-            if (_cachedMiniStreamData == null)
-            {
-                _cachedMiniStreamData = ReadMiniStream()
-                    ?? throw new CompoundException(
-                        CompoundErrorCode.InvalidMiniFat,
-                        "Failed to read mini stream data.");
-            }
+            byte[] miniStream = GetMiniStream() ?? throw new CompoundException(
+                CompoundErrorCode.InvalidMiniFat,
+                "Failed to read mini stream data.");
 
             int startingSector = entry.StartingSector;
-            if (startingSector == SidConstants.NOSTREAM)
+            if (startingSector == SidConstants.NOSTREAM || startingSector == SidConstants.ENDOFCHAIN)
                 return Array.Empty<byte>();
 
             // Traverse the Mini FAT chain
-            var chainResolver = new ChainResolver(_miniFat, _miniFat.Length);
+            var chainResolver = new ChainResolver(_miniFat!, _miniFat!.Length);
             List<int> chain = chainResolver.TraverseChain(startingSector);
 
             int miniSectorSize = SectorMath.MiniSectorSize;
             long streamSize = entry.StreamSize;
 
-            // Guard against corrupted or unreasonable stream sizes that would
-            // cause an OverflowException when allocating the buffer.
             if (streamSize < 0 || streamSize > int.MaxValue)
-                return Array.Empty<byte>();
+                throw new CompoundException(
+                    CompoundErrorCode.FileTooLarge,
+                    "The stream has " + streamSize + " bytes, which is more than can be read into memory.");
+
+            // The chain has to hold the stream, which is checked before the bytes are allocated for it.
+            if ((long)chain.Count * miniSectorSize < streamSize)
+                throw new CompoundException(
+                    CompoundErrorCode.ChainTerminationError,
+                    "The chain of the stream has " + chain.Count + " mini sectors, too few for the " + streamSize + " bytes that the stream has.");
 
             var data = new byte[(int)streamSize];
             long bytesRemaining = streamSize;
@@ -159,22 +160,14 @@ namespace DRIT.Mail.Msg.Office.Compound.Read
 
             for (int i = 0; i < chain.Count && bytesRemaining > 0; i++)
             {
-                int miniSectorIndex = chain[i];
-                long miniSectorOffset = SectorMath.MiniSectorOffset(miniSectorIndex);
-
-                if (miniSectorOffset >= _cachedMiniStreamData.Length)
-                    break;
-
+                long miniSectorOffset = SectorMath.MiniSectorOffset(chain[i]);
                 int bytesToCopy = (int)Math.Min(miniSectorSize, bytesRemaining);
-                int srcOffset = (int)miniSectorOffset;
+                if (miniSectorOffset + bytesToCopy > miniStream.Length)
+                    throw new CompoundException(
+                        CompoundErrorCode.SectorOutOfRange,
+                        "The mini sector " + chain[i] + " is not in the mini stream, which has " + miniStream.Length + " bytes.");
 
-                if (srcOffset + bytesToCopy > _cachedMiniStreamData.Length)
-                    bytesToCopy = _cachedMiniStreamData.Length - srcOffset;
-
-                if (bytesToCopy <= 0)
-                    break;
-
-                Buffer.BlockCopy(_cachedMiniStreamData, srcOffset, data, destOffset, bytesToCopy);
+                Buffer.BlockCopy(miniStream, (int)miniSectorOffset, data, destOffset, bytesToCopy);
                 destOffset += bytesToCopy;
                 bytesRemaining -= bytesToCopy;
             }
@@ -185,10 +178,11 @@ namespace DRIT.Mail.Msg.Office.Compound.Read
         /// <summary>
         /// Reads stream data from regular FAT sectors.
         /// </summary>
+        /// <param name="entry">The entry to process.</param>
         private byte[] ReadRegularStreamData(DirectoryEntryModel entry)
         {
             int startingSector = entry.StartingSector;
-            if (startingSector == SidConstants.NOSTREAM)
+            if (startingSector == SidConstants.NOSTREAM || startingSector == SidConstants.ENDOFCHAIN)
                 return Array.Empty<byte>();
 
             var chainResolver = new ChainResolver(_fat, _fat.Length);
@@ -197,10 +191,17 @@ namespace DRIT.Mail.Msg.Office.Compound.Read
             int sectorSize = _header.SectorSize;
             long streamSize = entry.StreamSize;
 
-            // Guard against corrupted or unreasonable stream sizes that would
-            // cause an OverflowException when allocating the buffer.
             if (streamSize < 0 || streamSize > int.MaxValue)
-                return Array.Empty<byte>();
+                throw new CompoundException(
+                    CompoundErrorCode.FileTooLarge,
+                    "The stream has " + streamSize + " bytes, which is more than can be read into memory.");
+
+            // The chain has to hold the stream, which is checked before the bytes are allocated for it (a size that the
+            // file cannot have is not allocated).
+            if ((long)chain.Count * sectorSize < streamSize)
+                throw new CompoundException(
+                    CompoundErrorCode.ChainTerminationError,
+                    "The chain of the stream has " + chain.Count + " sectors, too few for the " + streamSize + " bytes that the stream has.");
 
             var data = new byte[(int)streamSize];
             long bytesRemaining = streamSize;
@@ -209,9 +210,7 @@ namespace DRIT.Mail.Msg.Office.Compound.Read
             for (int i = 0; i < chain.Count && bytesRemaining > 0; i++)
             {
                 long sectorOffset = SectorMath.SectorOffset(chain[i], _header.Version);
-                if (_stream.CanSeek)
-                    _stream.Position = sectorOffset;
-                byte[] sectorData = _stream.ReadExact(sectorSize);
+                byte[] sectorData = SectorReader.Read(_stream, sectorOffset, sectorSize);
 
                 int bytesToCopy = (int)Math.Min(sectorSize, bytesRemaining);
                 Buffer.BlockCopy(sectorData, 0, data, destOffset, bytesToCopy);

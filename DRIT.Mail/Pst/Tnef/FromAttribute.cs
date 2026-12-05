@@ -14,9 +14,12 @@
         }
 
         internal FromAttribute(int size, byte[] bytes, Encoding encoding)
-            : base(size, bytes)
         {
+            // The payload is decoded with the encoding, so it has to be set before the payload is read. Reading it
+            // from the base class constructor ran before this assignment and failed with a NullReferenceException.
             this._encoding = encoding;
+            this.Size = size;
+            this.ReadDataAndChecksum(bytes);
         }
 
         public short OneOff { get; set; }
@@ -51,8 +54,10 @@
                 this.StructureLength = reader.ReadUInt16();
                 this.SenderNameLength = reader.ReadUInt16();
                 this.SenderEmailLength = reader.ReadUInt16();
-                this.SenderDisplayName =  this._encoding.GetString(reader.ReadBytes(this.SenderNameLength-1));
-                this.SenderEmail = this._encoding.GetString(reader.ReadBytes(this.SenderEmailLength - 1));
+                // Both lengths include the terminating NUL. Reading one byte less left the NUL after the name in the
+                // stream, so the address began with it and lost its last character.
+                this.SenderDisplayName = this._encoding.GetString(reader.ReadBytes(this.SenderNameLength)).TrimEnd('\0');
+                this.SenderEmail = this._encoding.GetString(reader.ReadBytes(this.SenderEmailLength)).TrimEnd('\0');
             }
         }
     }

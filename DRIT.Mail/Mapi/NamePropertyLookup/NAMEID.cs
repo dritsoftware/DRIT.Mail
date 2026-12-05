@@ -8,7 +8,7 @@ namespace DRIT.Mail.Mapi.NamePropertyLookup
     using DRIT.Mail.Pst.Shared.Bytes;
 
     /// <summary>
-    /// Represents the NAMEID class.
+    /// Provides nameid functionality.
     /// </summary>
     internal class NAMEID
     {
@@ -22,6 +22,7 @@ namespace DRIT.Mail.Mapi.NamePropertyLookup
         /// <summary>
         /// Initializes a new instance of the <see cref="NAMEID"/> class.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         public NAMEID(NAMEID value)
         {
             this.dwPropertyID = value.dwPropertyID;
@@ -30,7 +31,7 @@ namespace DRIT.Mail.Mapi.NamePropertyLookup
             this.wPropIdx = value.wPropIdx;
         }
         /// <summary>
-        /// The Size method.
+        /// Stores the size value used by this type.
         /// </summary>
         public const int Size = 8;
         /// <summary>
@@ -40,7 +41,7 @@ namespace DRIT.Mail.Mapi.NamePropertyLookup
         public uint dwPropertyID;
 
         /// <summary>
-        /// The PstPropertyTag method.
+        /// Gets or sets the pst property tag value.
         /// </summary>
         public PstPropertyTag PstPropertyTag
         {
@@ -57,17 +58,17 @@ namespace DRIT.Mail.Mapi.NamePropertyLookup
         public bool N;
 
         /// <summary>
-        /// The wGuid method.
+        /// Stores the w guid value used by this type.
         /// </summary>
         public ushort wGuid;
 
         /// <summary>
-        /// The wPropIdx method.
+        /// Stores the w prop idx value used by this type.
         /// </summary>
         public ushort wPropIdx;
 
         /// <summary>
-        /// The PropertyId method.
+        /// Gets or sets the property id value.
         /// </summary>
         public ushort PropertyId
         {
@@ -78,7 +79,7 @@ namespace DRIT.Mail.Mapi.NamePropertyLookup
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the bucket.
         /// </summary>
         public int GetBucket()
         {
@@ -99,7 +100,7 @@ namespace DRIT.Mail.Mapi.NamePropertyLookup
         }
 
         /// <summary>
-        /// The ToBytes method.
+        /// Processes the to bytes data.
         /// </summary>
         public byte[] ToBytes()
         {
@@ -130,6 +131,7 @@ namespace DRIT.Mail.Mapi.NamePropertyLookup
         /// <summary>
         /// Writes values to the underlying storage.
         /// </summary>
+        /// <param name="writer">Specifies the writer value.</param>
         public void Write(BinaryWriter writer)
         {
             writer.Write(this.dwPropertyID);

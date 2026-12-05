@@ -5,7 +5,7 @@ namespace DRIT.Mail.Mapi.Structures.OXOCAL
     using System.IO;
 
     /// <summary>
-    /// Represents the TZRule class.
+    /// Provides tzrule functionality.
     /// </summary>
     internal class TZRule
     {
@@ -24,19 +24,76 @@ namespace DRIT.Mail.Mapi.Structures.OXOCAL
         /// <summary>
         /// Initializes a new instance of the <see cref="TZRule"/> class.
         /// </summary>
-        public TZRule(TimeZoneInfo.AdjustmentRule adjustmentRule):this()
+        /// <param name="adjustmentRule">The adjustment rule used by the operation.</param>
+        /// <param name="year">
+        ///     The year that the rule is for: it is needed for a rule with transitions on fixed dates, which are absolute
+        ///     dates of one year. 0 is the year in which the adjustment rule starts.
+        /// </param>
+        public TZRule(TimeZoneInfo.AdjustmentRule adjustmentRule, TimeSpan baseUtcOffset, int year = 0):this()
         {
-            this.wYear = 1601;
+            // The rule takes effect on January 1 of the year its adjustment rule starts (1601 for the first one).
+            if (year == 0)
+            {
+                year = adjustmentRule.DateStart.Year < 1601 ? 1601 : adjustmentRule.DateStart.Year;
+            }
 
-            this.lBias = Convert.ToInt32(adjustmentRule.DaylightDelta.TotalMinutes * -1);
+            this.wYear = Convert.ToUInt16(year);
+
+            // The bias is the offset of the standard time in minutes WEST of UTC (Budapest -60, New York 300); the
+            // daylight bias is the change on top of it (-60 for one hour of daylight saving time).
+            this.lBias = Convert.ToInt32(baseUtcOffset.TotalMinutes * -1);
             this.lStandardBias = 0;
             this.lDaylightBias = Convert.ToInt32(adjustmentRule.DaylightDelta.TotalMinutes * -1);
-            this.stDaylightDate = new SystemTime(adjustmentRule.DaylightTransitionStart);
-            this.stStandardDate = new SystemTime(adjustmentRule.DaylightTransitionEnd);
+            this.stDaylightDate = new SystemTime(adjustmentRule.DaylightTransitionStart, year);
+            this.stStandardDate = new SystemTime(adjustmentRule.DaylightTransitionEnd, year);
         }
 
         /// <summary>
-        /// The ToAdjustmentRule method.
+        ///     Creates the rule of a time zone that has no daylight saving time.
+        /// </summary>
+        /// <param name="baseUtcOffset">The offset of the time zone from UTC.</param>
+        public TZRule(TimeSpan baseUtcOffset)
+            : this()
+        {
+            this.wYear = 1601;
+            this.lBias = Convert.ToInt32(baseUtcOffset.TotalMinutes * -1);
+            this.lStandardBias = 0;
+            this.lDaylightBias = 0;
+            this.stDaylightDate = new SystemTime();
+            this.stStandardDate = new SystemTime();
+        }
+
+        /// <summary>
+        ///     Gets whether this rule has daylight saving time: both transitions are set and the bias of daylight time is
+        ///     not that of standard time.
+        /// </summary>
+        public bool HasDaylightSavingTime
+        {
+            get
+            {
+                return this.stStandardDate.Month != 0 && this.stDaylightDate.Month != 0
+                    && this.lDaylightBias != this.lStandardBias;
+            }
+        }
+
+        /// <summary>
+        ///     Gets the offset from UTC (east of it) of standard time in minutes.
+        /// </summary>
+        public double StandardOffsetMinutes
+        {
+            get { return -((double)this.lBias + this.lStandardBias); }
+        }
+
+        /// <summary>
+        ///     Gets the offset from UTC (east of it) of daylight saving time in minutes.
+        /// </summary>
+        public double DaylightOffsetMinutes
+        {
+            get { return -((double)this.lBias + this.lDaylightBias); }
+        }
+
+        /// <summary>
+        /// Processes the to adjustment rule data.
         /// </summary>
         public TimeZoneInfo.AdjustmentRule ToAdjustmentRule()
         {
@@ -94,7 +151,7 @@ namespace DRIT.Mail.Mapi.Structures.OXOCAL
         public ushort wYear;
 
         /// <summary>
-        /// The X method.
+        /// Stores the x value used by this type.
         /// </summary>
         public byte[] X;
 
@@ -135,6 +192,7 @@ namespace DRIT.Mail.Mapi.Structures.OXOCAL
         /// <summary>
         /// Reads values from the underlying storage.
         /// </summary>
+        /// <param name="reader">Specifies the reader value.</param>
         public void Read(BinaryReader reader)
         {
             this.MajorVersion = reader.ReadByte();
@@ -153,6 +211,7 @@ namespace DRIT.Mail.Mapi.Structures.OXOCAL
         /// <summary>
         /// Writes values to the underlying storage.
         /// </summary>
+        /// <param name="writer">Specifies the writer value.</param>
         public void Write(BinaryWriter writer)
         {
             writer.Write(this.MajorVersion);

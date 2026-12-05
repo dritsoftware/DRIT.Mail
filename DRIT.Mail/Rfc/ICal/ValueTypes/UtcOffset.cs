@@ -28,6 +28,7 @@ namespace DRIT.Mail.Rfc.ICal
         ///     Parses a UTC offset string (RFC 5545 §3.3.14). Supports <c>+HHMM</c>,
         ///     <c>-HHMM</c>, and <c>+HHMMSS</c> / <c>-HHMMSS</c>.
         /// </summary>
+        /// <param name="text">Specifies the text value.</param>
         public static UtcOffset Parse(string text)
         {
             if (text == null)

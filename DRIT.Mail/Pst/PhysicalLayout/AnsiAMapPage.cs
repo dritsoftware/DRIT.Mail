@@ -40,7 +40,11 @@
         public override void Read(BinaryReader reader)
         {
             dwPadding = reader.ReadUInt32();
-            rgbAMapBits = new BitArray(reader.ReadBytes(_aMapPageConfiguration.PageDataSize));
+
+            // The bits of each byte are stored in reverse order, as in a Unicode page; Write reverses them again.
+            var value = reader.ReadBytes(_aMapPageConfiguration.PageDataSize);
+            Reverse(value);
+            rgbAMapBits = new BitArray(value);
             Trailer.Read(reader);
             base.Read(reader);
         }

@@ -52,7 +52,7 @@ namespace DRIT.Mail.Rfc.Pop3
         /// <exception cref="Pop3ProtocolException">
         ///     Thrown if the connection is closed before the terminator.
         /// </exception>
-        public static Pop3Response ReadMultiLineReply(ITextProtocolTransport transport)
+        public static Pop3Response ReadMultiLineReply(ITextProtocolTransport transport, long maxBytes = long.MaxValue)
         {
             if (transport == null)
             {
@@ -66,6 +66,7 @@ namespace DRIT.Mail.Rfc.Pop3
             }
 
             var bodyLines = new List<string>();
+            long total = 0;
 
             while (true)
             {
@@ -74,6 +75,12 @@ namespace DRIT.Mail.Rfc.Pop3
                 {
                     throw new Pop3ProtocolException(
                         "Connection closed by server before multi-line response terminator.");
+                }
+
+                total += lineBytes.Length + 2;
+                if (total > maxBytes)
+                {
+                    throw new Pop3ProtocolException("The reply is larger than " + maxBytes + " bytes.");
                 }
 
                 string line = Encoding.ASCII.GetString(lineBytes);
@@ -157,7 +164,7 @@ namespace DRIT.Mail.Rfc.Pop3
         /// <exception cref="Pop3ProtocolException">
         ///     Thrown if the connection is closed before the terminator.
         /// </exception>
-        public static byte[] ReadDataReply(ITextProtocolTransport transport)
+        public static byte[] ReadDataReply(ITextProtocolTransport transport, long maxBytes = long.MaxValue)
         {
             if (transport == null)
             {
@@ -182,22 +189,20 @@ namespace DRIT.Mail.Rfc.Pop3
                         "Connection closed by server before data terminator.");
                 }
 
-                string line = Encoding.ASCII.GetString(lineBytes);
-
-                if (line == ".")
+                if (lineBytes.Length == 1 && lineBytes[0] == (byte)'.')
                 {
                     break;
                 }
 
-                // Dot-de-stuffing.
-                if (line.Length > 0 && line[0] == '.')
+                // Dot-de-stuffing; the bytes of the line are kept as they are (a message may have 8-bit text).
+                int skip = lineBytes.Length > 0 && lineBytes[0] == (byte)'.' ? 1 : 0;
+                ms.Write(lineBytes, skip, lineBytes.Length - skip);
+                ms.WriteByte(13);
+                ms.WriteByte(10);
+                if (ms.Length > maxBytes)
                 {
-                    line = line.Substring(1);
+                    throw new Pop3ProtocolException("The message is larger than " + maxBytes + " bytes.");
                 }
-
-                byte[] lineData = Encoding.UTF8.GetBytes(line);
-                ms.Write(lineData, 0, lineData.Length);
-                ms.Write(new byte[] { 13, 10 }, 0, 2); // CRLF
             }
 
             return ms.ToArray();

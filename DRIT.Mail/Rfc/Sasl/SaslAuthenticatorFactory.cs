@@ -41,7 +41,6 @@ namespace DRIT.Mail.Rfc.Sasl
         /// <param name="serverMechanisms">
         ///     The mechanisms advertised by the server (upper-cased).
         /// </param>
-        /// <param name="preferred">The client's preferred mechanism.</param>
         /// <param name="isEncrypted">
         ///     Whether the connection is encrypted.
         /// </param>
@@ -56,6 +55,7 @@ namespace DRIT.Mail.Rfc.Sasl
         ///     <c>Pop3AuthenticationException</c>, etc.
         /// </param>
         /// <returns>The selected mechanism name (upper-cased).</returns>
+        /// <param name="preferred">Specifies the preferred value.</param>
         public static string Select(
             IReadOnlyCollection<string> serverMechanisms,
             SaslAuthenticationMechanism preferred,
@@ -111,7 +111,7 @@ namespace DRIT.Mail.Rfc.Sasl
             {
                 throw errorFactory(
                     $"Mechanism '{mechanism}' transmits credentials in cleartext and " +
-                    "cannot be used over an unencrypted connection (RequireEncryption is set).");
+                    "cannot be used over an unencrypted connection (RequireEncryption is set, or AllowInsecureAuthentication is not).");
             }
         }
 

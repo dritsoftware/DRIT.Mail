@@ -22,9 +22,15 @@ namespace DRIT.Mail.Rfc.Pop3
         ImplicitTls,
 
         /// <summary>
-        ///     Automatically negotiate: use STLS if the server advertises it,
-        ///     otherwise fall back to plaintext (unless
-        ///     <see cref="Pop3ClientOptions.RequireEncryption"/> is set).
+        ///     Opportunistic TLS: use STLS if the server offers it, otherwise go on without encryption.
+        ///     <para>
+        ///         <b>This can be downgraded.</b> A man in the middle who removes STLS from the reply of the server
+        ///         makes the connection stay plain, and the client does not notice. Passwords and tokens are not sent
+        ///         then (see <see cref="Pop3ClientOptions.AllowInsecureAuthentication"/>), but the mail is read or
+        ///         sent in clear text. When that must not happen, use <see cref="StartTls"/> (fails if the server does
+        ///         not offer STLS), <see cref="ImplicitTls"/>, or set
+        ///         <see cref="Pop3ClientOptions.RequireEncryption"/>.
+        ///     </para>
         /// </summary>
         Auto,
     }

@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 namespace DRIT.Mail.Pst.Algorithms
 {
     /// <summary>
-    /// Represents the PermutativeAndCyclicEncoding class.
+    /// Provides permutative and cyclic encoding functionality.
     /// </summary>
     internal class PermutativeAndCyclicEncoding
     {

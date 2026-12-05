@@ -69,6 +69,7 @@ namespace DRIT.Mail.Rfc.Pop3.UnitTest
                 AutoConnect = false,
                 AutoAuthenticate = false,
                 Credentials = new SaslCredentials("alice", "secret"),
+                AllowInsecureAuthentication = true,
                 UseApop = false,
             };
 
@@ -132,6 +133,7 @@ namespace DRIT.Mail.Rfc.Pop3.UnitTest
                 AutoConnect = false,
                 AutoAuthenticate = false,
                 Credentials = new SaslCredentials("alice", "secret"),
+                AllowInsecureAuthentication = true,
                 UseApop = true,
             };
 
@@ -190,6 +192,7 @@ namespace DRIT.Mail.Rfc.Pop3.UnitTest
                 AutoConnect = false,
                 AutoAuthenticate = false,
                 Credentials = new SaslCredentials("user", "pass"),
+                AllowInsecureAuthentication = true,
                 UseApop = false,
             };
 
@@ -252,6 +255,7 @@ namespace DRIT.Mail.Rfc.Pop3.UnitTest
                 AutoConnect = false,
                 AutoAuthenticate = false,
                 Credentials = new SaslCredentials("user", "pass"),
+                AllowInsecureAuthentication = true,
                 UseApop = false,
             };
 
@@ -296,6 +300,7 @@ namespace DRIT.Mail.Rfc.Pop3.UnitTest
                 AutoConnect = false,
                 AutoAuthenticate = false,
                 Credentials = new SaslCredentials("user", "pass"),
+                AllowInsecureAuthentication = true,
                 UseApop = false,
             };
 

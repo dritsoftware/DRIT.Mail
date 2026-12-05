@@ -14,6 +14,7 @@
         /// <summary>
         ///     Initializes a new instance of the <see cref="GroupAddress"/> class.
         /// </summary>
+        /// <param name="name">Specifies the name value.</param>
         public GroupAddress(string? name)
         {
             this.Name = name;
@@ -28,13 +29,14 @@
         /// <summary>
         ///     Adds a mailbox to this group.
         /// </summary>
+        /// <param name="mailbox">Specifies the mailbox value.</param>
         public void Add(MailboxAddress mailbox)
         {
             this.members.Add(mailbox);
         }
 
         /// <summary>
-        /// The ToString method.
+        /// Processes the to string data.
         /// </summary>
         public override string ToString()
         {

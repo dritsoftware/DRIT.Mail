@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 namespace DRIT.Mail.Mapi.API
 {
     /// <summary>
-    /// Represents the RecurrencePatternStructureConverter class.
+    /// Provides recurrence pattern structure converter functionality.
     /// </summary>
     public class RecurrencePatternStructureConverter
     {

@@ -23,6 +23,7 @@ namespace DRIT.Mail.Mapi.Structures.OXCDATA
         /// <summary>
         /// Initializes a new instance of the <see cref="MessageEntryID"/> class.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         public MessageEntryID(byte[] value)
         {
             this.Read(value);
@@ -78,6 +79,7 @@ namespace DRIT.Mail.Mapi.Structures.OXCDATA
         /// <summary>
         /// Reads values from the underlying storage.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         public void Read(byte[] value)
         {
             using (var stream = new MemoryStream(value))
@@ -89,6 +91,7 @@ namespace DRIT.Mail.Mapi.Structures.OXCDATA
         /// <summary>
         /// Reads values from the underlying storage.
         /// </summary>
+        /// <param name="reader">Specifies the reader value.</param>
         public void Read(BinaryReader reader)
         {
             this.Flags = reader.ReadUInt32();
@@ -105,6 +108,7 @@ namespace DRIT.Mail.Mapi.Structures.OXCDATA
         /// <summary>
         /// Writes values to the underlying storage.
         /// </summary>
+        /// <param name="writer">Specifies the writer value.</param>
         public void Write(BinaryWriter writer)
         {
             writer.Write(this.Flags);

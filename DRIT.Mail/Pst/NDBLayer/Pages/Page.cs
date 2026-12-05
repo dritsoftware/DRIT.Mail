@@ -7,6 +7,7 @@ namespace DRIT.Mail.Pst.NDBLayer.Pages
     /// <summary>
     ///     Page structure, [MS-PST] 2.2.2.7
     /// </summary>
+/// <typeparam name="T">The T type parameter.</typeparam>
     internal class Page<T>
         where T : PageTrailer, new()
     {

@@ -3,7 +3,7 @@ namespace DRIT.Mail.Mapi.Structures.OXOCAL
     using System;
 
     /// <summary>
-    /// Defines the OverrideFlags enumeration.
+    /// Defines the available override flags values.
     /// </summary>
     [Flags]
     internal enum OverrideFlags : ushort

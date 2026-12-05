@@ -51,6 +51,13 @@ namespace DRIT.Mail.Rfc.Crypto.Cms
         public IReadOnlyList<CmsAttribute>? SignedAttributes { get; }
 
         /// <summary>
+        ///     Gets or sets the signed attributes as they were read: the DER encoding of the
+        ///     <c>SET OF</c> (tag 0x31, length, attributes), which is what the signature of
+        ///     RFC 5652 §5.4 is made over. Null for a SignerInfo that was built here.
+        /// </summary>
+        internal byte[]? SignedAttributesDer { get; set; }
+
+        /// <summary>
         ///     Gets the signature algorithm.
         /// </summary>
         public AlgorithmIdentifier SignatureAlgorithm { get; }

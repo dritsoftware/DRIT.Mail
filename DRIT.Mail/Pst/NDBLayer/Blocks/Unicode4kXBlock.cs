@@ -21,7 +21,7 @@
         {
             get
             {
-                return UnicodeXBlockMaximumEntries * (NdbConfiguration.Unicode4kMaximumBlockSize - Unicode4kBlockTrailer.Unicode4kBlockTrailerSize);
+                return Unicode4kXBlockMaximumEntries * (NdbConfiguration.Unicode4kMaximumBlockSize - Unicode4kBlockTrailer.Unicode4kBlockTrailerSize);
             }
         }
 

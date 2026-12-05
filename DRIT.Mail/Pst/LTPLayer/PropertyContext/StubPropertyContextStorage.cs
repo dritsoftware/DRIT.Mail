@@ -15,6 +15,7 @@ namespace DRIT.Mail.Pst.LTPLayer.PropertyContext
             _records = new Dictionary<ushort, PCBTHRecord>();
             HeapOrSubNodeValues = new Dictionary<ushort, byte[]>();
             PtypObjectValues = new Dictionary<ushort, byte[]>();
+            PtypObjectReferences = new Dictionary<ushort, KeyValuePair<uint, uint>>();
             _propertyContext = propertyContext;
         }
         public Dictionary<ushort, PCBTHRecord> Records
@@ -31,6 +32,12 @@ namespace DRIT.Mail.Pst.LTPLayer.PropertyContext
         public Dictionary<ushort, byte[]> HeapOrSubNodeValues { get; private set; }
 
         public Dictionary<ushort, byte[]> PtypObjectValues { get; private set; }
+
+        /// <summary>
+        ///     Object properties that refer to a subnode that exists already (the embedded message of an attachment): the
+        ///     subnode identifier and the size of the object.
+        /// </summary>
+        public Dictionary<ushort, KeyValuePair<uint, uint>> PtypObjectReferences { get; private set; }
 
         public PCBTHRecord GetRecord(PstPropertyTag propertyTag)
         {
@@ -89,6 +96,11 @@ namespace DRIT.Mail.Pst.LTPLayer.PropertyContext
             {
                 PtypObjectValues.Add(propertyId, value);
             }
+        }
+
+        public void SetPtypObjectReference(ushort propertyId, uint nid, uint size)
+        {
+            PtypObjectReferences[propertyId] = new KeyValuePair<uint, uint>(nid, size);
         }
 
         public void SetRecord(PCBTHRecord record)

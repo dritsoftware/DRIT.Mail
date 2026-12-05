@@ -8,7 +8,7 @@ using DRIT.Mail.Pst.PhysicalLayout;
 namespace DRIT.Mail.Pst.LTPLayer.TableContext
 {
     /// <summary>
-    /// Represents the TableTemplatesValidator class.
+    /// Provides table templates validator functionality.
     /// </summary>
     internal class TableTemplatesValidator : IValidator
     {
@@ -19,6 +19,7 @@ namespace DRIT.Mail.Pst.LTPLayer.TableContext
         /// <summary>
         /// Initializes a new instance of the <see cref="TableTemplatesValidator"/> class.
         /// </summary>
+        /// <param name="file">The file or path to process.</param>
         public TableTemplatesValidator(AbstractPstFile file):this(file,new ValidationResults())
         {
            
@@ -27,6 +28,8 @@ namespace DRIT.Mail.Pst.LTPLayer.TableContext
         /// <summary>
         /// Initializes a new instance of the <see cref="TableTemplatesValidator"/> class.
         /// </summary>
+        /// <param name="file">The file or path to process.</param>
+        /// <param name="validationResults">The validation results used by the operation.</param>
         public TableTemplatesValidator(AbstractPstFile file, ValidationResults validationResults)
         {
             _file = file;
@@ -34,7 +37,7 @@ namespace DRIT.Mail.Pst.LTPLayer.TableContext
         }
 
         /// <summary>
-        /// The IsValid method.
+        /// Processes the is valid data.
         /// </summary>
         public bool IsValid()
         {
@@ -42,7 +45,7 @@ namespace DRIT.Mail.Pst.LTPLayer.TableContext
         }
 
         /// <summary>
-        /// The Validate method.
+        /// Processes the validate data.
         /// </summary>
         public void Validate()
         {
@@ -51,7 +54,7 @@ namespace DRIT.Mail.Pst.LTPLayer.TableContext
         }
 
         /// <summary>
-        /// The Results method.
+        /// Gets or sets the results value.
         /// </summary>
         public ValidationResults Results
         {

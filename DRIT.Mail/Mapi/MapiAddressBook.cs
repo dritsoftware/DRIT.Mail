@@ -13,6 +13,8 @@ namespace DRIT.Mail.Mapi
         /// <summary>
         /// Initializes a new instance of the <see cref="MapiAddressBook"/> class.
         /// </summary>
+        /// <param name="mapiPropertyReader">The mapi property reader used by the operation.</param>
+        /// <param name="mapiPropertyWriter">The mapi property writer used by the operation.</param>
         internal MapiAddressBook(IMapiPropertyReader mapiPropertyReader, IMapiPropertyWriter mapiPropertyWriter)
             : base(mapiPropertyReader, mapiPropertyWriter)
         {
@@ -959,16 +961,16 @@ namespace DRIT.Mail.Mapi
         /// <remarks>
         ///     2.2.4.15 PidTagPostOfficeBox
         /// </remarks>
-        public string[] PostOfficeBox
+        public string PostOfficeBox
         {
             get
             {
-                return this.GetMultipleString(Constants.PidTagPostOfficeBox);
+                return this.GetString(Constants.PidTagPostOfficeBox);
             }
 
             set
             {
-                this.SetMultipleString(Constants.PidTagPostOfficeBox, value);
+                this.SetString(Constants.PidTagPostOfficeBox, value);
             }
         }
 
@@ -1315,7 +1317,7 @@ namespace DRIT.Mail.Mapi
         }
 
         /// <summary>
-        ///   Gets or sets the user certificate.
+        ///   Gets or sets the user certificate value.
         /// </summary>
         /// <remarks>
         ///     2.2.4.34 PidTagUserCertificate

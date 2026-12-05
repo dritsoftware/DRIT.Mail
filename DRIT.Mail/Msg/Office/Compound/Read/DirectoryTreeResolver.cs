@@ -63,6 +63,7 @@ namespace DRIT.Mail.Msg.Office.Compound.Read
         /// <summary>
         /// Gets the child entries of a given storage entry.
         /// </summary>
+        /// <param name="storageIndex">The storage index.</param>
         internal List<DirectoryEntryModel> GetChildren(int storageIndex)
         {
             var children = new List<DirectoryEntryModel>();
@@ -87,6 +88,8 @@ namespace DRIT.Mail.Msg.Office.Compound.Read
         /// Finds a child storage or stream by name (case-insensitive).
         /// Returns the index, or -1 if not found.
         /// </summary>
+        /// <param name="storageIndex">The storage index.</param>
+        /// <param name="name">Specifies the name value.</param>
         internal int FindChild(int storageIndex, string name)
         {
             if (storageIndex < 0 || storageIndex >= _entries.Count)
@@ -107,6 +110,8 @@ namespace DRIT.Mail.Msg.Office.Compound.Read
         /// Collects all entries in a subtree in-order (left, self, right).
         /// Uses visited-set to prevent infinite recursion from cycles.
         /// </summary>
+        /// <param name="entryId">The entry id identifier.</param>
+        /// <param name="result">Specifies the result value.</param>
         private void CollectSubtree(int entryId, List<DirectoryEntryModel> result)
         {
             var visited = new HashSet<int>();
@@ -143,6 +148,8 @@ namespace DRIT.Mail.Msg.Office.Compound.Read
         /// Binary search in the red-black tree for a name.
         /// Uses visited-set to prevent infinite recursion from cycles.
         /// </summary>
+        /// <param name="entryId">The entry id identifier.</param>
+        /// <param name="name">Specifies the name value.</param>
         private int FindInSubtree(int entryId, string name)
         {
             var visited = new HashSet<int>();

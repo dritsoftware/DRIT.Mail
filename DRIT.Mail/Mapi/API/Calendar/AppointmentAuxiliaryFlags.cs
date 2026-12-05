@@ -16,23 +16,20 @@
         /// <summary>
         /// Initializes a new instance of the <see cref="AppointmentAuxiliaryFlags"/> class.
         /// </summary>
+        /// <param name="mapiAppointment">The mapi appointment used by the operation.</param>
         public AppointmentAuxiliaryFlags(MapiAppointment mapiAppointment)
         {
             _mapiAppointment = mapiAppointment;
-            if (!_mapiAppointment.AppointmentAuxiliaryFlags.HasValue)
-            {
-                Value = 0;
-            }
         }
 
         /// <summary>
-        /// The Value method.
+        /// Gets or sets the value; a value that is not set is 0, and reading does not set it.
         /// </summary>
         public int Value
         {
             get
             {
-                return _mapiAppointment.AppointmentAuxiliaryFlags.Value;
+                return _mapiAppointment.AppointmentAuxiliaryFlags ?? 0;
             }
 
             set
@@ -42,7 +39,7 @@
         }
 
         /// <summary>
-        /// The HasValue method.
+        /// Gets a value indicating whether this object has value.
         /// </summary>
         public bool HasValue
         {

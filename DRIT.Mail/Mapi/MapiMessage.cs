@@ -31,6 +31,7 @@ namespace DRIT.Mail.Mapi
         /// <summary>
         /// Initializes a new instance of the <see cref="MapiMessage"/> class.
         /// </summary>
+        /// <param name="mapiPropertyReaderWriter">The mapi property reader writer used by the operation.</param>
         internal MapiMessage(AbstractMapiPropertyReaderWriter mapiPropertyReaderWriter)
             : this(mapiPropertyReaderWriter, mapiPropertyReaderWriter)
         {
@@ -57,6 +58,10 @@ namespace DRIT.Mail.Mapi
         /// <summary>
         /// Initializes a new instance of the <see cref="MapiMessage"/> class.
         /// </summary>
+        /// <param name="mapiPropertyReader">The mapi property reader used by the operation.</param>
+        /// <param name="mapiPropertyWriter">The mapi property writer used by the operation.</param>
+        /// <param name="attachments">Specifies the attachments value.</param>
+        /// <param name="recipients">Specifies the recipients value.</param>
         internal MapiMessage(IMapiPropertyReader mapiPropertyReader, IMapiPropertyWriter mapiPropertyWriter, IList<MapiAttachment> attachments, IList<IMapiRecipient> recipients)
             : base(mapiPropertyReader, mapiPropertyWriter)
         {
@@ -97,6 +102,7 @@ namespace DRIT.Mail.Mapi
         ///     Adds a deep copy of the specified attachment to this message.
         ///     Override in backends to create storage-backed attachment entries.
         /// </summary>
+        /// <param name="source">The source of the data.</param>
         protected virtual void AddAttachmentFrom(MapiAttachment source)
         {
             var copy = new MapiAttachment();
@@ -112,13 +118,11 @@ namespace DRIT.Mail.Mapi
 
         private static IMapiRecipient CloneRecipient(IMapiRecipient recipient)
         {
-            if (recipient is MapiRecipient mapiRecipient)
-            {
-                var copy = new MapiRecipient();
-                copy.From(mapiRecipient);
-                return copy;
-            }
-            return recipient;
+            // Copy every kind of recipient (a PST table row, an MSG recipient or a caller's own type), so the copy does
+            // not stay tied to the storage of the source message.
+            var copy = new MapiRecipient();
+            copy.From(recipient);
+            return copy;
         }
         #region Message Object Properties
 
@@ -1420,7 +1424,7 @@ namespace DRIT.Mail.Mapi
 
             set
             {
-                this.SetBinary(Constants.PidTagMessageRecipients,value);    
+                this.SetObject(Constants.PidTagMessageRecipients, value);    
             }
         }
 
@@ -1537,7 +1541,7 @@ namespace DRIT.Mail.Mapi
 
             set
             {
-                this.SetBinary(Constants.PidTagMessageAttachments,value);
+                this.SetObject(Constants.PidTagMessageAttachments, value);
             }
         }
 
@@ -1663,12 +1667,12 @@ namespace DRIT.Mail.Mapi
         {
             get
             {
-                return this.GetNullableInteger32(Constants.PidTagBody);
+                return this.GetNullableInteger32(Constants.PidTagNativeBody);
             }
 
             set
             {
-                this.SetInteger32(Constants.PidTagBody, value);
+                this.SetInteger32(Constants.PidTagNativeBody, value);
             }
         }
 
@@ -1678,17 +1682,74 @@ namespace DRIT.Mail.Mapi
         /// <remarks>
         ///     Reference: MS-OXCMSG 2.2.1.56.3 PidTagBodyHtml Property
         /// </remarks>
+        /// <remarks>
+        ///     The number of the property is 0x1013 for both the string (PidTagBodyHtml) and the binary (PidTagHtml) form, and
+        ///     Outlook writes the binary one: the bytes are text in the code page of PidTagInternetCodepage (UTF-8 when there
+        ///     is none). The getter reads either form. The setter writes the binary form as UTF-8 and sets the code page to
+        ///     65001; null removes the property.
+        /// </remarks>
         public string BodyHtml
         {
             get
             {
-                return this.GetString(Constants.PidTagBodyHtml);
+                var type = this.GetStoredPropertyType(Constants.PidTagBodyHtml);
+                if (type != PropertyType.PtypBinary)
+                {
+                    return this.GetString(Constants.PidTagBodyHtml);
+                }
+
+                var bytes = this.GetBinary(Constants.PidTagBodyHtml);
+                if (bytes == null)
+                {
+                    return null;
+                }
+
+                return DecodeHtml(bytes, this.InternetCodepage);
             }
 
             set
             {
-                this.SetString(Constants.PidTagBodyHtml, value);
+                if (value == null)
+                {
+                    this.SetBinary(Constants.PidTagBodyHtml, null);
+                    return;
+                }
+
+                this.SetBinary(Constants.PidTagBodyHtml, new System.Text.UTF8Encoding(false).GetBytes(value));
+                this.InternetCodepage = 65001;
             }
+        }
+
+        private static string DecodeHtml(byte[] bytes, int? codepage)
+        {
+            System.Text.Encoding encoding;
+            try
+            {
+                encoding = codepage.HasValue && codepage.Value > 0 ? TextEncodings.Get(codepage.Value) : new System.Text.UTF8Encoding(false);
+            }
+            catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException)
+            {
+                // A code page that this runtime does not have.
+                encoding = new System.Text.UTF8Encoding(false);
+            }
+
+            // A byte order mark is not part of the text.
+            var preamble = encoding.GetPreamble();
+            int skip = 0;
+            if (preamble.Length > 0 && bytes.Length >= preamble.Length)
+            {
+                skip = preamble.Length;
+                for (int i = 0; i < preamble.Length; i++)
+                {
+                    if (bytes[i] != preamble[i])
+                    {
+                        skip = 0;
+                        break;
+                    }
+                }
+            }
+
+            return encoding.GetString(bytes, skip, bytes.Length - skip);
         }
 
         /// <summary>
@@ -1837,7 +1898,7 @@ namespace DRIT.Mail.Mapi
         }
 
         /// <summary>
-        /// The Companies method.
+        /// Gets or sets the companies value.
         /// </summary>
         public string[] Companies
         {
@@ -2564,7 +2625,7 @@ namespace DRIT.Mail.Mapi
         }
 
         /// <summary>
-        /// The Attachments method.
+        /// Gets or sets the attachments value.
         /// </summary>
         public virtual IList<MapiAttachment> Attachments
         {
@@ -2576,7 +2637,7 @@ namespace DRIT.Mail.Mapi
         }
 
         /// <summary>
-        /// The Recipients method.
+        /// Gets or sets the recipients value.
         /// </summary>
         public virtual IList<IMapiRecipient> Recipients
         {

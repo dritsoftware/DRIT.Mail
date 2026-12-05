@@ -116,6 +116,8 @@ namespace DRIT.Mail.Rfc.SMime
         ///     Creates an application/pkcs7-mime message for opaque signing
         ///     (smime-type=signed-data).
         /// </summary>
+        /// <param name="originalMessage">The original message used by the operation.</param>
+        /// <param name="signatureDer">The signature der used by the operation.</param>
         public static MimeMessage BuildOpaqueSigned(MimeMessage originalMessage, byte[] signatureDer)
         {
             return BuildPkcs7Mime(originalMessage, signatureDer, SMimeContentTypes.SmimeTypeSignedData, SMimeContentTypes.EnvelopeFileName);
@@ -125,6 +127,8 @@ namespace DRIT.Mail.Rfc.SMime
         ///     Creates an application/pkcs7-mime message for encryption
         ///     (smime-type=enveloped-data).
         /// </summary>
+        /// <param name="originalMessage">The original message used by the operation.</param>
+        /// <param name="envelopedDataDer">The enveloped data der used by the operation.</param>
         public static MimeMessage BuildEncrypted(MimeMessage originalMessage, byte[] envelopedDataDer)
         {
             return BuildPkcs7Mime(originalMessage, envelopedDataDer, SMimeContentTypes.SmimeTypeEnvelopedData, SMimeContentTypes.EnvelopeFileName);
@@ -224,7 +228,27 @@ namespace DRIT.Mail.Rfc.SMime
             AddAddressHeader(target, "Cc", source.Cc);
             AddAddressHeader(target, "Bcc", source.Bcc);
             AddAddressHeader(target, "Reply-To", source.ReplyTo);
+
+            // The other headers of the message stay on the message (Sender, List-*, X-*, Importance, ...): only the
+            // content headers move into the signed or encrypted body, and the fields above come from the properties.
+            foreach (MimeHeader header in source.Headers)
+            {
+                string name = header.Name;
+                if (Array.Exists(CopiedFields, f => string.Equals(f, name, StringComparison.OrdinalIgnoreCase))
+                    || string.Equals(name, "MIME-Version", StringComparison.OrdinalIgnoreCase)
+                    || name.StartsWith("Content-", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                target.Add(new MimeHeader(name, header.Value));
+            }
         }
+
+        private static readonly string[] CopiedFields =
+        {
+            "Date", "Subject", "Message-ID", "In-Reply-To", "References", "From", "To", "Cc", "Bcc", "Reply-To",
+        };
 
         private static void AddAddressHeader(MimeHeaderCollection headers, string name, InternetAddressList addresses)
         {

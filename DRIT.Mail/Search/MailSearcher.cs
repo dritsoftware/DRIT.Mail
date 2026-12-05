@@ -1,4 +1,4 @@
-﻿namespace DRIT.Mail.Search
+namespace DRIT.Mail.Search
 {
     using System;
     using System.Collections.Generic;
@@ -11,13 +11,15 @@
     using DRIT.Mail.Pst.PhysicalLayout;
 
     /// <summary>
-    /// Represents the MailSearcher class.
+    /// Provides mail searcher functionality.
     /// </summary>
     public static class MailSearcher
     {
         /// <summary>
-        /// The Search method.
+        /// Processes the search data.
         /// </summary>
+        /// <param name="pst">Specifies the pst value.</param>
+        /// <param name="criteria">Specifies the criteria value.</param>
         public static IEnumerable<IMailMessage> Search(PstFile pst, MailSearchCriteria criteria)
         {
             if (pst == null) throw new ArgumentNullException(nameof(pst));
@@ -36,34 +38,33 @@
         }
 
         /// <summary>
-        /// The Search method.
+        /// Processes the search data.
         /// </summary>
+        /// <param name="msgFile">The msg file used by the operation.</param>
+        /// <param name="criteria">Specifies the criteria value.</param>
         public static IEnumerable<IMailMessage> Search(string msgFile, MailSearchCriteria criteria)
         {
             if (msgFile == null) throw new ArgumentNullException(nameof(msgFile));
             if (criteria == null) throw new ArgumentNullException(nameof(criteria));
 
-            byte[] fileData;
-            using (var fileStream = File.OpenRead(msgFile))
-            using (var memoryStream = new MemoryStream())
+            // The file is read into memory and closed; the message that is returned does not depend on a stream that
+            // this iterator disposes (a result that was kept after the enumeration could not read its body).
+            var message = MsgMapiMessage.Load(msgFile);
+            if (criteria.Matches(message))
             {
-                fileStream.CopyTo(memoryStream);
-                fileData = memoryStream.ToArray();
+                yield return new MsgMailMessageAdapter(message);
             }
-
-            using (var stream = new MemoryStream(fileData))
+            else
             {
-                var message = MsgMapiMessage.Load(stream);
-                if (criteria.Matches(message))
-                {
-                    yield return new MsgMailMessageAdapter(message);
-                }
+                message.Dispose();
             }
         }
 
         /// <summary>
-        /// The Search method.
+        /// Processes the search data.
         /// </summary>
+        /// <param name="msgFiles">The msg files used by the operation.</param>
+        /// <param name="criteria">Specifies the criteria value.</param>
         public static IEnumerable<IMailMessage> Search(IEnumerable<string> msgFiles, MailSearchCriteria criteria)
         {
             if (msgFiles == null) throw new ArgumentNullException(nameof(msgFiles));
@@ -71,21 +72,14 @@
 
             foreach (var file in msgFiles)
             {
-                byte[] fileData;
-                using (var fileStream = File.OpenRead(file))
-                using (var memoryStream = new MemoryStream())
+                var message = MsgMapiMessage.Load(file);
+                if (criteria.Matches(message))
                 {
-                    fileStream.CopyTo(memoryStream);
-                    fileData = memoryStream.ToArray();
+                    yield return new MsgMailMessageAdapter(message);
                 }
-
-                using (var stream = new MemoryStream(fileData))
+                else
                 {
-                    var message = MsgMapiMessage.Load(stream);
-                    if (criteria.Matches(message))
-                    {
-                        yield return new MsgMailMessageAdapter(message);
-                    }
+                    message.Dispose();
                 }
             }
         }
@@ -102,26 +96,19 @@
             public MapiMessage MapiMessage => this.message;
             public MailMessageFormat SourceFormat => MailMessageFormat.Pst;
 
+            public void Dispose()
+            {
+                // the message belongs to the PST file, which the caller disposes
+            }
+
             public void Save(string fileName, MailMessageFormat format)
             {
-                if (fileName == null) throw new ArgumentNullException(nameof(fileName));
-                using var stream = File.Create(fileName);
-                this.Save(stream, format);
+                MailMessageSaver.Save(this.message, fileName, format);
             }
 
             public void Save(Stream stream, MailMessageFormat format)
             {
-                switch (format)
-                {
-                    case MailMessageFormat.Msg:
-                        Conversion.MailMessageConverter.PstMessageToMsg(this.message, stream);
-                        break;
-                    case MailMessageFormat.Eml:
-                        Conversion.MailMessageConverter.MapiMessageToEml(this.message, stream);
-                        break;
-                    default:
-                        throw new NotSupportedException($"Saving to format '{format}' is not supported.");
-                }
+                MailMessageSaver.Save(this.message, stream, format);
             }
         }
 
@@ -137,26 +124,19 @@
             public MapiMessage MapiMessage => this.message;
             public MailMessageFormat SourceFormat => MailMessageFormat.Msg;
 
+            public void Dispose()
+            {
+                this.message.Dispose();
+            }
+
             public void Save(string fileName, MailMessageFormat format)
             {
-                if (fileName == null) throw new ArgumentNullException(nameof(fileName));
-                using var stream = File.Create(fileName);
-                this.Save(stream, format);
+                MailMessageSaver.Save(this.message, fileName, format);
             }
 
             public void Save(Stream stream, MailMessageFormat format)
             {
-                switch (format)
-                {
-                    case MailMessageFormat.Msg:
-                        this.message.Save();
-                        break;
-                    case MailMessageFormat.Eml:
-                        Conversion.MailMessageConverter.MapiMessageToEml(this.message, stream);
-                        break;
-                    default:
-                        throw new NotSupportedException($"Saving to format '{format}' is not supported.");
-                }
+                MailMessageSaver.Save(this.message, stream, format);
             }
         }
     }

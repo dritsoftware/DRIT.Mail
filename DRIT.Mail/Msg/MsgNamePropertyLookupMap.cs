@@ -23,27 +23,27 @@ namespace DRIT.Mail.Msg
         internal const int MappindStreamPropertyIdStart = 0x1000;
         internal const int MappindStreamPropertyIdEnd = 0x1000 + 0x1F;
         /// <summary>
-        /// The GuidStreamName method.
+        /// Stores the guid stream name value used by this type.
         /// </summary>
         public const string GuidStreamName = "__substg1.0_00020102";
         /// <summary>
-        /// The EntryStreamName method.
+        /// Stores the entry stream name value used by this type.
         /// </summary>
         public const string EntryStreamName = "__substg1.0_00030102";
         /// <summary>
-        /// The StringStreamName method.
+        /// Stores the string stream name value used by this type.
         /// </summary>
         public const string StringStreamName = "__substg1.0_00040102";
 
         private readonly ICompoundFile _compoundFile;
         /// <summary>
-        /// The _storage method.
+        /// Stores the storage value used by this type.
         /// </summary>
         protected ICompoundStorage _storage;
 
         private List<string> _validMappingStreamNames = new List<string>();
 
-        private DictionaryNamedPropertyCrc32HashCalculator _propertyNameHashCalculator = new DictionaryNamedPropertyCrc32HashCalculator();
+        private NamedPropertyCrc32HashCalculator _propertyNameHashCalculator = new NamedPropertyCrc32HashCalculator();
         /// <summary>
         /// 
         /// </summary>
@@ -58,6 +58,8 @@ namespace DRIT.Mail.Msg
         /// <summary>
         /// Initializes a new instance of the <see cref="MsgNamePropertyLookupMap"/> class.
         /// </summary>
+        /// <param name="compoundFile">The compound file used by the operation.</param>
+        /// <param name="storage">Specifies the storage value.</param>
         public MsgNamePropertyLookupMap(ICompoundFile compoundFile,ICompoundStorage storage)
         {
             this._compoundFile = compoundFile;
@@ -83,7 +85,7 @@ namespace DRIT.Mail.Msg
         protected override byte[] GetEntryStreamValue()
         {
             var stream = this._storage.GetStream(EntryStreamName);
-            return stream.GetData();
+            return stream == null ? new byte[0] : stream.GetData();
         }
 
         /// <summary>
@@ -100,7 +102,7 @@ namespace DRIT.Mail.Msg
         protected override byte[] GetGuidStreamValue()
         {
             var stream = this._storage.GetStream(GuidStreamName);
-            return stream.GetData();
+            return stream == null ? new byte[0] : stream.GetData();
         }
 
         /// <summary>
@@ -116,12 +118,13 @@ namespace DRIT.Mail.Msg
         protected override byte[] GetStringStreamValue()
         {
             var stream = this._storage.GetStream(StringStreamName);
-            return stream.GetData();
+            return stream == null ? new byte[0] : stream.GetData();
         }
 
         /// <summary>
-        /// The OnNumericalEntryRead method.
+        /// Processes the on numerical entry read data.
         /// </summary>
+        /// <param name="nameid">The nameid identifier.</param>
         protected override void OnNumericalEntryRead(NAMEID nameid)
         {
             if (!this._numericPropertyMappingStreamNameIds.ContainsKey(nameid))
@@ -185,7 +188,8 @@ namespace DRIT.Mail.Msg
 
         private IEnumerable<NAMEID> GetMappingStreamNameIds(string mappingStreamName)
         {
-            return this.GetMappingStreamNameIds(this._storage.GetStream(mappingStreamName).GetData());
+            var stream = this._storage.GetStream(mappingStreamName);
+            return this.GetMappingStreamNameIds(stream == null ? new byte[0] : stream.GetData());
         }
 
         private IEnumerable<NAMEID> GetMappingStreamNameIds(byte[] value)
@@ -209,16 +213,27 @@ namespace DRIT.Mail.Msg
 
 
         /// <summary>
-        /// The OnStringEntryRead method.
+        /// Processes the on string entry read data.
         /// </summary>
+        /// <param name="nameid">The nameid identifier.</param>
+        /// <param name="propertyName">The MAPI property name.</param>
         protected override void OnStringEntryRead(NAMEID nameid, string propertyName)
         {
-            if(!this._stringPropertyMappingStreamNameIds.ContainsKey(nameid))
+            // A mapping stream that does not have the entry is a fault of the file, not a reason to refuse the message: the hash
+            // of the name is worked out.
+            uint crc;
+            NAMEID mappingStreamNameId;
+            if (this._stringPropertyMappingStreamNameIds.TryGetValue(nameid, out mappingStreamNameId))
+            {
+                crc = mappingStreamNameId.dwPropertyID;
+            }
+            else
             {
                 this._validationErrors.Add(string.Format("There is no stored mapping stream NAMEID for entry stream NAMEID wGuid:{0} wPropIdx:{1}", nameid.wGuid, nameid.wPropIdx));
+                crc = this._propertyNameHashCalculator.CalculateCrc32Hash(propertyName);
             }
 
-            this._mappingStreamStringNamesToCrc.Add(propertyName,this._stringPropertyMappingStreamNameIds[nameid].dwPropertyID);
+            this._mappingStreamStringNamesToCrc[propertyName] = crc;
 
             //this._mappingStreamStringNamesToCrc.Add(propertyName,mappingStreamNameid.dwPropertyID);
             //using (var stream = new MemoryStream(storedValue))
@@ -257,8 +272,10 @@ namespace DRIT.Mail.Msg
         }
 
         /// <summary>
-        /// The OnStringEntryStreamEntryWritten method.
+        /// Processes the on string entry stream entry written data.
         /// </summary>
+        /// <param name="nameId">The name id identifier.</param>
+        /// <param name="propertyName">The MAPI property name.</param>
         protected override void OnStringEntryStreamEntryWritten(NAMEID nameId, string propertyName)
         {
             var mappingStreamNameId = new NAMEID(nameId);
@@ -319,7 +336,7 @@ namespace DRIT.Mail.Msg
 
 
         /// <summary>
-        /// The ReadValues method.
+        /// Reads the values.
         /// </summary>
         public override void ReadValues()
         {
@@ -335,6 +352,11 @@ namespace DRIT.Mail.Msg
         {
             foreach (var streamName in this._storage.GetStreamNames())
             {
+                if (streamName.Length != 20 || !StreamName.IsPropertyValueStream(streamName))
+                {
+                    continue;
+                }
+
                 var parsedStreamName = StreamName.Parse(streamName);
 
                 if (parsedStreamName.PropertyIdentifier >= MappindStreamPropertyIdStart &&
@@ -372,6 +394,24 @@ namespace DRIT.Mail.Msg
         internal override void Write()
         {
             EnsureChildEntries();
+
+            // The mapping streams are written again from all the names, so what is in them stays out: if it stayed, every save
+            // would add each entry once more.
+            foreach (var streamName in this._storage.GetStreamNames().ToList())
+            {
+                if (streamName.Length != 20 || !StreamName.IsPropertyValueStream(streamName))
+                {
+                    continue;
+                }
+
+                var parsedStreamName = StreamName.Parse(streamName);
+                if (parsedStreamName.PropertyIdentifier >= MappindStreamPropertyIdStart &&
+                    parsedStreamName.PropertyIdentifier <= MappindStreamPropertyIdEnd)
+                {
+                    this._storage.RemoveStorage(streamName);
+                }
+            }
+
             base.Write();
         }
 
@@ -397,24 +437,27 @@ namespace DRIT.Mail.Msg
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the entry stream value.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         protected override void SetEntryStreamValue(byte[] value)
         {
             this._storage.GetStream(EntryStreamName).SetData(value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the guid stream value.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         protected override void SetGuidStreamValue(byte[] value)
         {
             this._storage.GetStream(GuidStreamName).SetData(value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the string stream value.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         protected override void SetStringStreamValue(byte[] value)
         {
             this._storage.GetStream(StringStreamName).SetData(value);

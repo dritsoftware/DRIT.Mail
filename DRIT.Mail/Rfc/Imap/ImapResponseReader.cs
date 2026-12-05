@@ -25,7 +25,7 @@ namespace DRIT.Mail.Rfc.Imap
         /// <exception cref="ImapProtocolException">
         ///     Thrown if the connection is closed or the response is malformed.
         /// </exception>
-        public static ImapResponse ReadResponse(ITextProtocolTransport transport)
+        public static ImapResponse ReadResponse(ITextProtocolTransport transport, long maxLiteralSize = long.MaxValue)
         {
             if (transport == null)
             {
@@ -43,9 +43,15 @@ namespace DRIT.Mail.Rfc.Imap
             var literals = new List<byte[]>();
             var fullText = new StringBuilder(line);
 
-            while (TryMatchLiteralAtEnd(fullText, out int literalLength))
+            while (TryMatchLiteralAtEnd(fullText, out long literalLength))
             {
-                byte[] literalData = transport.ReadBytes(literalLength);
+                if (literalLength > maxLiteralSize || literalLength > int.MaxValue)
+                {
+                    throw new ImapProtocolException(
+                        "The server announced a literal of " + literalLength + " bytes, more than the limit of " + maxLiteralSize + ".");
+                }
+
+                byte[] literalData = transport.ReadBytes((int)literalLength);
                 literals.Add(literalData);
 
                 byte[]? continuationBytes = transport.ReadLine();
@@ -66,6 +72,7 @@ namespace DRIT.Mail.Rfc.Imap
         ///     Reads a continuation response (<c>+ ...</c>) from the transport.
         ///     Used during SASL AUTHENTICATE exchanges.
         /// </summary>
+        /// <param name="transport">Specifies the transport value.</param>
         public static string ReadContinuation(ITextProtocolTransport transport)
         {
             ImapResponse response = ReadResponse(transport);
@@ -214,7 +221,7 @@ namespace DRIT.Mail.Rfc.Imap
             return text.Substring(afterStatus + 1, close - afterStatus - 1);
         }
 
-        private static bool TryMatchLiteralAtEnd(StringBuilder text, out int literalLength)
+        private static bool TryMatchLiteralAtEnd(StringBuilder text, out long literalLength)
         {
             literalLength = 0;
 
@@ -255,7 +262,12 @@ namespace DRIT.Mail.Rfc.Imap
                 }
             }
 
-            literalLength = int.Parse(digits);
+            // more digits than a long has: a size that is no size (not an OverflowException)
+            if (digits.Length > 18 || !long.TryParse(digits, out literalLength))
+            {
+                throw new ImapProtocolException("The literal size " + digits + " is too large.");
+            }
+
             return true;
         }
     }

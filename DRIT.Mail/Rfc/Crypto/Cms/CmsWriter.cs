@@ -14,6 +14,7 @@ namespace DRIT.Mail.Rfc.Crypto.Cms
         /// <summary>
         ///     Serializes a SignedData structure to DER-encoded bytes.
         /// </summary>
+        /// <param name="data">The data to process.</param>
         public static byte[] WriteSignedData(SignedData data)
         {
             if (data == null)
@@ -71,6 +72,7 @@ namespace DRIT.Mail.Rfc.Crypto.Cms
         /// <summary>
         ///     Serializes an EnvelopedData structure to DER-encoded bytes.
         /// </summary>
+        /// <param name="data">The data to process.</param>
         public static byte[] WriteEnvelopedData(EnvelopedData data)
         {
             if (data == null)
@@ -100,6 +102,8 @@ namespace DRIT.Mail.Rfc.Crypto.Cms
         /// <summary>
         ///     Wraps content in a ContentInfo envelope and serializes to DER-encoded bytes.
         /// </summary>
+        /// <param name="contentType">The content type used by the operation.</param>
+        /// <param name="content">Specifies the content value.</param>
         public static byte[] WriteContentInfo(string contentType, byte[]? content)
         {
             if (contentType == null)
@@ -238,6 +242,22 @@ namespace DRIT.Mail.Rfc.Crypto.Cms
             }
 
             return result.ToArray();
+        }
+
+        /// <summary>
+        ///     Encodes attributes as a DER <c>SET OF</c> (tag 0x31, length, the attributes in DER
+        ///     order). This is the form the signature over the signed attributes is made over
+        ///     (RFC 5652 §5.4); in the SignerInfo the same content is stored with the tag [0].
+        /// </summary>
+        internal static byte[] EncodeAttributesSet(IReadOnlyList<CmsAttribute> attributes)
+        {
+            byte[] content = EncodeAttributes(attributes);
+            byte[] length = Asn1.DerLength.Encode(content.Length);
+            byte[] result = new byte[1 + length.Length + content.Length];
+            result[0] = 0x31;
+            Array.Copy(length, 0, result, 1, length.Length);
+            Array.Copy(content, 0, result, 1 + length.Length, content.Length);
+            return result;
         }
 
         internal static int ByteArrayComparer(byte[] a, byte[] b)

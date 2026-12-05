@@ -5,7 +5,7 @@ namespace DRIT.Mail.Mapi.Structures.OXOCAL
     using System.Text;
 
     /// <summary>
-    /// Represents the ExtendedException class.
+    /// Provides extended exception functionality.
     /// </summary>
     internal class ExtendedException
     {
@@ -18,6 +18,8 @@ namespace DRIT.Mail.Mapi.Structures.OXOCAL
         ///     the associated AppointmentRecurrencePattern structure specified in section 2.2.1.44.5 is
         ///     greater than or equal to 0x00003009.
         /// </remarks>
+        public uint ChangeHighlightSize;
+
         public int ChangeHighlight;
 
         /// <summary>
@@ -133,79 +135,104 @@ namespace DRIT.Mail.Mapi.Structures.OXOCAL
         /// <summary>
         /// Reads values from the underlying storage.
         /// </summary>
+        /// <param name="reader">Specifies the reader value.</param>
+        /// <param name="appointmentRecurrencePattern">The appointment recurrence pattern used by the operation.</param>
+        /// <param name="exceptionInfo">The exception info used by the operation.</param>
         public void Read(BinaryReader reader, AppointmentRecurrencePattern appointmentRecurrencePattern, ExceptionInfo exceptionInfo)
         {
-            //if (appointmentRecurrencePattern.WriterVersion2 >= 0x00003009)
-            //{
-            //    this.ChangeHighlight = reader.ReadInt32();
-            //}
-            this.ReservedBlockEE1Size = reader.ReadUInt32();
-            this.ReservedBlockEE1 = reader.ReadBytes(Convert.ToInt32(this.ReservedBlockEE1Size));
+            // MS-OXOCAL 2.2.1.44.2: the change highlight (a size, then that many bytes: the flags) comes with writer version 0x3009.
+            if (appointmentRecurrencePattern.WriterVersion2 >= 0x00003009)
+            {
+                this.ChangeHighlightSize = reader.ReadUInt32();
+                var value = ExceptionInfo.ReadChecked(reader, this.ChangeHighlightSize);
+                this.ChangeHighlight = value.Length >= 4 ? BitConverter.ToInt32(value, 0) : 0;
+            }
 
-            if ((exceptionInfo.OverrideFlags & OverrideFlags.ARO_SUBJECT) == OverrideFlags.ARO_SUBJECT
-                || (exceptionInfo.OverrideFlags & OverrideFlags.ARO_LOCATION) == OverrideFlags.ARO_LOCATION)
+            this.ReservedBlockEE1Size = reader.ReadUInt32();
+            this.ReservedBlockEE1 = ExceptionInfo.ReadChecked(reader, this.ReservedBlockEE1Size);
+
+            bool subject = (exceptionInfo.OverrideFlags & OverrideFlags.ARO_SUBJECT) == OverrideFlags.ARO_SUBJECT;
+            bool location = (exceptionInfo.OverrideFlags & OverrideFlags.ARO_LOCATION) == OverrideFlags.ARO_LOCATION;
+
+            if (subject || location)
             {
                 this.StartDateTime = reader.ReadUInt32();
                 this.EndDateTime = reader.ReadUInt32();
                 this.OriginalStartDate = reader.ReadUInt32();
             }
 
-            if ((exceptionInfo.OverrideFlags & OverrideFlags.ARO_SUBJECT) == OverrideFlags.ARO_SUBJECT)
+            // The lengths are in characters, two bytes each.
+            if (subject)
             {
                 this.WideCharSubjectLength = reader.ReadUInt16();
-                this.WideCharSubject =
-                    Encoding.Unicode.GetString(reader.ReadBytes(Convert.ToInt32(this.WideCharSubjectLength)));
+                this.WideCharSubject = Encoding.Unicode.GetString(ExceptionInfo.ReadChecked(reader, this.WideCharSubjectLength * 2L));
             }
 
-            if ((exceptionInfo.OverrideFlags & OverrideFlags.ARO_LOCATION) == OverrideFlags.ARO_LOCATION)
+            if (location)
             {
                 this.WideCharLocationLength = reader.ReadUInt16();
-                this.WideCharLocation =
-                    Encoding.Unicode.GetString(reader.ReadBytes(Convert.ToInt32(this.WideCharLocationLength)));
+                this.WideCharLocation = Encoding.Unicode.GetString(ExceptionInfo.ReadChecked(reader, this.WideCharLocationLength * 2L));
             }
 
-            if (((exceptionInfo.OverrideFlags & OverrideFlags.ARO_SUBJECT) == OverrideFlags.ARO_SUBJECT) || ((exceptionInfo.OverrideFlags & OverrideFlags.ARO_LOCATION) == OverrideFlags.ARO_LOCATION))
+            if (subject || location)
             {
                 this.ReservedBlockEE2Size = reader.ReadUInt32();
-                this.ReservedBlockEE2 = reader.ReadBytes(Convert.ToInt32(this.ReservedBlockEE2Size));
+                this.ReservedBlockEE2 = ExceptionInfo.ReadChecked(reader, this.ReservedBlockEE2Size);
             }
-            
         }
 
         /// <summary>
         /// Writes values to the underlying storage.
         /// </summary>
+        /// <param name="writer">Specifies the writer value.</param>
+        /// <param name="appointmentRecurrencePattern">The appointment recurrence pattern used by the operation.</param>
+        /// <param name="exceptionInfo">The exception info used by the operation.</param>
         public void Write(BinaryWriter writer, AppointmentRecurrencePattern appointmentRecurrencePattern, ExceptionInfo exceptionInfo)
         {
             if (appointmentRecurrencePattern.WriterVersion2 >= 0x00003009)
             {
+                writer.Write(this.ChangeHighlightSize == 0 ? 4u : this.ChangeHighlightSize);
                 writer.Write(this.ChangeHighlight);
             }
 
-            writer.Write(this.ReservedBlockEE1Size);
-            writer.Write(this.ReservedBlockEE1);
-            if ((exceptionInfo.OverrideFlags & OverrideFlags.ARO_SUBJECT) == OverrideFlags.ARO_SUBJECT
-                || (exceptionInfo.OverrideFlags & OverrideFlags.ARO_LOCATION) == OverrideFlags.ARO_LOCATION)
+            writer.Write((uint)(this.ReservedBlockEE1 == null ? 0 : this.ReservedBlockEE1.Length));
+            if (this.ReservedBlockEE1 != null)
+            {
+                writer.Write(this.ReservedBlockEE1);
+            }
+
+            bool subject = (exceptionInfo.OverrideFlags & OverrideFlags.ARO_SUBJECT) == OverrideFlags.ARO_SUBJECT;
+            bool location = (exceptionInfo.OverrideFlags & OverrideFlags.ARO_LOCATION) == OverrideFlags.ARO_LOCATION;
+
+            if (subject || location)
             {
                 writer.Write(this.StartDateTime);
                 writer.Write(this.EndDateTime);
                 writer.Write(this.OriginalStartDate);
             }
 
-            if ((exceptionInfo.OverrideFlags & OverrideFlags.ARO_SUBJECT) == OverrideFlags.ARO_SUBJECT)
+            if (subject)
             {
-                writer.Write(this.WideCharSubjectLength);
-                writer.Write(Encoding.Unicode.GetBytes(this.WideCharSubject));
+                var text = this.WideCharSubject ?? string.Empty;
+                writer.Write((ushort)text.Length);
+                writer.Write(Encoding.Unicode.GetBytes(text));
             }
 
-            if ((exceptionInfo.OverrideFlags & OverrideFlags.ARO_LOCATION) == OverrideFlags.ARO_LOCATION)
+            if (location)
             {
-                writer.Write(this.WideCharLocationLength);
-                writer.Write(Encoding.Unicode.GetBytes(this.WideCharLocation));
+                var text = this.WideCharLocation ?? string.Empty;
+                writer.Write((ushort)text.Length);
+                writer.Write(Encoding.Unicode.GetBytes(text));
             }
 
-            writer.Write(this.ReservedBlockEE2Size);
-            writer.Write(this.ReservedBlockEE2);
+            if (subject || location)
+            {
+                writer.Write((uint)(this.ReservedBlockEE2 == null ? 0 : this.ReservedBlockEE2.Length));
+                if (this.ReservedBlockEE2 != null)
+                {
+                    writer.Write(this.ReservedBlockEE2);
+                }
+            }
         }
     }
 }

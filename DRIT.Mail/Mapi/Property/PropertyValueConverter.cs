@@ -5,13 +5,15 @@ namespace DRIT.Mail.Mapi.Property
     using System.Text;
 
     /// <summary>
-    /// Represents the PropertyValueConverter class.
+    /// Provides property value converter functionality.
     /// </summary>
     internal class PropertyValueConverter
     {
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the property value as string.
         /// </summary>
+        /// <param name="value">The value to process.</param>
+        /// <param name="propertyType">The property type used by the operation.</param>
         public static string GetPropertyValueAsString(byte[] value, PropertyType propertyType)
         {
             if (value == null)

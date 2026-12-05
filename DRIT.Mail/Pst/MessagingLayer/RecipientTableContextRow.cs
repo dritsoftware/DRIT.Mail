@@ -69,7 +69,7 @@ namespace DRIT.Mail.Pst.MessagingLayer
         }
 
         /// <summary>
-        ///     Gets or sets the display type.
+        ///     Gets or sets the display type value.
         /// </summary>
         public int? DisplayType
         {
@@ -134,7 +134,7 @@ namespace DRIT.Mail.Pst.MessagingLayer
         }
 
         /// <summary>
-        ///     Gets or sets the record key.
+        ///     Gets or sets the record key value.
         /// </summary>
         public byte[] RecordKey
         {
@@ -166,7 +166,7 @@ namespace DRIT.Mail.Pst.MessagingLayer
         }
 
         /// <summary>
-        ///     Gets or sets the search Key.
+        ///     Gets or sets the search key value.
         /// </summary>
         public byte[] SearchKey
         {

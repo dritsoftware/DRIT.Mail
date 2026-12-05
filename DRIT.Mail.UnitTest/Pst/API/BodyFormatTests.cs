@@ -25,6 +25,38 @@ namespace DRIT.Mail.Pst.UnitTest.API
         }
 
         [TestMethod]
+        public void Html_SetTrue_IsNotAlsoPlainTextOrRichText()
+        {
+            this._message.BodyFormat.Html = true;
+
+            Assert.IsFalse(this._message.BodyFormat.PlainText);
+            Assert.IsFalse(this._message.BodyFormat.RichTextFormat);
+            Assert.IsFalse(this._message.BodyFormat.ClearSigned);
+            Assert.IsFalse(this._message.BodyFormat.Undefined);
+            Assert.AreEqual(3, this._mapiMessage.NativeBody, "HTML is the value 3 of PidTagNativeBody");
+        }
+
+        [TestMethod]
+        public void BodyFormat_OfAMessageWithoutNativeBody_IsUndefined()
+        {
+            var message = new Message(new MapiMessage(new StubMapiPropertyReaderWriter(), new StubMapiPropertyReaderWriter()));
+
+            Assert.IsTrue(message.BodyFormat.Undefined);
+            Assert.IsFalse(message.BodyFormat.PlainText);
+        }
+
+        [TestMethod]
+        public void BodyFormat_SetAndReadBack_DoesNotTouchTheBodyText()
+        {
+            this._mapiMessage.Body = "the text";
+
+            this._message.BodyFormat.RichTextFormat = true;
+
+            Assert.AreEqual("the text", this._mapiMessage.Body);
+            Assert.IsTrue(this._message.BodyFormat.RichTextFormat);
+        }
+
+        [TestMethod]
         public void PlainText_SetTrue_GetReturnsTrue()
         {
             this._message.BodyFormat.PlainText = true;
@@ -93,34 +125,39 @@ namespace DRIT.Mail.Pst.UnitTest.API
         }
 
         [TestMethod]
-        public void Undefined_SetTrue_GetReturnsFalse_BecauseUndefinedIsZeroValue()
+        public void Undefined_SetTrue_GetReturnsTrue()
         {
+            this._message.BodyFormat.PlainText = true;
+
             this._message.BodyFormat.Undefined = true;
 
-            Assert.IsFalse(this._message.BodyFormat.Undefined);
+            Assert.IsTrue(this._message.BodyFormat.Undefined);
+            Assert.IsFalse(this._message.BodyFormat.PlainText);
         }
 
         [TestMethod]
-        public void Undefined_SetFalse_GetReturnsFalse()
+        public void Undefined_SetFalse_KeepsTheOtherFormat()
         {
-            this._message.BodyFormat.Undefined = true;
+            this._message.BodyFormat.Html = true;
             this._message.BodyFormat.Undefined = false;
 
+            Assert.IsTrue(this._message.BodyFormat.Html);
             Assert.IsFalse(this._message.BodyFormat.Undefined);
         }
 
         [TestMethod]
-        public void PlainText_And_RichTextFormat_SetIndependently()
+        public void PlainText_ThenRichTextFormat_LeavesTheLastOne()
         {
+            // PidTagNativeBody is one value, the best format of the body, not a set of formats.
             this._message.BodyFormat.PlainText = true;
             this._message.BodyFormat.RichTextFormat = true;
 
-            Assert.IsTrue(this._message.BodyFormat.PlainText);
+            Assert.IsFalse(this._message.BodyFormat.PlainText);
             Assert.IsTrue(this._message.BodyFormat.RichTextFormat);
         }
 
         [TestMethod]
-        public void ClearingOneFlag_DoesNotAffectOtherFlags()
+        public void ClearingAFormatThatIsNotTheNativeBody_DoesNotAffectTheNativeBody()
         {
             this._message.BodyFormat.PlainText = true;
             this._message.BodyFormat.Html = true;

@@ -11,6 +11,7 @@ namespace DRIT.Mail.Rfc.Mbox
         /// <summary>
         ///     Initializes a new instance of the <see cref="MboxFormatException"/> class.
         /// </summary>
+        /// <param name="message">The message to process.</param>
         public MboxFormatException(string message)
             : base(message)
         {
@@ -19,6 +20,8 @@ namespace DRIT.Mail.Rfc.Mbox
         /// <summary>
         ///     Initializes a new instance of the <see cref="MboxFormatException"/> class.
         /// </summary>
+        /// <param name="message">The message to process.</param>
+        /// <param name="innerException">The inner exception used by the operation.</param>
         public MboxFormatException(string message, Exception innerException)
             : base(message, innerException)
         {

@@ -21,6 +21,7 @@ namespace DRIT.Mail.Rfc.VCard
         /// <summary>
         ///     Sets the post office box.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         public VCardAddressBuilder PostOfficeBox(string? value)
         {
             this.postOfficeBox = value;
@@ -30,6 +31,7 @@ namespace DRIT.Mail.Rfc.VCard
         /// <summary>
         ///     Sets the extended address (e.g. apartment number).
         /// </summary>
+        /// <param name="value">The value to process.</param>
         public VCardAddressBuilder ExtendedAddress(string? value)
         {
             this.extendedAddress = value;
@@ -39,6 +41,7 @@ namespace DRIT.Mail.Rfc.VCard
         /// <summary>
         ///     Sets the street address.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         public VCardAddressBuilder Street(string? value)
         {
             this.street = value;
@@ -48,6 +51,7 @@ namespace DRIT.Mail.Rfc.VCard
         /// <summary>
         ///     Sets the locality (city).
         /// </summary>
+        /// <param name="value">The value to process.</param>
         public VCardAddressBuilder Locality(string? value)
         {
             this.locality = value;
@@ -57,6 +61,7 @@ namespace DRIT.Mail.Rfc.VCard
         /// <summary>
         ///     Sets the region (state or province).
         /// </summary>
+        /// <param name="value">The value to process.</param>
         public VCardAddressBuilder Region(string? value)
         {
             this.region = value;
@@ -66,6 +71,7 @@ namespace DRIT.Mail.Rfc.VCard
         /// <summary>
         ///     Sets the postal code (ZIP code).
         /// </summary>
+        /// <param name="value">The value to process.</param>
         public VCardAddressBuilder PostalCode(string? value)
         {
             this.postalCode = value;
@@ -75,6 +81,7 @@ namespace DRIT.Mail.Rfc.VCard
         /// <summary>
         ///     Sets the country name.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         public VCardAddressBuilder Country(string? value)
         {
             this.country = value;
@@ -84,6 +91,7 @@ namespace DRIT.Mail.Rfc.VCard
         /// <summary>
         ///     Sets a free-text label for the address.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         public VCardAddressBuilder Label(string? value)
         {
             this.label = value;
@@ -93,6 +101,7 @@ namespace DRIT.Mail.Rfc.VCard
         /// <summary>
         ///     Adds address types (e.g. <see cref="VCardAddressType.Home"/>).
         /// </summary>
+        /// <param name="types">Specifies the types value.</param>
         public VCardAddressBuilder Types(params VCardAddressType[] types)
         {
             this.types.AddRange(types);
@@ -102,6 +111,7 @@ namespace DRIT.Mail.Rfc.VCard
         /// <summary>
         ///     Marks this address as preferred.
         /// </summary>
+        /// <param name="preferred">Specifies the preferred value.</param>
         public VCardAddressBuilder Preferred(bool preferred = true)
         {
             this.isPreferred = preferred;

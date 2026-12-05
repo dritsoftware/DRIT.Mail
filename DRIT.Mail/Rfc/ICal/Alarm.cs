@@ -117,14 +117,6 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Initializes a new instance of the <see cref="Alarm"/> class.
         /// </summary>
-        /// <param name="action">The alarm action (AUDIO, DISPLAY, EMAIL, PROCEDURE).</param>
-        /// <param name="trigger">The alarm trigger.</param>
-        /// <param name="description">The description (for DISPLAY/EMAIL), or null.</param>
-        /// <param name="summary">The summary (for EMAIL), or null.</param>
-        /// <param name="repeat">The repeat count, or null.</param>
-        /// <param name="duration">The repeat duration, or null.</param>
-        /// <param name="attendees">The attendees (for EMAIL). May be empty.</param>
-        /// <param name="attach">The attachment URI (for AUDIO/EMAIL/PROCEDURE), or null.</param>
         public Alarm(
             AlarmAction action,
             AlarmTrigger trigger,

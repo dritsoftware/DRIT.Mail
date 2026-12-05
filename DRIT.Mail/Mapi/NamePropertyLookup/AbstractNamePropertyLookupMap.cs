@@ -2,6 +2,7 @@ namespace DRIT.Mail.Mapi.NamePropertyLookup
 {
     using System;
     using System.Collections.Generic;
+using System.Linq;
     using System.IO;
     using System.Text;
     using DRIT.Mail.Mapi.Property;
@@ -10,22 +11,22 @@ namespace DRIT.Mail.Mapi.NamePropertyLookup
     using DRIT.Mail.Pst.Shared.Extensions;
 
     /// <summary>
-    /// Represents the AbstractNamePropertyLookupMap class.
+    /// Provides abstract name property lookup map functionality.
     /// </summary>
     internal abstract class AbstractNamePropertyLookupMap
     {
         /// <summary>
-        /// The _calculatedNamedPropertyIdToCrcMap method.
+        /// Stores the calculated named property id to crc map value used by this type.
         /// </summary>
         protected Dictionary<string, long> _calculatedNamedPropertyIdToCrcMap = new Dictionary<string, long>(); 
 
         /// <summary>
-        /// The _propertySetDefinitions method.
+        /// Stores the property set definitions value used by this type.
         /// </summary>
         protected PropertySetDefinitions _propertySetDefinitions;
 
         /// <summary>
-        /// The _guidList method.
+        /// Stores the guid list value used by this type.
         /// </summary>
         protected List<Guid> _guidList;
 
@@ -33,18 +34,21 @@ namespace DRIT.Mail.Mapi.NamePropertyLookup
 
         private Map<string, ushort> _propertyNameToPropertyIdMap;
 
+        // The property set of the names that are not in the set of the public strings (the internet headers, for example).
+        private readonly Dictionary<string, Guid> _propertyNameSets = new Dictionary<string, Guid>();
+
         /// <summary>
-        /// The _bucketPropertyNameMap method.
+        /// Stores the bucket property name map value used by this type.
         /// </summary>
         protected Map<int, string> _bucketPropertyNameMap = new Map<int, string>(); 
 
         /// <summary>
-        /// The _validationErrors method.
+        /// Stores the validation errors value used by this type.
         /// </summary>
         protected List<string> _validationErrors;
 
         /// <summary>
-        /// The FirstAssignablePropertyIdentifier method.
+        /// Stores the first assignable property identifier value used by this type.
         /// </summary>
         public const ushort FirstAssignablePropertyIdentifier = 0x8000;
         /// <summary>
@@ -52,6 +56,15 @@ namespace DRIT.Mail.Mapi.NamePropertyLookup
         ///     The predefined PidTag properties are defined up to 0x8000;  
         /// </summary>
         protected ushort _nextAssignablePropertyIdentifier = FirstAssignablePropertyIdentifier;
+
+        /// <summary>
+        ///     Gets whether a property identifier was assigned since the map was read or written.
+        /// </summary>
+        /// <remarks>
+        ///     A map that was read and not extended is not written again: writing rebuilds every stream and hash bucket
+        ///     from the entries this class understood, which is not worth risking when nothing changed.
+        /// </remarks>
+        internal bool IsModified { get; set; }
 
         /// <summary>
         /// Initializes a new instance of the <see cref="AbstractNamePropertyLookupMap"/> class.
@@ -68,7 +81,7 @@ namespace DRIT.Mail.Mapi.NamePropertyLookup
 
 
         /// <summary>
-        /// The PropertyNameToPropertyIdMap method.
+        /// Gets or sets the property name to property id map value.
         /// </summary>
         public Map<string, ushort> PropertyNameToPropertyIdMap
         {
@@ -76,7 +89,7 @@ namespace DRIT.Mail.Mapi.NamePropertyLookup
         }
 
         /// <summary>
-        /// The PropertyLongIdToPropertyIdMap method.
+        /// Gets or sets the property long id to property id map value.
         /// </summary>
         public Map<PropertySetLongIdPair, ushort> PropertyLongIdToPropertyIdMap
         {
@@ -89,6 +102,42 @@ namespace DRIT.Mail.Mapi.NamePropertyLookup
         /// <summary>
         /// Copies property values from the specified source.
         /// </summary>
+        /// <param name="other">Specifies the other value.</param>
+        /// <summary>
+        ///     Gets the property set of a property that has a name: the one that the name was read with, or the public strings.
+        /// </summary>
+        /// <param name="propertyName">The name.</param>
+        internal Guid GetPropertyNameSet(string propertyName)
+        {
+            Guid guid;
+            return this._propertyNameSets.TryGetValue(propertyName, out guid)
+                ? guid
+                : this._propertySetDefinitions[(int)PropertySetIdentifier.PublicStrings].Guid;
+        }
+
+        /// <summary>
+        ///     Sets the property set of a property that has a name (the name is written with it).
+        /// </summary>
+        /// <param name="propertyName">The name.</param>
+        /// <param name="propertySet">The property set.</param>
+        internal void SetPropertyNameSet(string propertyName, Guid propertySet)
+        {
+            if (propertySet == this._propertySetDefinitions[(int)PropertySetIdentifier.PublicStrings].Guid)
+            {
+                this._propertyNameSets.Remove(propertyName);
+            }
+            else
+            {
+                this._propertyNameSets[propertyName] = propertySet;
+                if (propertySet != this._propertySetDefinitions[(int)PropertySetIdentifier.Mapi].Guid && !this._guidList.Contains(propertySet))
+                {
+                    this._guidList.Add(propertySet);
+                }
+            }
+
+            this.IsModified = true;
+        }
+
         public void From(AbstractNamePropertyLookupMap other)
         {
             foreach (var propertySetLongIdPair in other.PropertyLongIdToPropertyIdMap.Forward.Keys)
@@ -100,6 +149,7 @@ namespace DRIT.Mail.Mapi.NamePropertyLookup
             foreach (var propertyName in other.PropertyNameToPropertyIdMap.Forward.Keys)
             {
                 this.CreateOrGetPropertyIdentifier(propertyName);
+                this.SetPropertyNameSet(propertyName, other.GetPropertyNameSet(propertyName));
             }
         }
 
@@ -152,8 +202,10 @@ namespace DRIT.Mail.Mapi.NamePropertyLookup
         }
 
         /// <summary>
-        /// The CreateOrGetPropertyIdentifier method.
+        /// Creates the or get property identifier.
         /// </summary>
+        /// <param name="propertyLongIdentifier">The property long identifier identifier.</param>
+        /// <param name="guid">The guid identifier.</param>
         public virtual ushort CreateOrGetPropertyIdentifier(ushort propertyLongIdentifier, Guid guid)
         {
 
@@ -161,6 +213,7 @@ namespace DRIT.Mail.Mapi.NamePropertyLookup
             if (!this._guidList.Contains(guid))
             {
                 this._guidList.Add(guid);
+                this.IsModified = true;
             }
 
             var namedPropertyKey = new PropertySetLongIdPair(guid, propertyLongIdentifier);
@@ -173,12 +226,14 @@ namespace DRIT.Mail.Mapi.NamePropertyLookup
             this._propertyLongIdToPropertyIdMap.Add(namedPropertyKey, propertyIdentifier);
 
             this._nextAssignablePropertyIdentifier++;
+            this.IsModified = true;
             return propertyIdentifier;
         }
 
         /// <summary>
-        /// The CreateOrGetPropertyIdentifier method.
+        /// Creates the or get property identifier.
         /// </summary>
+        /// <param name="propertyName">The MAPI property name.</param>
         public virtual ushort CreateOrGetPropertyIdentifier(string propertyName)
         {
             if (this._propertyNameToPropertyIdMap.Forward.ContainsKey(propertyName))
@@ -191,6 +246,7 @@ namespace DRIT.Mail.Mapi.NamePropertyLookup
             this._propertyNameToPropertyIdMap.Add(propertyName,propertyIdentifier);
 
             this._nextAssignablePropertyIdentifier++;
+            this.IsModified = true;
             return propertyIdentifier;
         }
 
@@ -217,8 +273,9 @@ namespace DRIT.Mail.Mapi.NamePropertyLookup
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the property identifier.
         /// </summary>
+        /// <param name="propertyName">The MAPI property name.</param>
         public virtual ushort? GetPropertyIdentifier(string propertyName)
         {
             if (!this._propertyNameToPropertyIdMap.Forward.ContainsKey(propertyName))
@@ -250,32 +307,38 @@ namespace DRIT.Mail.Mapi.NamePropertyLookup
         
 
         /// <summary>
-        /// The OnNumericalEntryRead method.
+        /// Processes the on numerical entry read data.
         /// </summary>
+        /// <param name="nameid">The nameid identifier.</param>
         protected virtual void OnNumericalEntryRead(NAMEID nameid)
         {
 
         }
 
         /// <summary>
-        /// The OnStringEntryRead method.
+        /// Processes the on string entry read data.
         /// </summary>
+        /// <param name="nameid">The nameid identifier.</param>
+        /// <param name="propertyName">The MAPI property name.</param>
         protected virtual void OnStringEntryRead(NAMEID nameid,string propertyName)
         {
             
         }
 
         /// <summary>
-        /// The OnNumericEntryStreamEntryWritten method.
+        /// Processes the on numeric entry stream entry written data.
         /// </summary>
+        /// <param name="nameId">The name id identifier.</param>
         protected virtual void OnNumericEntryStreamEntryWritten(NAMEID nameId)
         {
 
         }
 
         /// <summary>
-        /// The OnStringEntryStreamEntryWritten method.
+        /// Processes the on string entry stream entry written data.
         /// </summary>
+        /// <param name="nameId">The name id identifier.</param>
+        /// <param name="propertyName">The MAPI property name.</param>
         protected virtual void OnStringEntryStreamEntryWritten(NAMEID nameId,string propertyName)
         {
 
@@ -316,8 +379,9 @@ namespace DRIT.Mail.Mapi.NamePropertyLookup
         }
 
         /// <summary>
-        /// The ReadEntryStream method.
+        /// Reads the entry stream.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         protected IEnumerable<NAMEID> ReadEntryStream(byte[] value)
         {
             if (value == null || value.Length == 0)
@@ -339,12 +403,20 @@ namespace DRIT.Mail.Mapi.NamePropertyLookup
         }
 
         /// <summary>
-        /// The ProcessEntries method.
+        /// Processes the process entries data.
         /// </summary>
+        /// <param name="entryList">The entry list used by the operation.</param>
+        /// <param name="nameidStreamString">The nameid stream string used by the operation.</param>
         protected void ProcessEntries(IEnumerable<NAMEID> entryList, byte[] nameidStreamString)
         {
             foreach (var entry in entryList)
             {
+                if (entry.wPropIdx >= 0x8000)
+                {
+                    this._validationErrors.Add(string.Format("Invalid property index: {0}", entry.wPropIdx));
+                    continue;
+                }
+
                 if (!entry.N) //identifier is a 16-bit numerical value
                 {
                     Guid guid;
@@ -359,7 +431,8 @@ namespace DRIT.Mail.Mapi.NamePropertyLookup
                     }
                     else
                     {
-                        if (entry.wGuid - 3 > this._guidList.Count)
+                        // Index 0 and 1 are not used in the GUID stream: the first stored GUID has wGuid 3.
+                        if (entry.wGuid < 3 || entry.wGuid - 3 >= this._guidList.Count)
                         {
                             this._validationErrors.Add(string.Format("Invalid wGuid: {0}", entry.wGuid));
                             continue;
@@ -367,15 +440,38 @@ namespace DRIT.Mail.Mapi.NamePropertyLookup
                         guid = this._guidList[entry.wGuid - 3];
                     }
 
-                    
-                    this._propertyLongIdToPropertyIdMap.Add(new PropertySetLongIdPair(guid, (ushort)entry.dwPropertyID), entry.PropertyId);
+                    var key = new PropertySetLongIdPair(guid, (ushort)entry.dwPropertyID);
+                    if (!this._propertyLongIdToPropertyIdMap.TryAdd(key, entry.PropertyId))
+                    {
+                        // A repeated entry is harmless. One that maps the same name to another identifier, or another
+                        // name to the same identifier, is a conflict: the first mapping is kept.
+                        if (!this._propertyLongIdToPropertyIdMap.Forward.ContainsKey(key)
+                            || this._propertyLongIdToPropertyIdMap.Forward[key] != entry.PropertyId)
+                        {
+                            this._validationErrors.Add(string.Format("Conflicting name mapping for property identifier {0}", entry.PropertyId));
+                        }
+
+                        continue;
+                    }
+
                     this.OnNumericalEntryRead(entry);
                 }
                 else
                 {
                    
 
-                    this.ReadStringEntry(nameidStreamString, entry);
+                    // A name is in a property set too (the internet headers, the public strings...), like a number is.
+                    Guid? nameSet = null;
+                    if (entry.wGuid == 1)
+                    {
+                        nameSet = this._propertySetDefinitions[(int)PropertySetIdentifier.Mapi].Guid;
+                    }
+                    else if (entry.wGuid >= 3 && entry.wGuid - 3 < this._guidList.Count)
+                    {
+                        nameSet = this._guidList[entry.wGuid - 3];
+                    }
+
+                    this.ReadStringEntry(nameidStreamString, entry, nameSet);
                 }
             }
         }
@@ -393,19 +489,25 @@ namespace DRIT.Mail.Mapi.NamePropertyLookup
         ///     NAMEID records given the offset of this length DWORD. 
         ///     Padding is also added to the end of each string, so each length/string pair ends on a 4 byte boundary. The strings are not null terminated.
         /// </remarks>
-        protected void ReadStringEntry(byte[] nameidStreamString, NAMEID entry)
+        protected void ReadStringEntry(byte[] nameidStreamString, NAMEID entry, Guid? propertySet = null)
         {
             byte[] lengthBytes = new byte[4];
 
-            if (entry.dwPropertyID > nameidStreamString.Length)
+            if (nameidStreamString == null || (long)entry.dwPropertyID + 4 > nameidStreamString.Length)
             {
                 this._validationErrors.Add(string.Format("Invalid String Stream offset: {0}",entry.dwPropertyID));
                 return;
             }
 
-            
+
             Array.Copy(nameidStreamString, entry.dwPropertyID, lengthBytes, 0, 4);
             uint length = BitConverter.ToUInt32(lengthBytes, 0);
+            if ((long)entry.dwPropertyID + 4 + length > nameidStreamString.Length)
+            {
+                this._validationErrors.Add(string.Format("The name at String Stream offset {0} is longer than the stream", entry.dwPropertyID));
+                return;
+            }
+
             byte[] stringBytes = new byte[length];
             Array.Copy(nameidStreamString, entry.dwPropertyID + 4, stringBytes, 0, length);
 
@@ -414,55 +516,77 @@ namespace DRIT.Mail.Mapi.NamePropertyLookup
             byte[] allBytes = new byte[lengthBytes.Length + stringBytes.Length];
 
             Array.Copy(nameidStreamString, entry.dwPropertyID, allBytes, 0, allBytes.Length);
-            this.PropertyNameToPropertyIdMap.Add(value, entry.PropertyId);
-            this._calculatedNamedPropertyIdToCrcMap.Add(value, Crc32.Compute(allBytes));
+            if (!this.PropertyNameToPropertyIdMap.TryAdd(value, entry.PropertyId))
+            {
+                // A repeated entry is harmless; a name with two identifiers (or an identifier with two names) is a conflict.
+                if (!this.PropertyNameToPropertyIdMap.Forward.ContainsKey(value)
+                    || this.PropertyNameToPropertyIdMap.Forward[value] != entry.PropertyId)
+                {
+                    this._validationErrors.Add(string.Format("Conflicting name mapping for property identifier {0}", entry.PropertyId));
+                }
+
+                return;
+            }
+
+            if (propertySet.HasValue && propertySet.Value != this._propertySetDefinitions[(int)PropertySetIdentifier.PublicStrings].Guid)
+            {
+                this._propertyNameSets[value] = propertySet.Value;
+            }
+
+            this._calculatedNamedPropertyIdToCrcMap[value] = Crc32.Compute(allBytes);
             //this._crcNameIdMap.Add(Crc32.CRC32String(value),entry);
             this.OnStringEntryRead(entry,value);
             
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the first assignable property identifier.
         /// </summary>
         protected void SetFirstAssignablePropertyIdentifier()
         {
-            foreach (ushort propertyIdentifier in this._propertyLongIdToPropertyIdMap.Forward.Values)
+            // The next identifier to assign is the one after the highest identifier that is in use, from either kind
+            // of entry. Using the highest one itself would give a new name the identifier of an existing one.
+            foreach (ushort propertyIdentifier in this._propertyLongIdToPropertyIdMap.Forward.Values
+                         .Concat(this._propertyNameToPropertyIdMap.Forward.Values))
             {
-                if (propertyIdentifier > this._nextAssignablePropertyIdentifier)
+                if (propertyIdentifier >= this._nextAssignablePropertyIdentifier && propertyIdentifier < ushort.MaxValue)
                 {
-                    this._nextAssignablePropertyIdentifier = propertyIdentifier;
+                    this._nextAssignablePropertyIdentifier = (ushort)(propertyIdentifier + 1);
                 }
             }
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the entry stream value.
         /// </summary>
         protected abstract byte[] GetEntryStreamValue();
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the guid stream value.
         /// </summary>
         protected abstract byte[] GetGuidStreamValue();
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the string stream value.
         /// </summary>
         protected abstract byte[] GetStringStreamValue();
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the entry stream value.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         protected abstract void SetEntryStreamValue(byte[] value);
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the guid stream value.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         protected abstract void SetGuidStreamValue(byte[] value);
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the string stream value.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         protected abstract void SetStringStreamValue(byte[] value);
 
         /// <summary>
@@ -488,6 +612,8 @@ namespace DRIT.Mail.Mapi.NamePropertyLookup
 
         /// <summary>
         /// </summary>
+        /// <param name="entryWriter">The entry writer used by the operation.</param>
+        /// <param name="stringWriter">The string writer used by the operation.</param>
         /// <remarks>
         ///     Get the range of property identifiers created from 0x8000.
         ///     Determine if it is a Property Long ID or Property name.
@@ -539,6 +665,19 @@ namespace DRIT.Mail.Mapi.NamePropertyLookup
                     nameId.dwPropertyID = stringStreamOffset;
                     nameId.N = true;
                     nameId.wGuid = 2;
+                    Guid nameSet;
+                    if (this._propertyNameSets.TryGetValue(propertyName, out nameSet))
+                    {
+                        var nameSetDefinition = this._propertySetDefinitions.GetByGuid(nameSet);
+                        if (nameSetDefinition != null && nameSetDefinition.PropertySetIdentifier == PropertySetIdentifier.Mapi)
+                        {
+                            nameId.wGuid = 1;
+                        }
+                        else if (this._guidList.Contains(nameSet))
+                        {
+                            nameId.wGuid = Convert.ToUInt16(this._guidList.IndexOf(nameSet) + 3);
+                        }
+                    }
                     nameId.wPropIdx = Convert.ToUInt16(propertyIdentifier - FirstAssignablePropertyIdentifier);
 
                     //Writes length and the string to the string stream
@@ -552,7 +691,8 @@ namespace DRIT.Mail.Mapi.NamePropertyLookup
                 {
                     throw new ApplicationException(
                         string.Format(
-                            "The created property identifier {0} is not found as neither a Property Long Id nor a property name."));
+                            "The created property identifier {0} is not found as neither a Property Long Id nor a property name.",
+                            propertyIdentifier));
                 }
 
                 nameId.Write(entryWriter);
@@ -576,8 +716,9 @@ namespace DRIT.Mail.Mapi.NamePropertyLookup
         }
 
         /// <summary>
-        /// The WriteGuidStream method.
+        /// Writes the guid stream.
         /// </summary>
+        /// <param name="writer">Specifies the writer value.</param>
         protected void WriteGuidStream(BinaryWriter writer)
         {
             foreach (Guid guid in this._guidList)

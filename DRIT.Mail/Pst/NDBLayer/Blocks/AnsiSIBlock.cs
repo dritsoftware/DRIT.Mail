@@ -17,6 +17,8 @@
         {
             this.blockTrailer = new AnsiBlockTrailer();
             this.rgentries = new List<ISIEntry>();
+            this.btype = 0x02;
+            this.cLevel = 0x01;
         }
 
         /// <summary>
@@ -114,7 +116,8 @@
         {
             get
             {
-                return 1 + 1 + 2 + 4 + UnicodeBlockTrailer.UnicodeBlockTrailerSize;
+                // btype, cLevel and cEnt; the 4 bytes of padding of the 64-bit layout are not present in 32-bit files.
+                return 1 + 1 + 2 + AnsiBlockTrailer.AnsiBlockTrailerSize;
             }
         }
 
@@ -130,7 +133,7 @@
         {
             get
             {
-                return this.Size % 64;
+                return (64 - (this.Size % 64)) % 64;
             }
         }
 
@@ -139,7 +142,6 @@
             this.btype = reader.ReadByte();
             this.cLevel = reader.ReadByte();
             this.cEnt = reader.ReadUInt16();
-            this.dwPadding = reader.ReadUInt32();
             for (int i = 0; i < this.cEnt; i++)
             {
                 var entry = new AnsiSIEntry();
@@ -162,7 +164,6 @@
             writer.Write(this.btype);
             writer.Write(this.cLevel);
             writer.Write(this.cEnt);
-            writer.Write(this.dwPadding);
             for (int i = 0; i < this.cEnt; i++)
             {
                 this.rgentries[i].Write(writer);

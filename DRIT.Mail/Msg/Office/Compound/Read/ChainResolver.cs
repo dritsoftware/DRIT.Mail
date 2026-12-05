@@ -29,6 +29,7 @@ namespace DRIT.Mail.Msg.Office.Compound.Read
         /// Returns the ordered list of sector indices in the chain.
         /// Throws on cycle, out-of-bounds, or unexpected termination.
         /// </summary>
+        /// <param name="startSector">The start sector used by the operation.</param>
         internal List<int> TraverseChain(int startSector)
         {
             var chain = new List<int>();
@@ -89,6 +90,7 @@ namespace DRIT.Mail.Msg.Office.Compound.Read
         /// Validates that no sector appears in more than one of the given chains.
         /// Returns a list of overlap descriptions (empty if no overlaps).
         /// </summary>
+        /// <param name="chains">Specifies the chains value.</param>
         internal List<string> DetectOverlaps(IEnumerable<IEnumerable<int>> chains)
         {
             var overlaps = new List<string>();
@@ -120,6 +122,9 @@ namespace DRIT.Mail.Msg.Office.Compound.Read
         /// needed to hold <paramref name="streamSize"/> bytes.
         /// Returns null if valid, or an error message if the count is wrong.
         /// </summary>
+        /// <param name="chain">Specifies the chain value.</param>
+        /// <param name="streamSize">The stream size used by the operation.</param>
+        /// <param name="sectorSize">The sector size used by the operation.</param>
         internal string? ValidateChainLength(List<int> chain, long streamSize, int sectorSize)
         {
             if (streamSize == 0)

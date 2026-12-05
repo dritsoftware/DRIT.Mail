@@ -19,5 +19,11 @@ namespace DRIT.Mail.Rfc.SMime
         ///     AES-256 in CBC mode. Default.
         /// </summary>
         Aes256Cbc,
+
+        /// <summary>
+        ///     Triple DES (three keys) in CBC mode. Legacy: accepted when reading and decrypting
+        ///     (RFC 5751 requires it), not a good choice for new messages.
+        /// </summary>
+        TripleDesCbc,
     }
 }

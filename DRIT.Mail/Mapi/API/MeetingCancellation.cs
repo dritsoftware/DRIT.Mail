@@ -4,7 +4,7 @@
     using DRIT.Mail.Mapi.API.Calendar;
 
     /// <summary>
-    /// Represents the MeetingCancellation class.
+    /// Provides meeting cancellation functionality.
     /// </summary>
     public class MeetingCancellation : Message
     {
@@ -13,6 +13,7 @@
         /// <summary>
         /// Initializes a new instance of the <see cref="MeetingCancellation"/> class.
         /// </summary>
+        /// <param name="mapiMeetingCancellation">The mapi meeting cancellation used by the operation.</param>
         public MeetingCancellation(MapiMeetingCancellation mapiMeetingCancellation)
             : base(mapiMeetingCancellation)
         {
@@ -20,7 +21,7 @@
         }
 
         /// <summary>
-        /// The IntendedBusyStatus method.
+        /// Gets or sets the intended busy status value.
         /// </summary>
         public BusyStatus? IntendedBusyStatus
         {

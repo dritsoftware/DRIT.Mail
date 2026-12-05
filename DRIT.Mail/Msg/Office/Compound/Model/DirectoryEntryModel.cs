@@ -27,11 +27,11 @@ namespace DRIT.Mail.Msg.Office.Compound.Model
     internal enum NodeColor : byte
     {
         /// <summary>
-        /// The Red method.
+        /// Stores the red value used by this type.
         /// </summary>
         Red = 0,
         /// <summary>
-        /// The Black method.
+        /// Stores the black value used by this type.
         /// </summary>
         Black = 1,
     }

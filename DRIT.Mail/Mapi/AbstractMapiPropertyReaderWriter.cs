@@ -35,23 +35,44 @@
         /// <summary>
         /// Copies property values from the specified source.
         /// </summary>
+        /// <param name="propertyReader">The property reader used by the operation.</param>
+        /// <param name="ignorePropertyIds">The ignore property ids used by the operation.</param>
         public void From(IMapiPropertyReader propertyReader, uint[] ignorePropertyIds)
         {
+            // A source such as a table row has no named properties and therefore no name map.
+            var sourceNamePropertyLookupMap = propertyReader.NamePropertyLookupMap;
+
             foreach (ushort propertyId in propertyReader.GetPropertyIds())
             {
                 if (ignorePropertyIds.Contains(propertyId))
                 {
                     continue;
                 }
-                if (
-                        propertyReader.NamePropertyLookupMap.PropertyLongIdToPropertyIdMap.Reverse.ContainsKey(
-                            propertyId))
+
+                // an object property (the embedded message of an attachment) is a storage, not a value: the owner of the
+                // properties copies the object itself
+                if (propertyReader.GetPropertyType(propertyId) == PropertyType.PtypObject)
                 {
-                    var otherPropertySetLongIdPair = propertyReader.NamePropertyLookupMap.PropertyLongIdToPropertyIdMap.Reverse[propertyId];
+                    continue;
+                }
+
+                if (sourceNamePropertyLookupMap != null
+                    && sourceNamePropertyLookupMap.PropertyLongIdToPropertyIdMap.Reverse.ContainsKey(propertyId))
+                {
+                    var otherPropertySetLongIdPair = sourceNamePropertyLookupMap.PropertyLongIdToPropertyIdMap.Reverse[propertyId];
 
                     var propertyIdentifier = this.NamePropertyLookupMap.CreateOrGetPropertyIdentifier(
                         (ushort)otherPropertySetLongIdPair.PropertyLongId,
                         otherPropertySetLongIdPair.PropertySetIdentifierGuid);
+                    this.SetValue(propertyIdentifier, propertyReader.GetPropertyType(propertyId), propertyReader.GetValue(propertyId));
+                }
+                else if (sourceNamePropertyLookupMap != null
+                    && sourceNamePropertyLookupMap.PropertyNameToPropertyIdMap.Reverse.ContainsKey(propertyId))
+                {
+                    // A property with a name (not a number) in the source: the identifier in the target is its own.
+                    string propertyName = sourceNamePropertyLookupMap.PropertyNameToPropertyIdMap.Reverse[propertyId];
+                    var propertyIdentifier = this.NamePropertyLookupMap.CreateOrGetPropertyIdentifier(propertyName);
+                    this.NamePropertyLookupMap.SetPropertyNameSet(propertyName, sourceNamePropertyLookupMap.GetPropertyNameSet(propertyName));
                     this.SetValue(propertyIdentifier, propertyReader.GetPropertyType(propertyId), propertyReader.GetValue(propertyId));
                 }
                 else
@@ -65,28 +86,31 @@
         /// <summary>
         /// Determines whether the specified property identifier is set.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
         public abstract bool IsPropertyIdSet(ushort propertyId);
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the property ids.
         /// </summary>
         public abstract IEnumerable<ushort> GetPropertyIds();
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the property type.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
         public abstract PropertyType GetPropertyType(ushort propertyId);
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the property id type pairs.
         /// </summary>
         public abstract IEnumerable<PropertyIdTypePair> GetPropertyIdTypePairs(); 
 
         #region IMapiPropertyReader
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the integer16.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
         public short GetInteger16(ushort propertyId)
         {
             byte[] value = this.GetValue(propertyId);
@@ -98,8 +122,10 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the integer16.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
         public short GetInteger16(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId)
         {
             ushort? propertyId = this.NamePropertyLookupMap.GetPropertyIdentifier(propertyLongId, propertySetIdentifier);
@@ -113,8 +139,9 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the nullable integer16.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
         public short? GetNullableInteger16(ushort propertyId)
         {
             byte[] value = this.GetValue(propertyId);
@@ -126,8 +153,10 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the nullable integer16.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
         public short? GetNullableInteger16(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId)
         {
             ushort? propertyId = this.NamePropertyLookupMap.GetPropertyIdentifier(propertyLongId, propertySetIdentifier);
@@ -141,8 +170,9 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the nullable integer16.
         /// </summary>
+        /// <param name="propertyName">The MAPI property name.</param>
         public short? GetNullableInteger16(string propertyName)
         {
             ushort? propertyId = this.NamePropertyLookupMap.GetPropertyIdentifier(propertyName);
@@ -155,8 +185,9 @@
             return this.GetNullableInteger16(propertyId.Value);
         }
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the integer32.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
         public int GetInteger32(ushort propertyId)
         {
             byte[] value = this.GetValue(propertyId);
@@ -168,8 +199,10 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the integer32.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
         public int GetInteger32(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId)
         {
             ushort? propertyId = this.NamePropertyLookupMap.GetPropertyIdentifier(propertyLongId, propertySetIdentifier);
@@ -183,8 +216,9 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the nullable integer32.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
         public int? GetNullableInteger32(ushort propertyId)
         {
             byte[] value = this.GetValue(propertyId);
@@ -196,8 +230,10 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the nullable integer32.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
         public int? GetNullableInteger32(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId)
         {
             ushort? propertyId = this.NamePropertyLookupMap.GetPropertyIdentifier(propertyLongId, propertySetIdentifier);
@@ -211,8 +247,9 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the floating32.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
         public float GetFloating32(ushort propertyId)
         {
             byte[] value = this.GetValue(propertyId);
@@ -225,8 +262,10 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the floating32.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
         public float GetFloating32(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId)
         {
             ushort? propertyId = this.NamePropertyLookupMap.GetPropertyIdentifier(propertyLongId, propertySetIdentifier);
@@ -240,8 +279,9 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the nullable floating32.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
         public float? GetNullableFloating32(ushort propertyId)
         {
             byte[] value = this.GetValue(propertyId);
@@ -254,8 +294,10 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the nullable floating32.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
         public float? GetNullableFloating32(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId)
         {
             ushort? propertyId = this.NamePropertyLookupMap.GetPropertyIdentifier(propertyLongId, propertySetIdentifier);
@@ -269,8 +311,9 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the floating64.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
         public double GetFloating64(ushort propertyId)
         {
             byte[] value = this.GetValue(propertyId);
@@ -283,8 +326,10 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the floating64.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
         public double GetFloating64(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId)
         {
             ushort? propertyId = this.NamePropertyLookupMap.GetPropertyIdentifier(propertyLongId, propertySetIdentifier);
@@ -298,8 +343,9 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the nullable floating64.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
         public double? GetNullableFloating64(ushort propertyId)
         {
             byte[] value = this.GetValue(propertyId);
@@ -312,8 +358,10 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the nullable floating64.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
         public double? GetNullableFloating64(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId)
         {
             ushort? propertyId = this.NamePropertyLookupMap.GetPropertyIdentifier(propertyLongId, propertySetIdentifier);
@@ -327,8 +375,9 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the currency.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
         public decimal GetCurrency(ushort propertyId)
         {
             byte[] value = this.GetValue(propertyId);
@@ -341,8 +390,10 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the currency.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
         public decimal GetCurrency(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId)
         {
             ushort? propertyId = this.NamePropertyLookupMap.GetPropertyIdentifier(propertyLongId, propertySetIdentifier);
@@ -356,8 +407,9 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the nullable currency.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
         public decimal? GetNullableCurrency(ushort propertyId)
         {
             byte[] value = this.GetValue(propertyId);
@@ -370,8 +422,10 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the nullable currency.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
         public decimal? GetNullableCurrency(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId)
         {
             ushort? propertyId = this.NamePropertyLookupMap.GetPropertyIdentifier(propertyLongId, propertySetIdentifier);
@@ -385,8 +439,9 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the floating time.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
         public DateTime GetFloatingTime(ushort propertyId)
         {
             byte[] value = this.GetValue(propertyId);
@@ -399,8 +454,10 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the floating time.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
         public DateTime GetFloatingTime(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId)
         {
             ushort? propertyId = this.NamePropertyLookupMap.GetPropertyIdentifier(propertyLongId, propertySetIdentifier);
@@ -414,8 +471,9 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the nullable floating time.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
         public DateTime? GetNullableFloatingTime(ushort propertyId)
         {
             byte[] value = this.GetValue(propertyId);
@@ -428,8 +486,10 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the nullable floating time.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
         public DateTime? GetNullableFloatingTime(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId)
         {
             ushort? propertyId = this.NamePropertyLookupMap.GetPropertyIdentifier(propertyLongId, propertySetIdentifier);
@@ -458,8 +518,10 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the boolean.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
         public bool GetBoolean(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId)
         {
             ushort? propertyId = this.NamePropertyLookupMap.GetPropertyIdentifier(propertyLongId, propertySetIdentifier);
@@ -473,8 +535,9 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the nullable boolean.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
         public bool? GetNullableBoolean(ushort propertyId)
         {
             byte[] value = this.GetValue(propertyId);
@@ -487,8 +550,10 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the nullable boolean.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
         public bool? GetNullableBoolean(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId)
         {
             ushort? propertyId = this.NamePropertyLookupMap.GetPropertyIdentifier(propertyLongId, propertySetIdentifier);
@@ -502,8 +567,9 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the integer64.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
         public long GetInteger64(ushort propertyId)
         {
             byte[] value = this.GetValue(propertyId);
@@ -515,8 +581,10 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the integer64.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
         public long GetInteger64(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId)
         {
             ushort? propertyId = this.NamePropertyLookupMap.GetPropertyIdentifier(propertyLongId, propertySetIdentifier);
@@ -530,8 +598,9 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the nullable integer64.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
         public long? GetNullableInteger64(ushort propertyId)
         {
             byte[] value = this.GetValue(propertyId);
@@ -543,8 +612,10 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the nullable integer64.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
         public long? GetNullableInteger64(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId)
         {
             ushort? propertyId = this.NamePropertyLookupMap.GetPropertyIdentifier(propertyLongId, propertySetIdentifier);
@@ -558,8 +629,9 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the string.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
         public string GetString(ushort propertyId)
         {
             if (!this.PropertyIdExists(propertyId))
@@ -595,8 +667,9 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the string.
         /// </summary>
+        /// <param name="propertyName">The MAPI property name.</param>
         public string GetString(string propertyName)
         {
             ushort? propertyId = this.NamePropertyLookupMap.GetPropertyIdentifier(propertyName);
@@ -610,8 +683,10 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the string8.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="encoding">The encoding to use.</param>
         public string GetString8(ushort propertyId, Encoding encoding)
         {
             if (!this.PropertyIdExists(propertyId))
@@ -630,8 +705,11 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the string8.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="encoding">The encoding to use.</param>
         public string GetString8(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, Encoding encoding)
         {
             ushort? propertyId = this.NamePropertyLookupMap.GetPropertyIdentifier(propertyLongId, propertySetIdentifier);
@@ -665,8 +743,10 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the time.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
         public DateTime GetTime(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId)
         {
             ushort? propertyId = this.NamePropertyLookupMap.GetPropertyIdentifier(propertyLongId, propertySetIdentifier);
@@ -680,8 +760,9 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the nullable time.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
         public DateTime? GetNullableTime(ushort propertyId)
         {
             byte[] value = this.GetValue(propertyId);
@@ -694,8 +775,10 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the nullable time.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
         public DateTime? GetNullableTime(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId)
         {
             ushort? propertyId = this.NamePropertyLookupMap.GetPropertyIdentifier(propertyLongId, propertySetIdentifier);
@@ -709,8 +792,9 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the guid.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
         public Guid GetGuid(ushort propertyId)
         {
             byte[] value = this.GetValue(propertyId);
@@ -724,8 +808,10 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the guid.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
         public Guid GetGuid(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId)
         {
             ushort? propertyId = this.NamePropertyLookupMap.GetPropertyIdentifier(propertyLongId, propertySetIdentifier);
@@ -739,8 +825,9 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the nullable guid.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
         public Guid? GetNullableGuid(ushort propertyId)
         {
             byte[] value = this.GetValue(propertyId);
@@ -752,8 +839,10 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the nullable guid.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
         public Guid? GetNullableGuid(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId)
         {
             ushort? propertyId = this.NamePropertyLookupMap.GetPropertyIdentifier(propertyLongId, propertySetIdentifier);
@@ -767,16 +856,19 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the binary.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
         public byte[] GetBinary(ushort propertyId)
         {
             return this.GetValue(propertyId);
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the binary.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
         public byte[] GetBinary(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId)
         {
             ushort? propertyId = this.NamePropertyLookupMap.GetPropertyIdentifier(propertyLongId, propertySetIdentifier);
@@ -806,25 +898,14 @@
 
             byte[] value = this.GetValue(propertyId);
 
-            var result = new short[value.Length / 2];
-            using (var stream = new MemoryStream(value))
-            {
-                var reader = new BinaryReader(stream);
-
-                do
-                {
-                    long index = reader.BaseStream.Position / 2;
-                    result[index] = reader.ReadInt16();
-                }
-                while (reader.BaseStream.Position != reader.BaseStream.Length);
-            }
-
-            return result;
+            return ReadFixedItems(value, 2, reader => reader.ReadInt16());
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the multiple integer16.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
         public short[] GetMultipleInteger16(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId)
         {
             ushort? propertyId = this.NamePropertyLookupMap.GetPropertyIdentifier(propertyLongId, propertySetIdentifier);
@@ -857,8 +938,10 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the multiple integer32.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
         public int[] GetMultipleInteger32(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId)
         {
             ushort? propertyId = this.NamePropertyLookupMap.GetPropertyIdentifier(propertyLongId, propertySetIdentifier);
@@ -871,21 +954,43 @@
             return this.GetMultipleInteger32(propertyId.Value);
         }
 
-        internal static int[] GetMultipleInteger32(byte[] value)
+        /// <summary>
+        ///     Reads the items of a multi-valued property whose items have a fixed size (the value is the items one after
+        ///     the other, without a count). An empty value has no items; a value that is not a whole number of items or
+        ///     an item that cannot be a value of its type is <see cref="System.IO.InvalidDataException"/>.
+        /// </summary>
+        private static T[] ReadFixedItems<T>(byte[] value, int itemSize, Func<BinaryReader, T> readItem)
         {
-            var result = new int[value.Length / 4];
+            if (value.Length % itemSize != 0)
+            {
+                throw new System.IO.InvalidDataException(
+                    "The value of a multi-valued property is not a whole number of items of " + itemSize + " bytes.");
+            }
+
+            var result = new T[value.Length / itemSize];
             using (var stream = new MemoryStream(value))
             {
                 var reader = new BinaryReader(stream);
-                do
+                try
                 {
-                    long index = reader.BaseStream.Position / 4;
-                    result[index] = reader.ReadInt32();
+                    for (int i = 0; i < result.Length; i++)
+                    {
+                        result[i] = readItem(reader);
+                    }
                 }
-                while (reader.BaseStream.Position != reader.BaseStream.Length);
+                catch (Exception ex) when (ex is ArgumentException || ex is OverflowException)
+                {
+                    // For example a time that is not a date.
+                    throw new System.IO.InvalidDataException("An item of a multi-valued property is not a value of its type.", ex);
+                }
             }
 
             return result;
+        }
+
+        internal static int[] GetMultipleInteger32(byte[] value)
+        {
+            return ReadFixedItems(value, 4, reader => reader.ReadInt32());
         }
 
         /// <summary>
@@ -905,25 +1010,14 @@
 
             byte[] value = this.GetValue(propertyId);
 
-            var result = new float[value.Length / 4];
-            using (var stream = new MemoryStream(value))
-            {
-                var reader = new BinaryReader(stream);
-
-                do
-                {
-                    long index = reader.BaseStream.Position / 4;
-                    result[index] = reader.ReadSingle();
-                }
-                while (reader.BaseStream.Position != reader.BaseStream.Length);
-            }
-
-            return result;
+            return ReadFixedItems(value, 4, reader => reader.ReadSingle());
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the multiple floating32.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
         public float[] GetMultipleFloating32(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId)
         {
             ushort? propertyId = this.NamePropertyLookupMap.GetPropertyIdentifier(propertyLongId, propertySetIdentifier);
@@ -952,26 +1046,14 @@
             }
 
             byte[] value = this.GetValue(propertyId);
-            var result = new double[value.Length / 8];
-
-            using (var stream = new MemoryStream(value))
-            {
-                var reader = new BinaryReader(stream);
-
-                do
-                {
-                    long index = reader.BaseStream.Position / 8;
-                    result[index] = reader.ReadDouble();
-                }
-                while (reader.BaseStream.Position != reader.BaseStream.Length);
-            }
-
-            return result;
+            return ReadFixedItems(value, 8, reader => reader.ReadDouble());
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the multiple floating64.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
         public double[] GetMultipleFloating64(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId)
         {
             ushort? propertyId = this.NamePropertyLookupMap.GetPropertyIdentifier(propertyLongId, propertySetIdentifier);
@@ -985,8 +1067,9 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the multiple currency.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
         public decimal[] GetMultipleCurrency(ushort propertyId)
         {
             if (!this.PropertyIdExists(propertyId))
@@ -996,25 +1079,14 @@
 
             byte[] value = this.GetValue(propertyId);
 
-            var result = new decimal[value.Length / 8];
-            using (var stream = new MemoryStream(value))
-            {
-                var reader = new BinaryReader(stream);
-
-                do
-                {
-                    long index = reader.BaseStream.Position / 8;
-                    result[index] = Decimal.FromOACurrency(reader.ReadInt64());
-                }
-                while (reader.BaseStream.Position != reader.BaseStream.Length);
-            }
-
-            return result;
+            return ReadFixedItems(value, 8, reader => Decimal.FromOACurrency(reader.ReadInt64()));
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the multiple currency.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
         public decimal[] GetMultipleCurrency(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId)
         {
             ushort? propertyId = this.NamePropertyLookupMap.GetPropertyIdentifier(propertyLongId, propertySetIdentifier);
@@ -1028,8 +1100,9 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the multiple floating time.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
         public DateTime[] GetMultipleFloatingTime(ushort propertyId)
         {
             if (!this.PropertyIdExists(propertyId))
@@ -1038,25 +1111,14 @@
             }
 
             byte[] value = this.GetValue(propertyId);
-            var result = new DateTime[value.Length / 8];
-
-            using (var stream = new MemoryStream(value))
-            {
-                var reader = new BinaryReader(stream);
-                do
-                {
-                    long index = reader.BaseStream.Position / 8;
-                    result[index] = DateTime.FromOADate(reader.ReadDouble());
-                }
-                while (reader.BaseStream.Position != reader.BaseStream.Length);
-            }
-
-            return result;
+            return ReadFixedItems(value, 8, reader => DateTime.FromOADate(reader.ReadDouble()));
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the multiple floating time.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
         public DateTime[] GetMultipleFloatingTime(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId)
         {
             ushort? propertyId = this.NamePropertyLookupMap.GetPropertyIdentifier(propertyLongId, propertySetIdentifier);
@@ -1070,8 +1132,9 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the multiple integer64.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
         public long[] GetMultipleInteger64(ushort propertyId)
         {
             if (!this.PropertyIdExists(propertyId))
@@ -1081,25 +1144,14 @@
 
             byte[] value = this.GetValue(propertyId);
 
-            var result = new long[value.Length / 8];
-            using (var stream = new MemoryStream(value))
-            {
-                var reader = new BinaryReader(stream);
-
-                do
-                {
-                    long index = reader.BaseStream.Position / 8;
-                    result[index] = reader.ReadInt64();
-                }
-                while (reader.BaseStream.Position != reader.BaseStream.Length);
-            }
-
-            return result;
+            return ReadFixedItems(value, 8, reader => reader.ReadInt64());
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the multiple integer64.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
         public long[] GetMultipleInteger64(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId)
         {
             ushort? propertyId = this.NamePropertyLookupMap.GetPropertyIdentifier(propertyLongId, propertySetIdentifier);
@@ -1115,17 +1167,10 @@
         /// <summary>
         ///     Gets the value of the given Property ID as an array of strings.
         /// </summary>
-        /// <param name="propertyId"></param>
-        /// <returns></returns>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <returns>The decoded string values, or <see langword="null"/> when the property is not present.</returns>
         /// <remarks>
         ///     Storing variable length properties requires a mechanism for indicating the size of each item.
-        /// </remarks>
-        /// <summary>
-        ///     
-        /// </summary>
-        /// <param name="propertyId"></param>
-        /// <returns></returns>
-        /// <remarks>
         ///     2.3.3.4.2 MV Properties with Variable-size Base Type
         /// </remarks>
         public virtual string[] GetMultipleString(ushort propertyId)
@@ -1143,8 +1188,10 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the multiple string.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
         public string[] GetMultipleString(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId)
         {
             ushort? propertyId = this.NamePropertyLookupMap.GetPropertyIdentifier(propertyLongId, propertySetIdentifier);
@@ -1158,8 +1205,9 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the multiple string.
         /// </summary>
+        /// <param name="propertyName">The MAPI property name.</param>
         public string[] GetMultipleString(string propertyName)
         {
             ushort? propertyId = this.NamePropertyLookupMap.GetPropertyIdentifier(propertyName);
@@ -1173,8 +1221,10 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the multiple string8.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="encoding">The encoding to use.</param>
         public virtual string[] GetMultipleString8(ushort propertyId, Encoding encoding)
         {
             if (!this.PropertyIdExists(propertyId))
@@ -1190,7 +1240,7 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the multiple string8.
         /// </summary>
         public string[] GetMultipleString8(
             PropertySetIdentifier propertySetIdentifier,
@@ -1208,8 +1258,9 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the multiple time.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
         public DateTime[] GetMultipleTime(ushort propertyId)
         {
             if (!this.PropertyIdExists(propertyId))
@@ -1219,25 +1270,14 @@
 
             byte[] value = this.GetValue(propertyId);
 
-            var result = new DateTime[value.Length / 8];
-            using (var stream = new MemoryStream(value))
-            {
-                var reader = new BinaryReader(stream);
-
-                do
-                {
-                    long index = reader.BaseStream.Position / 8;
-                    result[index] = DateTime.FromFileTimeUtc(reader.ReadInt64());
-                }
-                while (reader.BaseStream.Position != reader.BaseStream.Length);
-            }
-
-            return result;
+            return ReadFixedItems(value, 8, reader => DateTime.FromFileTimeUtc(reader.ReadInt64()));
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the multiple time.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
         public DateTime[] GetMultipleTime(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId)
         {
             ushort? propertyId = this.NamePropertyLookupMap.GetPropertyIdentifier(propertyLongId, propertySetIdentifier);
@@ -1251,8 +1291,9 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the multiple guid.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
         public Guid[] GetMultipleGuid(ushort propertyId)
         {
             if (!this.PropertyIdExists(propertyId))
@@ -1262,25 +1303,14 @@
 
             byte[] value = this.GetValue(propertyId);
 
-            var result = new Guid[value.Length / 16];
-            using (var stream = new MemoryStream(value))
-            {
-                var reader = new BinaryReader(stream);
-
-                do
-                {
-                    long index = reader.BaseStream.Position / 16;
-                    result[index] = new Guid(reader.ReadBytes(16));
-                }
-                while (reader.BaseStream.Position != reader.BaseStream.Length);
-            }
-
-            return result;
+            return ReadFixedItems(value, 16, reader => new Guid(reader.ReadBytes(16)));
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the multiple guid.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
         public Guid[] GetMultipleGuid(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId)
         {
             ushort? propertyId = this.NamePropertyLookupMap.GetPropertyIdentifier(propertyLongId, propertySetIdentifier);
@@ -1294,8 +1324,9 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the multiple binary.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
         public virtual byte[][] GetMultipleBinary(ushort propertyId)
         {
             if (!this.PropertyIdExists(propertyId))
@@ -1306,8 +1337,10 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the multiple binary.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
         public byte[][] GetMultipleBinary(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId)
         {
             ushort? propertyId = this.NamePropertyLookupMap.GetPropertyIdentifier(propertyLongId, propertySetIdentifier);
@@ -1321,8 +1354,9 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the multiple binary.
         /// </summary>
+        /// <param name="propertyName">The MAPI property name.</param>
         public byte[][] GetMultipleBinary(string propertyName)
         {
             ushort? propertyId = this.NamePropertyLookupMap.GetPropertyIdentifier(propertyName);
@@ -1365,6 +1399,9 @@
         {
             uint ulCount = reader.ReadUInt32();
 
+            // The offsets come from the data: there must be room for them, and each item must lie inside the value and
+            // not before the item that precedes it.
+            DRIT.Mail.Mapi.Structures.SafeRead.EnsureItems(reader, ulCount, 4);
             uint[] rgulDataOffset = new uint[ulCount];
 
             for (int i = 0; i < ulCount; i++)
@@ -1372,25 +1409,20 @@
                 rgulDataOffset[i] = reader.ReadUInt32();
             }
 
+            long length = reader.BaseStream.Length;
             var result = new List<byte[]>();
             for (int i = 0; i < ulCount; i++)
             {
-                long start = (int)rgulDataOffset[i];
-                long end;
+                long start = rgulDataOffset[i];
+                long end = i + 1 < ulCount ? rgulDataOffset[i + 1] : length;
 
-                //Not the last
-                if (i + 1 < ulCount)
+                if (start > length || end > length || end < start)
                 {
-                    end = (int)rgulDataOffset[i + 1];
-                }
-                else
-                {
-                    end = reader.BaseStream.Length;
+                    throw new System.IO.InvalidDataException("The offsets of the items of a multi-valued property are not inside the value or not in order.");
                 }
 
                 reader.BaseStream.Position = start;
-                result.Add(reader.ReadBytes(Convert.ToInt32(end - start)));
-
+                result.Add(reader.ReadBytes((int)(end - start)));
             }
 
             return result;
@@ -1436,18 +1468,20 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the value.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
         public abstract byte[] GetValue(ushort propertyId);
 
         /// <summary>
         /// Determines whether the specified property identifier exists.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
         protected abstract bool PropertyIdExists(ushort propertyId);
 
 
         /// <summary>
-        /// Gets or sets the NamePropertyLookupMap.
+        /// Gets or sets the name property lookup map value.
         /// </summary>
         public virtual AbstractNamePropertyLookupMap NamePropertyLookupMap { get; set; }
 
@@ -1474,19 +1508,24 @@
         /// <summary>
         /// Removes the specified property.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
         public abstract void RemoveProperty(ushort propertyId);
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the integer16.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetInteger16(ushort propertyId, short value)
         {
             this.SetValue(propertyId,PropertyType.PtypInteger16, BitConverter.GetBytes(value));
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the integer16.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetInteger16(ushort propertyId, short? value)
         {
             if (!value.HasValue)
@@ -1500,40 +1539,52 @@
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the integer16.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetInteger16(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, short value)
         {
             this.SetInteger16(this.NamePropertyLookupMap.CreateOrGetPropertyIdentifier(propertyLongId, propertySetIdentifier), value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the integer16.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetInteger16(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, short? value)
         {
             this.SetInteger16(this.NamePropertyLookupMap.CreateOrGetPropertyIdentifier(propertyLongId, propertySetIdentifier), value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the integer16.
         /// </summary>
+        /// <param name="propertyName">The MAPI property name.</param>
+        /// <param name="value">The value to process.</param>
         public void SetInteger16(string propertyName, short value)
         {
             this.SetInteger16(this.NamePropertyLookupMap.CreateOrGetPropertyIdentifier(propertyName), value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the integer32.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetInteger32(ushort propertyId, int value)
         {
             this.SetValue(propertyId,PropertyType.PtypInteger32, BitConverter.GetBytes(value));
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the integer32.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetInteger32(ushort propertyId, int? value)
         {
             if (!value.HasValue)
@@ -1547,32 +1598,42 @@
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the integer32.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetInteger32(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, int value)
         {
             this.SetInteger32(this.NamePropertyLookupMap.CreateOrGetPropertyIdentifier(propertyLongId, propertySetIdentifier), value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the integer32.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetInteger32(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, int? value)
         {
             this.SetInteger32(this.NamePropertyLookupMap.CreateOrGetPropertyIdentifier(propertyLongId, propertySetIdentifier), value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the floating32.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetFloating32(ushort propertyId, float value)
         {
             this.SetValue(propertyId, PropertyType.PtypFloating32,BitConverter.GetBytes(value));
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the floating32.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetFloating32(ushort propertyId, float? value)
         {
             if (!value.HasValue)
@@ -1586,32 +1647,42 @@
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the floating32.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetFloating32(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, float value)
         {
             this.SetFloating32(this.NamePropertyLookupMap.CreateOrGetPropertyIdentifier(propertyLongId, propertySetIdentifier), value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the floating32.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetFloating32(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, float? value)
         {
             this.SetFloating32(this.NamePropertyLookupMap.CreateOrGetPropertyIdentifier(propertyLongId, propertySetIdentifier), value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the floating64.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetFloating64(ushort propertyId, double value)
         {
             this.SetValue(propertyId, PropertyType.PtypFloating64, BitConverter.GetBytes(value));
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the floating64.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetFloating64(ushort propertyId, double? value)
         {
             if (!value.HasValue)
@@ -1625,32 +1696,42 @@
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the floating64.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetFloating64(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, double value)
         {
             this.SetFloating64(this.NamePropertyLookupMap.CreateOrGetPropertyIdentifier(propertyLongId, propertySetIdentifier), value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the floating64.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetFloating64(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, double? value)
         {
             this.SetFloating64(this.NamePropertyLookupMap.CreateOrGetPropertyIdentifier(propertyLongId, propertySetIdentifier), value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the currency.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetCurrency(ushort propertyId, decimal value)
         {
             this.SetValue(propertyId, PropertyType.PtypCurrency, BitConverter.GetBytes(Decimal.ToOACurrency(value)));
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the currency.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetCurrency(ushort propertyId, decimal? value)
         {
             if (!value.HasValue)
@@ -1664,32 +1745,42 @@
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the currency.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetCurrency(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, decimal value)
         {
             this.SetCurrency(this.NamePropertyLookupMap.CreateOrGetPropertyIdentifier(propertyLongId, propertySetIdentifier), value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the currency.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetCurrency(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, decimal? value)
         {
             this.SetCurrency(this.NamePropertyLookupMap.CreateOrGetPropertyIdentifier(propertyLongId, propertySetIdentifier), value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the floating time.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetFloatingTime(ushort propertyId, DateTime value)
         {
             this.SetValue(propertyId, PropertyType.PtypFloatingTime, BitConverter.GetBytes(value.ToOADate()));
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the floating time.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetFloatingTime(ushort propertyId, DateTime? value)
         {
             if (!value.HasValue)
@@ -1703,32 +1794,42 @@
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the floating time.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetFloatingTime(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, DateTime value)
         {
             this.SetFloatingTime(this.NamePropertyLookupMap.CreateOrGetPropertyIdentifier(propertyLongId, propertySetIdentifier), value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the floating time.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetFloatingTime(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, DateTime? value)
         {
             this.SetFloatingTime(this.NamePropertyLookupMap.CreateOrGetPropertyIdentifier(propertyLongId, propertySetIdentifier), value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the boolean.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public virtual void SetBoolean(ushort propertyId, bool value)
         {
             this.SetValue(propertyId, PropertyType.PtypBoolean, BitConverter.GetBytes(value));
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the boolean.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetBoolean(ushort propertyId, bool? value)
         {
             if (!value.HasValue)
@@ -1742,32 +1843,42 @@
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the boolean.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetBoolean(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, bool value)
         {
             this.SetBoolean(this.NamePropertyLookupMap.CreateOrGetPropertyIdentifier(propertyLongId, propertySetIdentifier), value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the boolean.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetBoolean(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, bool? value)
         {
             this.SetBoolean(this.NamePropertyLookupMap.CreateOrGetPropertyIdentifier(propertyLongId, propertySetIdentifier), value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the integer64.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetInteger64(ushort propertyId, long value)
         {
             this.SetValue(propertyId, PropertyType.PtypInteger64, BitConverter.GetBytes(value));
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the integer64.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetInteger64(ushort propertyId, long? value)
         {
             if (!value.HasValue)
@@ -1781,24 +1892,32 @@
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the integer64.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetInteger64(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, long value)
         {
             this.SetInteger64(this.NamePropertyLookupMap.CreateOrGetPropertyIdentifier(propertyLongId, propertySetIdentifier), value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the integer64.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetInteger64(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, long? value)
         {
             this.SetInteger64(this.NamePropertyLookupMap.CreateOrGetPropertyIdentifier(propertyLongId, propertySetIdentifier), value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the string.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetString(ushort propertyId, string value)
         {
             if (value == null)
@@ -1812,24 +1931,32 @@
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the string.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetString(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, string value)
         {
             this.SetString(this.NamePropertyLookupMap.CreateOrGetPropertyIdentifier(propertyLongId, propertySetIdentifier), value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the string.
         /// </summary>
+        /// <param name="propertyName">The MAPI property name.</param>
+        /// <param name="value">The value to process.</param>
         public void SetString(string propertyName, string value)
         {
             this.SetString(this.NamePropertyLookupMap.CreateOrGetPropertyIdentifier(propertyName), value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the string8.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
+        /// <param name="encoding">The encoding to use.</param>
         public void SetString8(ushort propertyId, string value, Encoding encoding)
         {
             if (value == null)
@@ -1843,24 +1970,32 @@
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the string8.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
+        /// <param name="encoding">The encoding to use.</param>
         public void SetString8(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, string value, Encoding encoding)
         {
             this.SetString8(this.NamePropertyLookupMap.CreateOrGetPropertyIdentifier(propertyLongId, propertySetIdentifier), value, encoding);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the time.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetTime(ushort propertyId, DateTime value)
         {
             this.SetValue(propertyId, PropertyType.PtypTime, BitConverter.GetBytes(value.ToFileTimeUtc()));
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the time.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetTime(ushort propertyId, DateTime? value)
         {
             if (!value.HasValue)
@@ -1874,32 +2009,42 @@
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the time.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetTime(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, DateTime value)
         {
             this.SetTime(this.NamePropertyLookupMap.CreateOrGetPropertyIdentifier(propertyLongId, propertySetIdentifier), value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the time.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetTime(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, DateTime? value)
         {
             this.SetTime(this.NamePropertyLookupMap.CreateOrGetPropertyIdentifier(propertyLongId, propertySetIdentifier), value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the guid.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetGuid(ushort propertyId, Guid value)
         {
             this.SetValue(propertyId, PropertyType.PtypGuid, value.ToByteArray());
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the guid.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetGuid(ushort propertyId, Guid? value)
         {
             if (!value.HasValue)
@@ -1913,24 +2058,50 @@
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the guid.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetGuid(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, Guid value)
         {
             this.SetGuid(this.NamePropertyLookupMap.CreateOrGetPropertyIdentifier(propertyLongId, propertySetIdentifier), value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the guid.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetGuid(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, Guid? value)
         {
             this.SetGuid(this.NamePropertyLookupMap.CreateOrGetPropertyIdentifier(propertyLongId, propertySetIdentifier), value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        ///     Sets the value of a property of the type object (a table or an embedded message that is kept apart from the
+        ///     properties, as the recipients and the attachments of a message are). The value is the structure of that type
+        ///     (in a PST file the node identifier and the size of the data), a null value removes the property.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
+        public void SetObject(ushort propertyId, byte[] value)
+        {
+            if (value == null)
+            {
+                this.RemoveProperty(propertyId);
+                return;
+            }
+
+            this.SetValue(propertyId, PropertyType.PtypObject, value);
+        }
+
+        /// <summary>
+        /// Sets the binary.
+        /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetBinary(ushort propertyId, byte[] value)
         {
             if (value == null)
@@ -1943,16 +2114,21 @@
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the binary.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetBinary(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, byte[] value)
         {
             this.SetBinary(this.NamePropertyLookupMap.CreateOrGetPropertyIdentifier(propertyLongId, propertySetIdentifier), value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple integer16.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetMultipleInteger16(ushort propertyId, short[] value)
         {
             if (value == null)
@@ -1975,16 +2151,21 @@
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple integer16.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetMultipleInteger16(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, short[] value)
         {
             this.SetMultipleInteger16(this.NamePropertyLookupMap.CreateOrGetPropertyIdentifier(propertyLongId, propertySetIdentifier), value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple integer32.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetMultipleInteger32(ushort propertyId, int[] value)
         {
             if (value == null)
@@ -2007,16 +2188,21 @@
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple integer32.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetMultipleInteger32(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, int[] value)
         {
             this.SetMultipleInteger32(this.NamePropertyLookupMap.CreateOrGetPropertyIdentifier(propertyLongId, propertySetIdentifier), value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple floating32.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetMultipleFloating32(ushort propertyId, float[] value)
         {
             if (value == null)
@@ -2039,16 +2225,21 @@
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple floating32.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetMultipleFloating32(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, float[] value)
         {
             this.SetMultipleFloating32(this.NamePropertyLookupMap.CreateOrGetPropertyIdentifier(propertyLongId, propertySetIdentifier), value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple floating64.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetMultipleFloating64(ushort propertyId, double[] value)
         {
             if (value == null)
@@ -2071,16 +2262,21 @@
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple floating64.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetMultipleFloating64(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, double[] value)
         {
             this.SetMultipleFloating64(this.NamePropertyLookupMap.CreateOrGetPropertyIdentifier(propertyLongId, propertySetIdentifier), value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple currency.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetMultipleCurrency(ushort propertyId, decimal[] value)
         {
             if (value == null)
@@ -2103,16 +2299,21 @@
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple currency.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetMultipleCurrency(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, decimal[] value)
         {
             this.SetMultipleCurrency(this.NamePropertyLookupMap.CreateOrGetPropertyIdentifier(propertyLongId, propertySetIdentifier), value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple floating time.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetMultipleFloatingTime(ushort propertyId, DateTime[] value)
         {
             if (value == null)
@@ -2135,16 +2336,21 @@
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple floating time.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetMultipleFloatingTime(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, DateTime[] value)
         {
             this.SetMultipleFloatingTime(this.NamePropertyLookupMap.CreateOrGetPropertyIdentifier(propertyLongId, propertySetIdentifier), value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple integer64.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetMultipleInteger64(ushort propertyId, long[] value)
         {
             if (value == null)
@@ -2167,16 +2373,21 @@
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple integer64.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetMultipleInteger64(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, long[] value)
         {
             this.SetMultipleInteger64(this.NamePropertyLookupMap.CreateOrGetPropertyIdentifier(propertyLongId, propertySetIdentifier), value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple string.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public virtual void SetMultipleString(ushort propertyId, string[] value)
         {
             var byteValue = GetMultiValuedVariableSizeBaseTypePropertiesByteValue(value.Select(x => this._defaultStringEncoding.GetBytes(x)).ToList());
@@ -2185,24 +2396,32 @@
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple string.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetMultipleString(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, string[] value)
         {
             this.SetMultipleString(this.NamePropertyLookupMap.CreateOrGetPropertyIdentifier(propertyLongId, propertySetIdentifier), value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple string.
         /// </summary>
+        /// <param name="propertyName">The MAPI property name.</param>
+        /// <param name="value">The value to process.</param>
         public void SetMultipleString(string propertyName, string[] value)
         {
             this.SetMultipleString(this.NamePropertyLookupMap.CreateOrGetPropertyIdentifier(propertyName), value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple string8.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
+        /// <param name="encoding">The encoding to use.</param>
         public virtual void SetMultipleString8(ushort propertyId, string[] value, Encoding encoding)
         {
             var byteValue = GetMultiValuedVariableSizeBaseTypePropertiesByteValue(value.Select(x => encoding.GetBytes(x)).ToList());
@@ -2211,7 +2430,7 @@
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple string8.
         /// </summary>
         public void SetMultipleString8(
             PropertySetIdentifier propertySetIdentifier,
@@ -2223,8 +2442,10 @@
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple time.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetMultipleTime(ushort propertyId, DateTime[] value)
         {
             if (value == null)
@@ -2247,16 +2468,21 @@
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple time.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetMultipleTime(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, DateTime[] value)
         {
             this.SetMultipleTime(this.NamePropertyLookupMap.CreateOrGetPropertyIdentifier(propertyLongId, propertySetIdentifier), value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple guid.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetMultipleGuid(ushort propertyId, Guid[] value)
         {
             if (value == null)
@@ -2279,16 +2505,21 @@
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple guid.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetMultipleGuid(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, Guid[] value)
         {
             this.SetMultipleGuid(this.NamePropertyLookupMap.CreateOrGetPropertyIdentifier(propertyLongId, propertySetIdentifier), value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple binary.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public virtual void SetMultipleBinary(ushort propertyId, byte[][] value)
         {
             var byteValue = GetMultiValuedVariableSizeBaseTypePropertiesByteValue(value.Select(x => x).ToList());
@@ -2297,32 +2528,42 @@
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple binary.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetMultipleBinary(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, byte[][] value)
         {
             this.SetMultipleBinary(this.NamePropertyLookupMap.CreateOrGetPropertyIdentifier(propertyLongId, propertySetIdentifier), value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple binary.
         /// </summary>
+        /// <param name="propertyName">The MAPI property name.</param>
+        /// <param name="value">The value to process.</param>
         public void SetMultipleBinary(string propertyName, byte[][] value)
         {
             this.SetMultipleBinary(this.NamePropertyLookupMap.CreateOrGetPropertyIdentifier(propertyName), value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the null.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="propertyType">The property type used by the operation.</param>
         public void SetNull(ushort propertyId, PropertyType propertyType)
         {
             this.SetValue(propertyId,propertyType,null);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the null.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="propertyType">The property type used by the operation.</param>
         public void SetNull(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, PropertyType propertyType)
         {
             this.SetValue(this.NamePropertyLookupMap.CreateOrGetPropertyIdentifier(propertyLongId, propertySetIdentifier), propertyType, null);
@@ -2334,7 +2575,7 @@
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the value.
         /// </summary>
         public void SetValue(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, PropertyType propertyType,
             byte[] value)
@@ -2349,8 +2590,10 @@
         #endregion
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the property value as string.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="propertyType">The property type used by the operation.</param>
         public string GetPropertyValueAsString(ushort propertyId, PropertyType propertyType)
         {
             if (propertyType == PropertyType.PtypInteger32)

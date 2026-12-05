@@ -284,7 +284,7 @@ namespace DRIT.Mail.Mapi.API
         private MapiEmailMessageOriginalSenderRecipient _originalSender;
 
         /// <summary>
-        /// The OriginalSender method.
+        /// Gets or sets the original sender value.
         /// </summary>
         public IRecipient OriginalSender
         {
@@ -302,7 +302,7 @@ namespace DRIT.Mail.Mapi.API
         private MapiEmailMessageOriginalSentRepresentingRecipient _originalSentRepresenting;
 
         /// <summary>
-        /// The OriginalSentRepresenting method.
+        /// Gets or sets the original sent representing value.
         /// </summary>
         public IRecipient OriginalSentRepresenting
         {
@@ -377,8 +377,10 @@ namespace DRIT.Mail.Mapi.API
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the received by.
         /// </summary>
+        /// <param name="name">Specifies the name value.</param>
+        /// <param name="emailAddress">The email address used by the operation.</param>
         public void SetReceivedBy(string name, string emailAddress)
         {
             this.ReceivedBy.AddressType = "SMTP";
@@ -406,8 +408,10 @@ namespace DRIT.Mail.Mapi.API
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the received representing.
         /// </summary>
+        /// <param name="name">Specifies the name value.</param>
+        /// <param name="emailAddress">The email address used by the operation.</param>
         public void SetReceivedRepresenting(string name, string emailAddress)
         {
             this.ReceivedRepresenting.AddressType = "SMTP";
@@ -531,7 +535,7 @@ namespace DRIT.Mail.Mapi.API
         private MapiEmailMessageSenderRecipient _sender;
 
         /// <summary>
-        /// The Sender method.
+        /// Gets or sets the sender value.
         /// </summary>
         public IRecipient Sender
         {
@@ -549,7 +553,7 @@ namespace DRIT.Mail.Mapi.API
         private MapiEmailMessageSentRepresentingRecipient _sentRepresenting;
 
         /// <summary>
-        /// The SentRepresenting method.
+        /// Gets or sets the sent representing value.
         /// </summary>
         public IRecipient SentRepresenting
         {
@@ -602,7 +606,7 @@ namespace DRIT.Mail.Mapi.API
         }
 
         /// <summary>
-        /// The HasReplied method.
+        /// Gets a value indicating whether this object has replied.
         /// </summary>
         public bool HasReplied
         {
@@ -649,7 +653,7 @@ namespace DRIT.Mail.Mapi.API
         }
 
         /// <summary>
-        /// The VotingResponse method.
+        /// Gets or sets the voting response value.
         /// </summary>
         public string VotingResponse
         {
@@ -661,7 +665,7 @@ namespace DRIT.Mail.Mapi.API
         }
 
         /// <summary>
-        /// The MapiEmailMessage method.
+        /// Gets or sets the mapi email message value.
         /// </summary>
         public MapiEmailMessage MapiEmailMessage
         {

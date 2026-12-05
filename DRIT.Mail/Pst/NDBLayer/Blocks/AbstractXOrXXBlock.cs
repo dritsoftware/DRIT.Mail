@@ -7,6 +7,8 @@
     using System.Text;
     using System.Threading.Tasks;
 
+    using DRIT.Mail.Pst.Validation;
+
     internal abstract class AbstractXOrXXBlock
     {
         protected AbstractXOrXXBlock(IBlockTrailer blockTrailer, int blockSizeIncrement, byte cLevel, int bidSize = 8)
@@ -161,27 +163,42 @@
         }
         internal int GetPaddingSize()
         {
-            if (this.TotalSize <= this._blockSizeIncrement)
-            {
-                return this._blockSizeIncrement - this.TotalSize;
-            }
-
-            if (this.TotalSize % 64 == 0)
-            {
-                return 0;
-            }
-
-            int numberOfBlockIncrementsRequired = (this.TotalSize/this._blockSizeIncrement) + 1;
-            int rgbPaddingSize =
-                (this._blockSizeIncrement * numberOfBlockIncrementsRequired) - this.TotalSize;
-            
-            return rgbPaddingSize;
+            return (this._blockSizeIncrement - (this.TotalSize % this._blockSizeIncrement)) % this._blockSizeIncrement;
         }
 
         /// <summary>
         ///     Writes the block trailer to the specified writer.
         /// </summary>
         /// <param name="writer"></param>
+        /// <summary>
+        ///     Returns how many of the declared entries can be read before the block trailer, and records an
+        ///     error when the declared count does not fit in the block.
+        /// </summary>
+        /// <remarks>
+        ///     The entry count is a 16 bit value read from the file. Reading it blindly runs into the trailer and
+        ///     beyond the block (or into the next block when the stream is not bounded).
+        /// </remarks>
+        protected int GetReadableEntryCount(BinaryReader reader, ValidationResults validationResults, string component)
+        {
+            int declared = this.cEnt;
+            var stream = reader.BaseStream;
+            if (!stream.CanSeek)
+            {
+                return declared;
+            }
+
+            long available = stream.Length - stream.Position - this.BlockTrailer.Size;
+            long fits = available <= 0 ? 0 : available / this._bidSize;
+            if (declared <= fits)
+            {
+                return declared;
+            }
+
+            validationResults.AddError("NDB", component,
+                string.Format("The entry count {0} does not fit in the block (at most {1} entries).", declared, fits));
+            return (int)fits;
+        }
+
         internal void WriteTrailer(BinaryWriter writer)
         {
             this.BlockTrailer.Write(writer);

@@ -10,6 +10,8 @@ namespace DRIT.Mail.Rfc.Crypto.Cms
         /// <summary>
         ///     Initializes a new instance of the <see cref="ContentInfo"/> class.
         /// </summary>
+        /// <param name="contentType">The content type used by the operation.</param>
+        /// <param name="content">Specifies the content value.</param>
         public ContentInfo(string contentType, byte[]? content)
         {
             this.ContentType = contentType ?? throw new ArgumentNullException(nameof(contentType));

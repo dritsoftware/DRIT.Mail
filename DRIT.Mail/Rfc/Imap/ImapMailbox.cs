@@ -9,14 +9,6 @@ namespace DRIT.Mail.Rfc.Imap
         /// <summary>
         ///     Initializes a new instance of the <see cref="ImapMailbox"/> class.
         /// </summary>
-        /// <param name="name">The mailbox name.</param>
-        /// <param name="isReadOnly">Whether the mailbox was opened read-only.</param>
-        /// <param name="exists">The number of messages in the mailbox.</param>
-        /// <param name="recent">The number of recent messages.</param>
-        /// <param name="uidValidity">The UIDVALIDITY value.</param>
-        /// <param name="uidNext">The UIDNEXT value.</param>
-        /// <param name="permanentFlags">The permanent flags the server will persist.</param>
-        /// <param name="firstUnseen">The sequence number of the first unseen message.</param>
         public ImapMailbox(
             string name,
             bool isReadOnly,

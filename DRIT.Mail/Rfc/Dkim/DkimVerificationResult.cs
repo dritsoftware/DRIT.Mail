@@ -13,6 +13,7 @@ namespace DRIT.Mail.Rfc.Dkim
         /// <summary>
         ///     Initializes a new instance of the <see cref="DkimVerificationResult"/> class.
         /// </summary>
+        /// <param name="signatures">Specifies the signatures value.</param>
         public DkimVerificationResult(IReadOnlyList<DkimSignatureResult> signatures)
         {
             this.Signatures = signatures ?? Array.Empty<DkimSignatureResult>();

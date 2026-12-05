@@ -21,6 +21,7 @@
         /// <summary>
         ///     Initializes a new instance of the <see cref="CalendarWriter"/> class.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         public CalendarWriter(Stream stream)
             : this(stream, false)
         {
@@ -29,6 +30,8 @@
         /// <summary>
         ///     Initializes a new instance of the <see cref="CalendarWriter"/> class.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
+        /// <param name="leaveOpen">The leave open used by the operation.</param>
         public CalendarWriter(Stream stream, bool leaveOpen)
         {
             this.stream = stream ?? throw new ArgumentNullException(nameof(stream));
@@ -38,6 +41,7 @@
         /// <summary>
         ///     Writes a single calendar to the stream.
         /// </summary>
+        /// <param name="calendar">Specifies the calendar value.</param>
         public void Write(Calendar calendar)
         {
             if (calendar == null)
@@ -519,7 +523,7 @@
             }
             else if (dateTime.TimeZoneId != null)
             {
-                parameters = "TZID=" + dateTime.TimeZoneId;
+                parameters = "TZID=" + QuoteParameter(dateTime.TimeZoneId);
             }
 
             WriteProperty(sb, name, parameters, dateTime.ToString());
@@ -532,18 +536,37 @@
                 return;
             }
 
-            var value = new StringBuilder();
-            for (int i = 0; i < dates.Count; i++)
+            // the values of one line share the parameters: dates in another zone, dates without a time and UTC times
+            // are lines of their own
+            var groups = new List<string>();
+            var lines = new Dictionary<string, StringBuilder>(StringComparer.Ordinal);
+            foreach (ICalDateTime date in dates)
             {
-                if (i > 0)
+                string parameters = date.IsDateOnly ? "VALUE=DATE" : (date.TimeZoneId != null && !date.IsUtc ? "TZID=" + QuoteParameter(date.TimeZoneId) : string.Empty);
+                StringBuilder value;
+                if (!lines.TryGetValue(parameters, out value))
+                {
+                    lines[parameters] = value = new StringBuilder();
+                    groups.Add(parameters);
+                }
+                else
                 {
                     value.Append(',');
                 }
 
-                value.Append(dates[i].ToString());
+                value.Append(date.ToString());
             }
 
-            WriteProperty(sb, name, null, value.ToString());
+            foreach (string parameters in groups)
+            {
+                WriteProperty(sb, name, parameters.Length == 0 ? null : parameters, lines[parameters].ToString());
+            }
+        }
+
+        /// <summary>A parameter value with a colon, semicolon or comma is quoted (RFC 5545 3.2).</summary>
+        private static string QuoteParameter(string value)
+        {
+            return value.IndexOfAny(new[] { ':', ';', ',' }) >= 0 ? "\"" + value + "\"" : value;
         }
 
         private static void WriteOrganizer(StringBuilder sb, Organizer organizer)
@@ -922,7 +945,7 @@
         }
 
         /// <summary>
-        /// The Dispose method.
+        /// Processes the dispose data.
         /// </summary>
         public void Dispose()
         {

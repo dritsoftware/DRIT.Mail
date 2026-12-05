@@ -180,6 +180,12 @@ namespace DRIT.Mail.Pst.UnitTest.LTPLayer
                     cbData = 4,
                     iBit = 1
                 });
+
+            // The column list holds every column; the dictionary above holds the first one of each property ID.
+            foreach (var column in tcinfo.rgTCOLDESC.Values)
+            {
+                tcinfo.Columns.Add(column);
+            }
         }
     }
 }

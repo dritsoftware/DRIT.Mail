@@ -8,6 +8,7 @@ namespace DRIT.Mail.Rfc.Dkim
     using System.Text;
 
     using DRIT.Mail.Rfc.Crypto;
+    using DRIT.Mail.Rfc.Crypto.Asn1;
     using DRIT.Mail.Rfc.Mime;
 
     /// <summary>
@@ -18,6 +19,8 @@ namespace DRIT.Mail.Rfc.Dkim
     public sealed class DkimVerifier
     {
         private readonly IDkimKeyResolver keyResolver;
+
+        private readonly DkimVerifierOptions options;
 
         /// <summary>
         ///     Initializes a new instance of the <see cref="DkimVerifier"/> class with the
@@ -32,14 +35,28 @@ namespace DRIT.Mail.Rfc.Dkim
         ///     Initializes a new instance of the <see cref="DkimVerifier"/> class with the
         ///     specified key resolver.
         /// </summary>
+        /// <param name="keyResolver">The key resolver used by the operation.</param>
         public DkimVerifier(IDkimKeyResolver keyResolver)
+            : this(keyResolver, new DkimVerifierOptions())
+        {
+        }
+
+        /// <summary>
+        ///     Initializes a new instance of the <see cref="DkimVerifier"/> class with the specified key resolver and
+        ///     options.
+        /// </summary>
+        /// <param name="keyResolver">The key resolver used by the operation.</param>
+        /// <param name="options">What is accepted besides what RFC 6376 requires.</param>
+        public DkimVerifier(IDkimKeyResolver keyResolver, DkimVerifierOptions options)
         {
             this.keyResolver = keyResolver ?? throw new ArgumentNullException(nameof(keyResolver));
+            this.options = options ?? throw new ArgumentNullException(nameof(options));
         }
 
         /// <summary>
         ///     Verifies the DKIM signatures in the given raw message bytes.
         /// </summary>
+        /// <param name="messageBytes">The message bytes used by the operation.</param>
         public DkimVerificationResult Verify(byte[] messageBytes)
         {
             if (messageBytes == null)
@@ -68,6 +85,7 @@ namespace DRIT.Mail.Rfc.Dkim
         /// <summary>
         ///     Verifies the DKIM signatures in the message read from the given stream.
         /// </summary>
+        /// <param name="messageStream">The message stream used by the operation.</param>
         public DkimVerificationResult Verify(Stream messageStream)
         {
             if (messageStream == null)
@@ -83,6 +101,7 @@ namespace DRIT.Mail.Rfc.Dkim
         ///     Verifies the DKIM signatures in a <see cref="MimeMessage"/>. The message is
         ///     serialized first; this overload is only valid for unmodified messages.
         /// </summary>
+        /// <param name="message">The message to process.</param>
         public DkimVerificationResult Verify(MimeMessage message)
         {
             if (message == null)
@@ -217,6 +236,18 @@ namespace DRIT.Mail.Rfc.Dkim
                 return DkimSignatureResult.Failed(header, DkimVerificationStatus.Permerror, "Unsupported key type: " + keyRecord.KeyType);
             }
 
+            // RFC 6376 §3.6.1: s= lists the services the key may be used for ("email" or "*")
+            if (!IsKeyForEmail(keyRecord.ServiceType))
+            {
+                return DkimSignatureResult.Failed(header, DkimVerificationStatus.Permerror, "The key record is not for email (s=" + keyRecord.ServiceType + ").");
+            }
+
+            // RFC 6376 §3.6.1: t=s forbids an i= in a subdomain of d=
+            if (keyRecord.NoSubdomains && header.Identity != null && !string.Equals(IdentityDomain(header.Identity), header.Domain, StringComparison.OrdinalIgnoreCase))
+            {
+                return DkimSignatureResult.Failed(header, DkimVerificationStatus.Permerror, "The key record forbids subdomains (t=s) but i= is in a subdomain of d=.");
+            }
+
             if (keyRecord.HashAlgorithms.Count > 0)
             {
                 string algoName = header.Algorithm == DkimSigningAlgorithm.RsaSha256 ? "sha256" : "sha1";
@@ -236,16 +267,17 @@ namespace DRIT.Mail.Rfc.Dkim
             try
             {
                 byte[] keyDer = Convert.FromBase64String(keyRecord.PublicKey!);
-                publicKey = RsaKeyReader.ReadPkcs1PublicKey(keyDer);
+                publicKey = ReadPublicKey(keyDer);
             }
-            catch (Exception ex) when (ex is FormatException || ex is CryptoException)
+            catch (Exception ex) when (ex is FormatException || ex is CryptoException || ex is AsnException)
             {
                 return DkimSignatureResult.Failed(header, DkimVerificationStatus.Permerror, "Failed to parse public key: " + ex.Message);
             }
 
-            byte[] headerHash = DkimHeaderHasher.Compute(
+            byte[] headerHash = DkimHeaderHasher.ComputeForVerification(
                 message,
                 header,
+                rawDkimHeader.RawBytes,
                 header.HeaderCanonicalization,
                 header.Algorithm);
 
@@ -288,7 +320,70 @@ namespace DRIT.Mail.Rfc.Dkim
                 return DkimSignatureResult.Failed(header, DkimVerificationStatus.Failed, "Signature verification failed (b=).");
             }
 
-            return DkimSignatureResult.Passed(header);
+            long unsigned = 0;
+            if (header.BodyLength.HasValue)
+            {
+                long whole = DkimCanonicalizer.CanonicalizeBody(message.Body, header.BodyCanonicalization, null).LongLength;
+                unsigned = Math.Max(0, whole - header.BodyLength.Value);
+            }
+
+            if (unsigned > 0 && this.options.RejectPartialBody)
+            {
+                DkimSignatureResult partial = DkimSignatureResult.Failed(
+                    header,
+                    DkimVerificationStatus.Failed,
+                    "The signature covers only " + header.BodyLength!.Value + " bytes of the body (l=); " + unsigned + " bytes are not signed.");
+                partial.SignedBodyLength = header.BodyLength;
+                partial.UnsignedBodyLength = unsigned;
+                return partial;
+            }
+
+            DkimSignatureResult passed = DkimSignatureResult.Passed(header);
+            passed.SignedBodyLength = header.BodyLength;
+            passed.UnsignedBodyLength = unsigned;
+            return passed;
+        }
+
+        private static bool IsKeyForEmail(string? serviceType)
+        {
+            if (string.IsNullOrEmpty(serviceType))
+            {
+                return true;
+            }
+
+            foreach (string service in serviceType!.Split(':'))
+            {
+                string s = service.Trim();
+                if (s == "*" || string.Equals(s, "email", StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static string IdentityDomain(string identity)
+        {
+            int at = identity.LastIndexOf('@');
+            return at < 0 ? identity : identity.Substring(at + 1);
+        }
+
+        /// <summary>
+        ///     Reads the p= value of a key record: a SubjectPublicKeyInfo (RFC 6376 §3.6.1,
+        ///     what DNS records contain) or, as some old signers publish it, a bare PKCS#1
+        ///     RSAPublicKey.
+        /// </summary>
+        private static RSAParameters ReadPublicKey(byte[] der)
+        {
+            try
+            {
+                return RsaKeyReader.ReadSubjectPublicKeyInfo(der);
+            }
+            catch (Exception ex) when (ex is CryptoException || ex is AsnException)
+            {
+                return RsaKeyReader.ReadPkcs1PublicKey(der);
+            }
         }
 
         private static string ExtractHeaderValue(DkimRawHeader rawHeader)

@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 namespace DRIT.Mail.Pst.Shared.Collections
 {
     /// <summary>
-    /// Represents the ArrayExtensions class.
+    /// Provides array extensions functionality.
     /// </summary>
     internal static class ArrayExtensions
     {
@@ -15,9 +15,9 @@ namespace DRIT.Mail.Pst.Shared.Collections
         ///     Returns a block of items from an array
         /// </summary>
         /// <typeparam name="T"></typeparam>
-        /// <param name="this"></param>
         /// <param name="index"></param>
         /// <param name="length"></param>
+        /// <param name="this">Specifies the this value.</param>
         /// <returns></returns>
         public static T[] BlockCopy<T>(this T[] @this, int index, int length)
         {
@@ -28,10 +28,10 @@ namespace DRIT.Mail.Pst.Shared.Collections
         ///     Returns a block of items from an array
         /// </summary>
         /// <typeparam name="T"></typeparam>
-        /// <param name="this"></param>
         /// <param name="index"></param>
         /// <param name="length"></param>
         /// <param name="padToLength"></param>
+/// <param name="this">Specifies the this value.</param>
         /// <returns></returns>
         public static T[] BlockCopy<T>(this T[] @this, int index, int length, bool padToLength)
         {
@@ -66,7 +66,7 @@ namespace DRIT.Mail.Pst.Shared.Collections
         ///     <code>
         /// 		int[] arrayOne = new[] { 1, 2, 3, 4 };
         /// 		int[] arrayTwo = new[] { 5, 6, 7, 8 };
-        /// 		Array joinedArray = arrayOne.Join<int>(arrayTwo);
+        /// 		Array joinedArray = arrayOne.Join&lt;int&gt;(arrayTwo);
         /// 	</code>
         /// </example>
         public static T[] Join<T>(this T[] combineWith, T[] arrayToCombine)

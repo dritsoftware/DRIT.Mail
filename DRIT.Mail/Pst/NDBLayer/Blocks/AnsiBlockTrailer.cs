@@ -50,16 +50,17 @@
         {
             this.cb = reader.ReadUInt16();
             this.wSig = reader.ReadUInt16();
-            this.dwCRC = reader.ReadUInt32();
+            // In 32-bit files the block id comes before the CRC (in 64-bit files after it).
             this.bid.Value = reader.ReadUInt32();
+            this.dwCRC = reader.ReadUInt32();
         }
 
         public void Write(BinaryWriter writer)
         {
             writer.Write(this.cb);
             writer.Write(this.wSig);
-            writer.Write(this.dwCRC);
             writer.Write(this.bid.Value);
+            writer.Write(this.dwCRC);
         }
 
         public int BlockDataSize

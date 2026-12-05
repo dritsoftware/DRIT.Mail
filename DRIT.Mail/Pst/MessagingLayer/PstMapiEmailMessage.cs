@@ -87,6 +87,7 @@ namespace DRIT.Mail.Pst.MessagingLayer
         /// </summary>
         public void Write()
         {
+            PstMessageDefaults.ApplyToMessage(this, this._pstNodeAttachmentList.Count);
             this._propertyContextMapiPropertyReaderWriter.PropertyContext.Write();
             this._pstRecipientList.Write();
             this._pstNodeAttachmentList.Write();

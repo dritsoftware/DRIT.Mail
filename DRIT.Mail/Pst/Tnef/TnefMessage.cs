@@ -55,17 +55,17 @@
         }
 
         /// <summary>
-        /// Gets or sets the TnefVersion.
+        /// Gets or sets the tnef version value.
         /// </summary>
         public int TnefVersion { get; private set; }
 
         /// <summary>
-        /// Gets or sets the MapiMessage.
+        /// Gets or sets the mapi message value.
         /// </summary>
         public MapiMessage MapiMessage { get; private set; }
 
         /// <summary>
-        /// Gets or sets the Message.
+        /// Gets or sets the message value.
         /// </summary>
         public Message Message { get; private set; }
 
@@ -167,8 +167,15 @@
                     else if (attributeType == TnefAttributeType.OemCodepage)
                     {
                         var attribute = new OemCodepageAttribute(size, buffer);
-                        this.MapiMessage.InternetCodepage = attribute.CodePage;
-                        encoding = attribute.Encoding;
+                        if (attribute.CodePage > 0)
+                        {
+                            this.MapiMessage.InternetCodepage = attribute.CodePage;
+                        }
+
+                        if (attribute.Encoding != null)
+                        {
+                            encoding = attribute.Encoding;
+                        }
                     }
                     else if (attributeType == TnefAttributeType.From)
                     {
@@ -320,6 +327,9 @@
                 return;
             }
 
+            // The values of named properties that cannot be mapped (see ReadNamedPropertyDescriptor) go into this scratch item.
+            AbstractMapiItem unmappedSink = null;
+
             using (var stream = new MemoryStream(data, 0, size))
             using (var reader = new BinaryReader(stream))
             {
@@ -332,19 +342,39 @@
                         break;
                     }
 
+                    // A MAPI property tag is (property ID << 16) | property type.
                     int tag = reader.ReadInt32();
-                    ushort propertyType = (ushort)(tag >> 16);
-                    ushort propertyId = (ushort)(tag & 0xFFFF);
+                    ushort propertyType = (ushort)(tag & 0xFFFF);
+                    ushort propertyId = (ushort)((tag >> 16) & 0xFFFF);
 
+                    // Property IDs from 0x8000 are named properties: a GUID and a number or a name follow the tag, and the
+                    // ID itself is only a placeholder that is unique within this stream. The name is mapped onto an
+                    // identifier of the target (its own name map assigns them), so the value is stored under that.
+                    AbstractMapiItem valueTarget = target;
                     if (propertyId >= 0x8000)
                     {
-                        if (!this.SkipNamedProperty(reader))
+                        ushort? targetPropertyId;
+                        if (!this.ReadNamedPropertyDescriptor(reader, target, out targetPropertyId))
                         {
                             break;
                         }
+
+                        if (targetPropertyId.HasValue)
+                        {
+                            propertyId = targetPropertyId.Value;
+                        }
+                        else
+                        {
+                            if (unmappedSink == null)
+                            {
+                                unmappedSink = new MapiAttachment(new StubMapiPropertyReaderWriter());
+                            }
+
+                            valueTarget = unmappedSink;
+                        }
                     }
 
-                    if (!this.ReadAndSetPropertyValue(reader, target, propertyId, propertyType, encoding))
+                    if (!this.ReadAndSetPropertyValue(reader, valueTarget, propertyId, propertyType, encoding))
                     {
                         break;
                     }
@@ -353,38 +383,62 @@
         }
 
         /// <summary>
-        ///     Reads and skips a named-property descriptor (GUID + kind + name/id) from the stream.
+        ///     Reads a named-property descriptor (GUID + kind + number or name) and returns the identifier that the target
+        ///     gives the property.
         /// </summary>
+        /// <param name="reader">Specifies the reader value.</param>
+        /// <param name="target">The item that gets the property.</param>
+        /// <param name="targetPropertyId">
+        ///     The identifier of the property in the target, or <c>null</c> when the target cannot hold it (a number
+        ///     that does not fit 16 bits, or a name that is empty).
+        /// </param>
         /// <returns><c>true</c> if the descriptor was read successfully; <c>false</c> if the stream was exhausted.</returns>
-        private bool SkipNamedProperty(BinaryReader reader)
+        /// <remarks>
+        ///     Reference: [MS-OXTNEF] 2.2.5 PropertyName. MNID_ID (0): a 4 byte number follows. MNID_STRING (1): the length
+        ///     of a Unicode name (with its terminating zero) and the padded name follow. Names are kept without the
+        ///     property set: the name map of the library identifies a name by its text only.
+        /// </remarks>
+        private bool ReadNamedPropertyDescriptor(BinaryReader reader, AbstractMapiItem target, out ushort? targetPropertyId)
         {
+            targetPropertyId = null;
             if (reader.BaseStream.Position + 20 > reader.BaseStream.Length)
             {
                 return false;
             }
 
-            reader.ReadBytes(16);
+            var propertySet = new Guid(reader.ReadBytes(16));
 
+            // MNID_ID (0): a 4 byte number follows. MNID_STRING (1): the length of a Unicode name and the name follow.
             int kind = reader.ReadInt32();
+            var nameMap = target.MapiPropertyReader.NamePropertyLookupMap;
 
-            if (kind == 0)
+            if (kind == 1)
             {
                 if (reader.BaseStream.Position + 4 > reader.BaseStream.Length)
                 {
                     return false;
                 }
+
                 int nameLength = reader.ReadInt32();
                 if (nameLength < 0 || reader.BaseStream.Position + nameLength > reader.BaseStream.Length)
                 {
                     return false;
                 }
-                reader.ReadBytes(nameLength);
+
+                byte[] nameBytes = reader.ReadBytes(nameLength);
                 int padding = (4 - (nameLength % 4)) % 4;
                 if (reader.BaseStream.Position + padding > reader.BaseStream.Length)
                 {
                     return false;
                 }
+
                 reader.ReadBytes(padding);
+
+                string name = Encoding.Unicode.GetString(nameBytes).TrimEnd('\0');
+                if (name.Length > 0 && nameMap != null)
+                {
+                    targetPropertyId = nameMap.CreateOrGetPropertyIdentifier(name);
+                }
             }
             else
             {
@@ -392,7 +446,12 @@
                 {
                     return false;
                 }
-                reader.ReadInt32();
+
+                uint number = reader.ReadUInt32();
+                if (number <= ushort.MaxValue && nameMap != null)
+                {
+                    targetPropertyId = nameMap.CreateOrGetPropertyIdentifier((ushort)number, propertySet);
+                }
             }
 
             return true;
@@ -415,8 +474,10 @@
                         break;
 
                     case PropertyType.PtypInteger16:
-                        if (!this.HasBytes(reader, 2)) return false;
+                        // A 16 bit value occupies a 4 byte slot in the stream.
+                        if (!this.HasBytes(reader, 4)) return false;
                         target.SetInteger16(propertyId, reader.ReadInt16());
+                        reader.ReadInt16();
                         break;
 
                     case PropertyType.PtypInteger32:
@@ -445,8 +506,10 @@
                         break;
 
                     case PropertyType.PtypBoolean:
-                        if (!this.HasBytes(reader, 2)) return false;
+                        // Stored like a 16 bit value: 2 bytes in a 4 byte slot.
+                        if (!this.HasBytes(reader, 4)) return false;
                         target.SetBoolean(propertyId, reader.ReadInt16() != 0);
+                        reader.ReadInt16();
                         break;
 
                     case PropertyType.PtypInteger64:
@@ -466,10 +529,8 @@
 
                     case PropertyType.PtypString:
                         {
-                            if (!this.HasBytes(reader, 4)) return false;
-                            int cb = reader.ReadInt32();
-                            if (cb < 0 || !this.HasBytes(reader, cb)) return false;
-                            byte[] bytes = reader.ReadBytes(cb);
+                            byte[] bytes;
+                            if (!this.TryReadSingleVariableValue(reader, false, out bytes)) return false;
                             string value = Encoding.Unicode.GetString(bytes).TrimEnd('\0');
                             target.SetString(propertyId, value);
                             break;
@@ -477,31 +538,27 @@
 
                     case PropertyType.PtypString8:
                         {
-                            if (!this.HasBytes(reader, 4)) return false;
-                            int cb = reader.ReadInt32();
-                            if (cb < 0 || !this.HasBytes(reader, cb)) return false;
-                            byte[] bytes = reader.ReadBytes(cb);
+                            byte[] bytes;
+                            if (!this.TryReadSingleVariableValue(reader, false, out bytes)) return false;
+                            // The model reads text properties as Unicode (Subject, MessageClass, attachment names), so an
+                            // 8 bit string is decoded with the stream's code page and stored as Unicode.
                             string value = encoding.GetString(bytes).TrimEnd('\0');
-                            target.SetString8(propertyId, value, encoding);
+                            target.SetString(propertyId, value);
                             break;
                         }
 
                     case PropertyType.PtypBinary:
                         {
-                            if (!this.HasBytes(reader, 4)) return false;
-                            int cb = reader.ReadInt32();
-                            if (cb < 0 || !this.HasBytes(reader, cb)) return false;
-                            byte[] value = reader.ReadBytes(cb);
+                            byte[] value;
+                            if (!this.TryReadSingleVariableValue(reader, false, out value)) return false;
                             target.SetBinary(propertyId, value);
                             break;
                         }
 
                     case PropertyType.PtypObject:
                         {
-                            if (!this.HasBytes(reader, 4)) return false;
-                            int cb = reader.ReadInt32();
-                            if (cb < 0 || !this.HasBytes(reader, cb)) return false;
-                            byte[] value = reader.ReadBytes(cb);
+                            byte[] value;
+                            if (!this.TryReadSingleVariableValue(reader, true, out value)) return false;
                             target.SetValue(propertyId, propertyType, value);
                             break;
                         }
@@ -558,10 +615,9 @@
                             var values = new string[mvCount];
                             for (int j = 0; j < mvCount; j++)
                             {
-                                if (!this.HasBytes(reader, 4)) return false;
-                                int cb = reader.ReadInt32();
-                                if (cb < 0 || !this.HasBytes(reader, cb)) return false;
-                                values[j] = Encoding.Unicode.GetString(reader.ReadBytes(cb)).TrimEnd('\0');
+                                byte[] valueBytes;
+                                if (!this.TryReadCountedValue(reader, false, out valueBytes)) return false;
+                                values[j] = Encoding.Unicode.GetString(valueBytes).TrimEnd('\0');
                             }
                             target.SetMultipleString(propertyId, values);
                             break;
@@ -575,12 +631,11 @@
                             var values = new string[mvCount];
                             for (int j = 0; j < mvCount; j++)
                             {
-                                if (!this.HasBytes(reader, 4)) return false;
-                                int cb = reader.ReadInt32();
-                                if (cb < 0 || !this.HasBytes(reader, cb)) return false;
-                                values[j] = encoding.GetString(reader.ReadBytes(cb)).TrimEnd('\0');
+                                byte[] valueBytes;
+                                if (!this.TryReadCountedValue(reader, false, out valueBytes)) return false;
+                                values[j] = encoding.GetString(valueBytes).TrimEnd('\0');
                             }
-                            target.SetMultipleString8(propertyId, values, encoding);
+                            target.SetMultipleString(propertyId, values);
                             break;
                         }
 
@@ -592,10 +647,9 @@
                             var values = new byte[mvCount][];
                             for (int j = 0; j < mvCount; j++)
                             {
-                                if (!this.HasBytes(reader, 4)) return false;
-                                int cb = reader.ReadInt32();
-                                if (cb < 0 || !this.HasBytes(reader, cb)) return false;
-                                values[j] = reader.ReadBytes(cb);
+                                byte[] valueBytes;
+                                if (!this.TryReadCountedValue(reader, false, out valueBytes)) return false;
+                                values[j] = valueBytes;
                             }
                             target.SetMultipleBinary(propertyId, values);
                             break;
@@ -672,6 +726,8 @@
         /// <summary>
         ///     Skips an unknown or unsupported property value, advancing the reader past it.
         /// </summary>
+        /// <param name="reader">Specifies the reader value.</param>
+        /// <param name="propertyType">The property type used by the operation.</param>
         private bool SkipUnknownValue(BinaryReader reader, PropertyType propertyType)
         {
             ushort baseType = (ushort)((ushort)propertyType & 0x0FFF);
@@ -685,7 +741,19 @@
 
                 for (int j = 0; j < mvCount; j++)
                 {
-                    if (!this.SkipSingleValue(reader, (PropertyType)baseType)) return false;
+                    bool variableLength = baseType == (ushort)PropertyType.PtypString
+                                          || baseType == (ushort)PropertyType.PtypString8
+                                          || baseType == (ushort)PropertyType.PtypBinary
+                                          || baseType == (ushort)PropertyType.PtypObject;
+                    if (variableLength)
+                    {
+                        byte[] skippedValue;
+                        if (!this.TryReadCountedValue(reader, baseType == (ushort)PropertyType.PtypObject, out skippedValue)) return false;
+                    }
+                    else if (!this.SkipSingleValue(reader, (PropertyType)baseType))
+                    {
+                        return false;
+                    }
                 }
                 return true;
             }
@@ -702,10 +770,12 @@
                     return true;
                 case PropertyType.PtypInteger16:
                 case PropertyType.PtypBoolean:
-                    if (!this.HasBytes(reader, 2)) return false;
-                    reader.ReadBytes(2);
+                    // Occupies a 4 byte slot.
+                    if (!this.HasBytes(reader, 4)) return false;
+                    reader.ReadBytes(4);
                     return true;
                 case PropertyType.PtypInteger32:
+                case PropertyType.PtypErrorCode:
                 case PropertyType.PtypFloating32:
                     if (!this.HasBytes(reader, 4)) return false;
                     reader.ReadBytes(4);
@@ -726,14 +796,77 @@
                 case PropertyType.PtypString8:
                 case PropertyType.PtypBinary:
                 case PropertyType.PtypObject:
-                    if (!this.HasBytes(reader, 4)) return false;
-                    int cb = reader.ReadInt32();
-                    if (cb < 0 || !this.HasBytes(reader, cb)) return false;
-                    reader.ReadBytes(cb);
-                    return true;
+                    byte[] skipped;
+                    return this.TryReadSingleVariableValue(reader, propertyType == PropertyType.PtypObject, out skipped);
                 default:
                     return false;
             }
+        }
+
+        /// <summary>
+        ///     Reads a single-valued variable length property value: a count (always 1), then the value.
+        /// </summary>
+        /// <remarks>Reference: [MS-OXTNEF] 2.2.4 PropertyValue.</remarks>
+        private bool TryReadSingleVariableValue(BinaryReader reader, bool hasInterfaceId, out byte[] value)
+        {
+            value = null;
+            if (!this.HasBytes(reader, 4))
+            {
+                return false;
+            }
+
+            if (reader.ReadInt32() != 1)
+            {
+                return false;
+            }
+
+            return this.TryReadCountedValue(reader, hasInterfaceId, out value);
+        }
+
+        /// <summary>
+        ///     Reads one variable length value: its length, for an object the 16 byte interface ID, the data, and the
+        ///     padding that rounds the data up to a multiple of 4 bytes.
+        /// </summary>
+        private bool TryReadCountedValue(BinaryReader reader, bool hasInterfaceId, out byte[] value)
+        {
+            value = null;
+            if (!this.HasBytes(reader, 4))
+            {
+                return false;
+            }
+
+            int length = reader.ReadInt32();
+            if (length < 0)
+            {
+                return false;
+            }
+
+            if (hasInterfaceId)
+            {
+                if (!this.HasBytes(reader, 16))
+                {
+                    return false;
+                }
+
+                reader.ReadBytes(16);
+            }
+
+            if (!this.HasBytes(reader, length))
+            {
+                return false;
+            }
+
+            value = reader.ReadBytes(length);
+
+            // The padding may be missing after the last value of the stream.
+            int padding = (4 - (length % 4)) % 4;
+            if (padding > 0)
+            {
+                long available = reader.BaseStream.Length - reader.BaseStream.Position;
+                reader.ReadBytes((int)Math.Min(padding, available));
+            }
+
+            return true;
         }
 
         private bool HasBytes(BinaryReader reader, int count)
@@ -757,8 +890,9 @@
         }
 
         /// <summary>
-        /// The Dispose method.
+        /// Processes the dispose data.
         /// </summary>
+        /// <param name="disposing">Specifies the disposing value.</param>
         protected virtual void Dispose(bool disposing)
         {
             if (!this._disposed)
@@ -776,7 +910,7 @@
         }
 
         /// <summary>
-        /// The Dispose method.
+        /// Processes the dispose data.
         /// </summary>
         public void Dispose()
         {

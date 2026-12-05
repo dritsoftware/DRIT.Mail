@@ -127,6 +127,12 @@ namespace DRIT.Mail.Rfc.Smtp
 
             try
             {
+                if (this.transport is SmtpTransportAdapter adapter && adapter.Inner is TextProtocolTransport tcp)
+                {
+                    tcp.SetMaxLineLength(this.options.MaxLineLength);
+                    tcp.SetTlsOptions(this.options.SslProtocols, this.options.CheckCertificateRevocation, this.options.ClientCertificates);
+                }
+
                 bool useImplicitTls = this.options.SslMode == SmtpSslMode.ImplicitTls;
                 this.transport.Connect(
                     this.options.Host,
@@ -341,11 +347,33 @@ namespace DRIT.Mail.Rfc.Smtp
 
         private void AuthenticateWithCredentials(SmtpCredentials credentials)
         {
+            if (this.options.PreferredAuth == SmtpAuthenticationMechanism.XOAuth2)
+            {
+                throw new SmtpAuthenticationException(
+                    "XOAUTH2 authentication requires an OAuth2Token, not password credentials.");
+            }
+
+            // XOAUTH2 needs a token: with a password it is not a candidate (as for IMAP and POP3)
+            var serverMechanisms = new List<string>();
+            foreach (string advertised in this.capabilities.AuthMechanisms)
+            {
+                if (!string.Equals(advertised, "XOAUTH2", StringComparison.OrdinalIgnoreCase))
+                {
+                    serverMechanisms.Add(advertised);
+                }
+            }
+
+            if (serverMechanisms.Count == 0 && this.capabilities.AuthMechanisms.Count > 0)
+            {
+                throw new SmtpAuthenticationException(
+                    "The server offers only XOAUTH2, which requires an OAuth2Token, not password credentials.");
+            }
+
             string mechanism = SmtpAuthenticatorFactory.Select(
-                this.capabilities.AuthMechanisms,
+                serverMechanisms,
                 this.options.PreferredAuth,
                 this.IsEncrypted,
-                this.options.RequireEncryption);
+                this.options.RequireEncryption || !this.options.AllowInsecureAuthentication);
 
             ISmtpAuthenticator? authenticator = SmtpAuthenticatorFactory.Create(mechanism);
             if (authenticator == null)
@@ -359,6 +387,13 @@ namespace DRIT.Mail.Rfc.Smtp
 
         private void AuthenticateWithOAuth2(SmtpOAuth2Token token)
         {
+            if (!this.IsEncrypted && !this.options.AllowInsecureAuthentication)
+            {
+                throw new SmtpAuthenticationException(
+                    "XOAUTH2 sends the access token in clear text and cannot be used over an unencrypted " +
+                    "connection (set AllowInsecureAuthentication to allow it).");
+            }
+
             // For OAuth2, force the mechanism to XOAUTH2 if the server supports it.
             if (!this.capabilities.AuthMechanisms.Contains("XOAUTH2"))
             {
@@ -378,7 +413,12 @@ namespace DRIT.Mail.Rfc.Smtp
         ///     parameters based on message content and server capabilities.
         /// </summary>
         /// <param name="message">The message to send.</param>
-        /// <returns>The delivery result.</returns>
+        /// <returns>
+        ///     The delivery result. When the connection fails during the transaction (a disconnect, a timeout, a reply
+        ///     that cannot be read), the result is not successful, <see cref="SmtpDeliveryResult.Error"/> holds the
+        ///     exception, the recipient replies read until then are kept, and the connection is closed
+        ///     (<see cref="IsConnected"/> is <c>false</c>): connect again before the next message.
+        /// </returns>
         public SmtpDeliveryResult Send(MimeMessage message)
         {
             return this.Send(message, null);
@@ -396,7 +436,12 @@ namespace DRIT.Mail.Rfc.Smtp
         /// <param name="dkimSigner">
         ///     The DKIM signer to apply, or null to send unsigned.
         /// </param>
-        /// <returns>The delivery result.</returns>
+        /// <returns>
+        ///     The delivery result. When the connection fails during the transaction (a disconnect, a timeout, a reply
+        ///     that cannot be read), the result is not successful, <see cref="SmtpDeliveryResult.Error"/> holds the
+        ///     exception, the recipient replies read until then are kept, and the connection is closed
+        ///     (<see cref="IsConnected"/> is <c>false</c>): connect again before the next message.
+        /// </returns>
         public SmtpDeliveryResult Send(MimeMessage message, DkimSigner? dkimSigner)
         {
             if (message == null)
@@ -451,7 +496,12 @@ namespace DRIT.Mail.Rfc.Smtp
         ///     TO) is extracted by parsing the raw bytes.
         /// </summary>
         /// <param name="rawMessageBytes">The raw RFC 5322/2045 message bytes.</param>
-        /// <returns>The delivery result.</returns>
+        /// <returns>
+        ///     The delivery result. When the connection fails during the transaction (a disconnect, a timeout, a reply
+        ///     that cannot be read), the result is not successful, <see cref="SmtpDeliveryResult.Error"/> holds the
+        ///     exception, the recipient replies read until then are kept, and the connection is closed
+        ///     (<see cref="IsConnected"/> is <c>false</c>): connect again before the next message.
+        /// </returns>
         public SmtpDeliveryResult Send(byte[] rawMessageBytes)
         {
             if (rawMessageBytes == null)
@@ -487,6 +537,9 @@ namespace DRIT.Mail.Rfc.Smtp
                     $"Message has {recipients.Count} recipients, exceeding the maximum " +
                     $"of {this.options.MaxRecipientsPerMessage}.");
             }
+
+            // A Bcc header must not go to the other recipients (the Bcc recipients above were read from it).
+            rawMessageBytes = StripBccHeader(rawMessageBytes);
 
             string? mailFromParameters = BuildMailFromParameters(rawMessageBytes, reversePath, recipients);
 
@@ -558,6 +611,11 @@ namespace DRIT.Mail.Rfc.Smtp
                     {
                         result = new SmtpDeliveryResult(false, null, Array.Empty<SmtpRecipientResult>(), ex);
                     }
+                    catch (ArgumentException ex)
+                    {
+                        // an address or a value that cannot be sent (a control character in it): this message fails
+                        result = new SmtpDeliveryResult(false, null, Array.Empty<SmtpRecipientResult>(), ex);
+                    }
                 }
 
                 results.Add(result);
@@ -579,7 +637,7 @@ namespace DRIT.Mail.Rfc.Smtp
                     break;
                 }
 
-                if (result.Error != null && !this.transport.IsConnected)
+                if (result.Error != null && (!this.IsConnected || !this.transport.IsConnected))
                 {
                     aborted = true;
                     this.IsConnected = false;
@@ -596,6 +654,19 @@ namespace DRIT.Mail.Rfc.Smtp
             string reversePath,
             string? mailFromParameters)
         {
+            // An address that the server cannot take is refused before the first command is written.
+            if (!this.capabilities.SupportsSmtpUtf8 && (HasNonAscii(reversePath) || HasNonAsciiInAddresses(recipients)))
+            {
+                throw new SmtpProtocolException(
+                    "An address has characters that are not ASCII and the server does not support SMTPUTF8.");
+            }
+
+            SmtpCommandFormatter.MailFrom(reversePath, mailFromParameters);
+            foreach (string recipient in recipients)
+            {
+                SmtpCommandFormatter.RcptTo(recipient);
+            }
+
             // SIZE pre-check.
             if (this.capabilities.MaxMessageSize.HasValue &&
                 rawBytes.Length > this.capabilities.MaxMessageSize.Value)
@@ -605,12 +676,60 @@ namespace DRIT.Mail.Rfc.Smtp
                     $"({this.capabilities.MaxMessageSize.Value} bytes).");
             }
 
-            if (this.CanPipeline())
+            // the recipient results live outside the transaction: what was read before a failure is kept
+            var recipientResults = new List<SmtpRecipientResult>();
+            try
             {
-                return this.SendPipelined(rawBytes, recipients, reversePath, mailFromParameters);
+                if (this.CanPipeline())
+                {
+                    return this.SendPipelined(rawBytes, recipients, reversePath, mailFromParameters, recipientResults);
+                }
+
+                return this.SendSequential(rawBytes, recipients, reversePath, mailFromParameters, recipientResults);
+            }
+            catch (Exception ex) when (IsConnectionFailure(ex))
+            {
+                // The transaction stopped with replies still owed or data half sent: which reply belongs to which
+                // command is no longer known, so the connection is never used again.
+                this.MarkConnectionBroken();
+                return new SmtpDeliveryResult(false, null, recipientResults, ex);
+            }
+        }
+
+        private static bool IsConnectionFailure(Exception ex)
+        {
+            return ex is SmtpException
+                || ex is TextProtocolException
+                || ex is IOException
+                || ex is InvalidOperationException;
+        }
+
+        /// <summary>
+        ///     Closes a connection whose state is no longer known (a transaction failed half-way, a RSET failed).
+        /// </summary>
+        private void MarkConnectionBroken()
+        {
+            try
+            {
+                this.transport.Close();
+            }
+            catch (Exception)
+            {
+                // the connection is gone either way
             }
 
-            return this.SendSequential(rawBytes, recipients, reversePath, mailFromParameters);
+            this.IsConnected = false;
+            this.IsAuthenticated = false;
+        }
+
+        /// <summary>
+        ///     Ends a DATA that the server accepted (354) although no recipient was accepted: the server now reads message
+        ///     text, so a RSET would become part of it. An empty message ends the DATA (RFC 2920 §3.1).
+        /// </summary>
+        private void AbortDataWithoutRecipients()
+        {
+            this.WriteCommand(System.Text.Encoding.ASCII.GetBytes(".\r\n"));
+            this.ReadReply();
         }
 
         /// <summary>
@@ -690,7 +809,8 @@ namespace DRIT.Mail.Rfc.Smtp
             byte[] rawBytes,
             List<string> recipients,
             string reversePath,
-            string? mailFromParameters)
+            string? mailFromParameters,
+            List<SmtpRecipientResult> recipientResults)
         {
             // MAIL FROM.
             this.WriteCommand(SmtpCommandFormatter.MailFrom(reversePath, mailFromParameters));
@@ -702,7 +822,6 @@ namespace DRIT.Mail.Rfc.Smtp
             }
 
             // RCPT TO for each recipient.
-            var recipientResults = new List<SmtpRecipientResult>();
             bool anyAccepted = false;
 
             foreach (string address in recipients)
@@ -751,7 +870,8 @@ namespace DRIT.Mail.Rfc.Smtp
             byte[] rawBytes,
             List<string> recipients,
             string reversePath,
-            string? mailFromParameters)
+            string? mailFromParameters,
+            List<SmtpRecipientResult> recipientResults)
         {
             // Write MAIL FROM, all RCPT TO, and DATA in one batch (RFC 2920).
             this.transport.Write(SmtpCommandFormatter.MailFrom(reversePath, mailFromParameters));
@@ -775,13 +895,16 @@ namespace DRIT.Mail.Rfc.Smtp
                     this.ReadReply();
                 }
 
-                this.ReadReply(); // DATA response
+                SmtpResponse drainedData = this.ReadReply(); // DATA response
+                if (drainedData.IsCode(SmtpReplyCode.StartMailInput))
+                {
+                    this.AbortDataWithoutRecipients();
+                }
 
                 return new SmtpDeliveryResult(false, mailResponse, Array.Empty<SmtpRecipientResult>(), null);
             }
 
             // Read RCPT TO responses.
-            var recipientResults = new List<SmtpRecipientResult>();
             bool anyAccepted = false;
 
             foreach (string address in recipients)
@@ -801,6 +924,12 @@ namespace DRIT.Mail.Rfc.Smtp
 
             if (!anyAccepted || !dataResponse.IsCode(SmtpReplyCode.StartMailInput))
             {
+                if (dataResponse.IsCode(SmtpReplyCode.StartMailInput))
+                {
+                    // the server went into DATA without a recipient: a RSET now would be message text
+                    this.AbortDataWithoutRecipients();
+                }
+
                 this.Reset();
                 return new SmtpDeliveryResult(false, dataResponse, recipientResults, null);
             }
@@ -888,7 +1017,9 @@ namespace DRIT.Mail.Rfc.Smtp
             }
             catch (SmtpException)
             {
-                // Ignore errors on RSET; the caller handles the real error.
+                // The caller handles the real error; a RSET that fails leaves the state of the server unknown, so the
+                // connection is not used again.
+                this.MarkConnectionBroken();
             }
         }
 
@@ -974,10 +1105,76 @@ namespace DRIT.Mail.Rfc.Smtp
             return SmtpReplyReader.ReadReply(this.transport);
         }
 
+        /// <summary>
+        ///     Removes the Bcc header (with its folded lines) from the header block of a message.
+        /// </summary>
+        internal static byte[] StripBccHeader(byte[] raw)
+        {
+            var output = new MemoryStream(raw.Length);
+            bool inBcc = false;
+            bool changed = false;
+            int position = 0;
+            while (position < raw.Length)
+            {
+                int lineEnd = Array.IndexOf(raw, (byte)'\n', position);
+                int next = lineEnd < 0 ? raw.Length : lineEnd + 1;
+                int contentEnd = lineEnd < 0 ? raw.Length : lineEnd;
+                if (contentEnd > position && raw[contentEnd - 1] == (byte)'\r')
+                {
+                    contentEnd--;
+                }
+
+                if (contentEnd == position)
+                {
+                    // the empty line that ends the headers: the rest is the body
+                    output.Write(raw, position, raw.Length - position);
+                    break;
+                }
+
+                if (raw[position] != (byte)' ' && raw[position] != (byte)'\t')
+                {
+                    inBcc = IsBccHeaderLine(raw, position, contentEnd);
+                }
+
+                if (inBcc)
+                {
+                    changed = true;
+                }
+                else
+                {
+                    output.Write(raw, position, next - position);
+                }
+
+                position = next;
+            }
+
+            return changed ? output.ToArray() : raw;
+        }
+
+        private static bool IsBccHeaderLine(byte[] raw, int start, int end)
+        {
+            int i = start;
+            string name = "bcc";
+            for (int k = 0; k < name.Length; k++, i++)
+            {
+                if (i >= end || (raw[i] | 0x20) != name[k])
+                {
+                    return false;
+                }
+            }
+
+            while (i < end && (raw[i] == (byte)' ' || raw[i] == (byte)'\t'))
+            {
+                i++;
+            }
+
+            return i < end && raw[i] == (byte)':';
+        }
+
         private static byte[] SerializeMessage(MimeMessage message)
         {
             using var ms = new MemoryStream();
-            using var writer = new MimeWriter(ms, true);
+            using var writer = new MimeWriter(ms, true) { OmitBcc = true };
             writer.WriteMessage(message);
             return ms.ToArray();
         }

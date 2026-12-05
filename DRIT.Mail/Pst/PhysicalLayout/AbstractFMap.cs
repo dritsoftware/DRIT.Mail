@@ -22,7 +22,7 @@ namespace DRIT.Mail.Pst.PhysicalLayout
             _allocatorFactory = allocatorFactory;
         }
 
-        public int HeaderFMapByteCoverage
+        public long HeaderFMapByteCoverage
         {
             get
             {

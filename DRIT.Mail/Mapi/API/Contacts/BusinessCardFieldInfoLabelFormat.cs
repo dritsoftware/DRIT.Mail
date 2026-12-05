@@ -3,19 +3,19 @@
     using DRIT.Mail.Pst.Shared.Bytes;
 
     /// <summary>
-    /// Represents the BusinessCardFieldInfoLabelFormat class.
+    /// Provides business card field info label format functionality.
     /// </summary>
     public class BusinessCardFieldInfoLabelFormat
     {
         /// <summary>
-        /// Gets or sets the Value.
+        /// Gets or sets the value value.
         /// </summary>
         public byte Value { get; set; }
 
         
 
         /// <summary>
-        /// The RightToLeftReadingOrder method.
+        /// Gets or sets the right to left reading order value.
         /// </summary>
         public bool RightToLeftReadingOrder
         {
@@ -31,7 +31,7 @@
         }
 
         /// <summary>
-        /// The LabelLeft method.
+        /// Gets or sets the label left value.
         /// </summary>
         public bool LabelLeft
         {
@@ -47,7 +47,7 @@
         }
 
         /// <summary>
-        /// The LabelRight method.
+        /// Gets or sets the label right value.
         /// </summary>
         public bool LabelRight
         {

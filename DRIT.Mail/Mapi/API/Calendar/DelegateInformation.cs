@@ -4,7 +4,7 @@ namespace DRIT.Mail.Mapi.API.Calendar
     using DRIT.Mail.Mapi.Structures.OXOCAL;
 
     /// <summary>
-    /// Represents the DelegateInformation class.
+    /// Provides delegate information functionality.
     /// </summary>
     public class DelegateInformation
     {
@@ -13,6 +13,7 @@ namespace DRIT.Mail.Mapi.API.Calendar
         /// <summary>
         /// Initializes a new instance of the <see cref="DelegateInformation"/> class.
         /// </summary>
+        /// <param name="mapiDelegateInformation">The mapi delegate information used by the operation.</param>
         public DelegateInformation(MapiDelegateInformation mapiDelegateInformation)
         {
             _mapiDelegateInformation = mapiDelegateInformation;
@@ -21,7 +22,7 @@ namespace DRIT.Mail.Mapi.API.Calendar
         private ScheduleInfoAppointmentTombstone _scheduleInfoAppointmentTombstone;
 
         /// <summary>
-        /// The ScheduleInfoAppointmentTombstone method.
+        /// Gets or sets the schedule info appointment tombstone value.
         /// </summary>
         internal ScheduleInfoAppointmentTombstone ScheduleInfoAppointmentTombstone
         {

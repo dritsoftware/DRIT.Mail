@@ -107,7 +107,7 @@
         {
             get
             {
-                return (((this.TotalSize / 64) + 1) * 64) - this.TotalSize;
+                return (64 - (this.TotalSize % 64)) % 64;
             }
         }
 
@@ -124,7 +124,8 @@
         {
             get
             {
-                return 1 + 1 + 2 + 4 + AnsiBlockTrailer.AnsiBlockTrailerSize;
+                // btype, cLevel and cEnt; the 4 bytes of padding of the 64-bit layout are not present in 32-bit files.
+                return 1 + 1 + 2 + AnsiBlockTrailer.AnsiBlockTrailerSize;
             }
         }
 

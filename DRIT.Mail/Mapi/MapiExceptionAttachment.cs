@@ -23,6 +23,7 @@ namespace DRIT.Mail.Mapi
         /// <summary>
         /// Initializes a new instance of the <see cref="MapiExceptionAttachment"/> class.
         /// </summary>
+        /// <param name="mapiPropertyReaderWriter">The mapi property reader writer used by the operation.</param>
         internal MapiExceptionAttachment(AbstractMapiPropertyReaderWriter mapiPropertyReaderWriter)
             : base(mapiPropertyReaderWriter)
         {
@@ -57,16 +58,16 @@ namespace DRIT.Mail.Mapi
         ///     Reference: MS-OXOCAL 2.2.10.1.2 PidTagAttachmentFlags Property
         ///     MS-OXPROPS 2.589 PidTagAttachmentFlags
         /// </remarks>
-        public bool? AttachmentFlags
+        public int? AttachmentFlags
         {
             get
             {
-                return this.GetNullableBoolean(Constants.PidTagAttachmentFlags);
+                return this.GetNullableInteger32(Constants.PidTagAttachmentFlags);
             }
 
             set
             {
-                this.SetBoolean(Constants.PidTagAttachmentFlags, value);
+                this.SetInteger32(Constants.PidTagAttachmentFlags, value);
             }
         }
 

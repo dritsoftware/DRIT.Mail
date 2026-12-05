@@ -21,6 +21,7 @@ namespace DRIT.Mail.Rfc.Imap
         /// <summary>
         ///     Initializes a new instance of the <see cref="ImapCommandSender"/> class.
         /// </summary>
+        /// <param name="transport">Specifies the transport value.</param>
         public ImapCommandSender(ITextProtocolTransport transport)
         {
             this.transport = transport ?? throw new ArgumentNullException(nameof(transport));
@@ -58,7 +59,7 @@ namespace DRIT.Mail.Rfc.Imap
 
             while (true)
             {
-                int bracePos = text.IndexOf('{', pos);
+                int bracePos = IndexOfMarker(text, pos);
                 if (bracePos < 0)
                 {
                     this.WriteLine(text.Substring(pos));
@@ -104,6 +105,40 @@ namespace DRIT.Mail.Rfc.Imap
             }
         }
 
+        /// <summary>
+        ///     The position of the next <c>{</c> that is not inside a quoted string (a password or a search text
+        ///     may have a brace in it).
+        /// </summary>
+        private static int IndexOfMarker(string text, int start)
+        {
+            bool inQuotes = false;
+            for (int i = start; i < text.Length; i++)
+            {
+                char c = text[i];
+                if (inQuotes)
+                {
+                    if (c == '\\' && i + 1 < text.Length)
+                    {
+                        i++;
+                    }
+                    else if (c == '"')
+                    {
+                        inQuotes = false;
+                    }
+                }
+                else if (c == '"')
+                {
+                    inQuotes = true;
+                }
+                else if (c == '{')
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
         private void WriteLine(string line)
         {
             this.WriteRaw(line + "\r\n");
@@ -112,7 +147,9 @@ namespace DRIT.Mail.Rfc.Imap
 
         private void WriteRaw(string text)
         {
-            byte[] bytes = SystemText.ASCII.GetBytes(text);
+            // the text is ASCII (text with other characters is sent as a literal); UTF-8 so that nothing is turned
+            // into a question mark if one gets here
+            byte[] bytes = SystemText.UTF8.GetBytes(text);
             this.transport.Write(bytes);
         }
     }

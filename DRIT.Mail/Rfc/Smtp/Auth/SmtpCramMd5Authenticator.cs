@@ -23,6 +23,8 @@ namespace DRIT.Mail.Rfc.Smtp.Auth
         /// <summary>
         ///     Performs the CRAM-MD5 AUTH exchange.
         /// </summary>
+        /// <param name="transport">Specifies the transport value.</param>
+        /// <param name="credentials">Specifies the credentials value.</param>
         public void Authenticate(ISmtpTransport transport, SmtpCredentials credentials)
         {
             if (transport == null)
@@ -55,10 +57,10 @@ namespace DRIT.Mail.Rfc.Smtp.Auth
             {
                 challengeBytes = Convert.FromBase64String(challengeResponse.Text);
             }
-            catch (FormatException ex)
+            catch (FormatException)
             {
-                throw new SmtpAuthenticationException(
-                    "CRAM-MD5 challenge was not valid base64.", challengeResponse, ex);
+                // the server waits for a response: the exchange is cancelled so that the connection stays usable
+                throw SmtpSaslExchange.Abort(transport, this.Mechanism, challengeResponse, "the challenge was not valid base64");
             }
 
             // Compute HMAC-MD5(password, challenge).
@@ -78,14 +80,8 @@ namespace DRIT.Mail.Rfc.Smtp.Auth
             transport.Write(Encoding.ASCII.GetBytes(responseBase64 + "\r\n"));
             transport.Flush();
 
-            // Final response: 235 on success, 535 on failure.
-            SmtpResponse finalResponse = SmtpReplyReader.ReadReply(transport);
-            if (!finalResponse.IsCode(SmtpReplyCode.AuthenticationSuccessful))
-            {
-                throw new SmtpAuthenticationException(
-                    "CRAM-MD5 authentication failed: " + finalResponse.Code + " " + finalResponse.Text,
-                    finalResponse);
-            }
+            // Final response: 235 on success, 535 on failure; a further 334 is cancelled.
+            SmtpSaslExchange.ReadSuccess(transport, this.Mechanism);
         }
 
         private static string BytesToHex(byte[] bytes)

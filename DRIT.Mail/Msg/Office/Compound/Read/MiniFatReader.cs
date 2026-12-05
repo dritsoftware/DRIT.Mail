@@ -53,8 +53,7 @@ namespace DRIT.Mail.Msg.Office.Compound.Read
             for (int s = 0; s < chain.Count; s++)
             {
                 long sectorOffset = SectorMath.SectorOffset(chain[s], _header.Version);
-                _stream.Position = sectorOffset;
-                byte[] sectorData = _stream.ReadExact(sectorSize);
+                byte[] sectorData = SectorReader.Read(_stream, sectorOffset, sectorSize);
 
                 int baseEntry = s * entriesPerSector;
                 for (int j = 0; j < entriesPerSector; j++)

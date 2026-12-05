@@ -16,7 +16,6 @@ namespace DRIT.Mail.Rfc.Net
     public sealed class DnsClient
     {
         private static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(5);
-        private static readonly Random Random = new Random();
 
         private readonly TimeSpan queryTimeout;
         private readonly int port;
@@ -45,6 +44,8 @@ namespace DRIT.Mail.Rfc.Net
         ///     with the specified query timeout and port. This constructor is
         ///     internal to allow testing with a mock server on a non-standard port.
         /// </summary>
+        /// <param name="queryTimeout">The query timeout used by the operation.</param>
+        /// <param name="port">Specifies the port value.</param>
         internal DnsClient(TimeSpan queryTimeout, int port)
         {
             if (queryTimeout <= TimeSpan.Zero && queryTimeout != Timeout.InfiniteTimeSpan)
@@ -151,7 +152,7 @@ namespace DRIT.Mail.Rfc.Net
 
                 try
                 {
-                    DnsResponse response = this.QueryServer(query, address);
+                    DnsResponse response = this.QueryServer(query, address, queryId, normalizedName);
 
                     if (response.Id != queryId)
                     {
@@ -196,19 +197,38 @@ namespace DRIT.Mail.Rfc.Net
                 lastError);
         }
 
-        private DnsResponse QueryServer(byte[] query, IPAddress nameserver)
+        private DnsResponse QueryServer(byte[] query, IPAddress nameserver, int queryId, string name)
         {
-            DnsResponse? response = this.QueryUdp(query, nameserver);
+            DnsResponse? response = this.QueryUdp(query, nameserver, queryId, name);
 
             if (response != null && response.IsTruncated)
             {
-                response = this.QueryTcp(query, nameserver);
+                response = this.QueryTcp(query, nameserver, queryId, name);
             }
 
             return response ?? throw new DnsException($"DNS query to {nameserver} returned no response.");
         }
 
-        private DnsResponse? QueryUdp(byte[] query, IPAddress nameserver)
+        /// <summary>
+        ///     True when the response is the answer to this query: the question that it repeats is the one that was
+        ///     asked (a response with another question is not an answer to it, whatever its id).
+        /// </summary>
+        private static bool Answers(DnsResponse response, string name)
+        {
+            if (response.Questions.Count == 0)
+            {
+                // a server that refuses the query (FORMERR, SERVFAIL, ...) may not repeat it
+                return response.ResponseCode != DnsResponseCode.NoError && response.ResponseCode != DnsResponseCode.NameError;
+            }
+
+            DnsQuestion question = response.Questions[0];
+            return response.Questions.Count == 1
+                && question.RecordType == DnsRecordType.Txt
+                && question.RecordClass == 1
+                && string.Equals(question.Name.TrimEnd('.'), name.TrimEnd('.'), StringComparison.OrdinalIgnoreCase);
+        }
+
+        private DnsResponse? QueryUdp(byte[] query, IPAddress nameserver, int queryId, string name)
         {
             var endpoint = new IPEndPoint(nameserver, this.port);
             int timeoutMs = this.GetTimeoutMs();
@@ -217,19 +237,39 @@ namespace DRIT.Mail.Rfc.Net
             {
                 try
                 {
+                    // Connected: only datagrams from the address and the port of the nameserver are received.
+                    udp.Connect(endpoint);
                     udp.Client.SendTimeout = timeoutMs;
-                    udp.Client.ReceiveTimeout = timeoutMs;
-                    udp.Send(query, query.Length, endpoint);
+                    udp.Send(query, query.Length);
 
-                    var remoteEp = new IPEndPoint(nameserver.AddressFamily == AddressFamily.InterNetwork ? IPAddress.Any : IPAddress.IPv6Any, 0);
-                    byte[] responseBytes = udp.Receive(ref remoteEp);
-
-                    if (responseBytes.Length < 12)
+                    var watch = System.Diagnostics.Stopwatch.StartNew();
+                    while (true)
                     {
-                        throw new DnsException("UDP response is too short.");
-                    }
+                        int remaining = timeoutMs < 0 ? 0 : timeoutMs - (int)watch.ElapsedMilliseconds;
+                        if (timeoutMs >= 0 && remaining <= 0)
+                        {
+                            return null;
+                        }
 
-                    return DnsMessageCodec.DecodeResponse(responseBytes);
+                        udp.Client.ReceiveTimeout = remaining;
+                        var remote = endpoint;
+                        byte[] responseBytes = udp.Receive(ref remote);
+
+                        // What is not the answer is not an answer: a packet with another id (or too short) is
+                        // ignored and the wait goes on, so that one forged packet does not end the query.
+                        if (responseBytes.Length < 12 || ((responseBytes[0] << 8) | responseBytes[1]) != queryId)
+                        {
+                            continue;
+                        }
+
+                        DnsResponse response = DnsMessageCodec.DecodeResponse(responseBytes);
+                        if (!Answers(response, name))
+                        {
+                            continue;
+                        }
+
+                        return response;
+                    }
                 }
                 catch (SocketException ex)
                 {
@@ -243,7 +283,7 @@ namespace DRIT.Mail.Rfc.Net
             }
         }
 
-        private DnsResponse QueryTcp(byte[] query, IPAddress nameserver)
+        private DnsResponse QueryTcp(byte[] query, IPAddress nameserver, int queryId, string name)
         {
             int timeoutMs = this.GetTimeoutMs();
 
@@ -265,43 +305,57 @@ namespace DRIT.Mail.Rfc.Net
                     throw new DnsException($"TCP connection to {nameserver} failed.", ex);
                 }
 
-                using (NetworkStream stream = tcp.GetStream())
+                try
                 {
-                    stream.ReadTimeout = timeoutMs;
-                    stream.WriteTimeout = timeoutMs;
-
-                    byte[] lengthPrefix = new byte[] { (byte)((query.Length >> 8) & 0xFF), (byte)(query.Length & 0xFF) };
-                    stream.Write(lengthPrefix, 0, 2);
-                    stream.Write(query, 0, query.Length);
-                    stream.Flush();
-
-                    int hi = stream.ReadByte();
-                    int lo = stream.ReadByte();
-                    if (hi < 0 || lo < 0)
+                    using (NetworkStream stream = tcp.GetStream())
                     {
-                        throw new DnsException("Truncated TCP response (missing length prefix).");
-                    }
+                        stream.ReadTimeout = timeoutMs;
+                        stream.WriteTimeout = timeoutMs;
 
-                    int responseLength = (hi << 8) | lo;
-                    if (responseLength < 12)
-                    {
-                        throw new DnsException("TCP response is too short.");
-                    }
+                        byte[] lengthPrefix = new byte[] { (byte)((query.Length >> 8) & 0xFF), (byte)(query.Length & 0xFF) };
+                        stream.Write(lengthPrefix, 0, 2);
+                        stream.Write(query, 0, query.Length);
+                        stream.Flush();
 
-                    byte[] responseBytes = new byte[responseLength];
-                    int totalRead = 0;
-                    while (totalRead < responseLength)
-                    {
-                        int read = stream.Read(responseBytes, totalRead, responseLength - totalRead);
-                        if (read == 0)
+                        int hi = stream.ReadByte();
+                        int lo = stream.ReadByte();
+                        if (hi < 0 || lo < 0)
                         {
-                            throw new DnsException("Connection closed during TCP response read.");
+                            throw new DnsException("Truncated TCP response (missing length prefix).");
                         }
 
-                        totalRead += read;
-                    }
+                        int responseLength = (hi << 8) | lo;
+                        if (responseLength < 12)
+                        {
+                            throw new DnsException("TCP response is too short.");
+                        }
 
-                    return DnsMessageCodec.DecodeResponse(responseBytes);
+                        byte[] responseBytes = new byte[responseLength];
+                        int totalRead = 0;
+                        while (totalRead < responseLength)
+                        {
+                            int read = stream.Read(responseBytes, totalRead, responseLength - totalRead);
+                            if (read == 0)
+                            {
+                                throw new DnsException("Connection closed during TCP response read.");
+                            }
+
+                            totalRead += read;
+                        }
+
+                        DnsResponse response = DnsMessageCodec.DecodeResponse(responseBytes);
+                        if (response.Id != queryId || !Answers(response, name))
+                        {
+                            throw new DnsException($"The TCP response of {nameserver} is not the answer to the query.");
+                        }
+
+                        return response;
+                    }
+                }
+                catch (System.IO.IOException ex)
+                {
+                    // a timeout or a reset of the connection
+                    throw new DnsException($"DNS query to {nameserver} failed.", ex);
                 }
             }
         }
@@ -315,10 +369,14 @@ namespace DRIT.Mail.Rfc.Net
 
         private static int GenerateQueryId()
         {
-            lock (Random)
+            // not System.Random: a query id that can be guessed makes a forged answer possible
+            var bytes = new byte[2];
+            using (var rng = System.Security.Cryptography.RandomNumberGenerator.Create())
             {
-                return Random.Next(0, 0x10000);
+                rng.GetBytes(bytes);
             }
+
+            return (bytes[0] << 8) | bytes[1];
         }
 
         private static string NormalizeName(string name)

@@ -92,7 +92,7 @@ namespace DRIT.Mail.Pst.Shared.Bytes
         /// <param name="bit"></param>
         /// <returns></returns>
         /// <remarks>
-        ///     The bitwise negation promotes the result to a int, despite the cast. We overcome this by bitwise and-ing the result of the bitwise negation to the lower 16 bits, like this: ~0x0001 & 0xFFFF.
+        ///     The bitwise negation promotes the result to an <see cref="int"/>, despite the cast. The result is masked to the lower 16 bits: <c>~0x0001 &amp; 0xFFFF</c>.
         /// </remarks>
         public static ushort SetBit(ushort value, int offset, bool bit)
         {

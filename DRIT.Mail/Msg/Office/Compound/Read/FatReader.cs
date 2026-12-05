@@ -37,6 +37,12 @@ namespace DRIT.Mail.Msg.Office.Compound.Read
                 return Array.Empty<int>();
 
             int entriesPerSector = SectorMath.FatEntriesPerSector(_header.Version);
+            // The number of FAT sectors comes from the header: a file cannot have more sectors than it has bytes for.
+            if ((long)fatSectorCount * _header.SectorSize > _stream.Length)
+                throw new CompoundException(
+                    CompoundErrorCode.InvalidFat,
+                    $"The header states {fatSectorCount} FAT sectors, which do not fit in a file of {_stream.Length} bytes.");
+
             int totalFatEntries = fatSectorCount * entriesPerSector;
 
             int[] fat = new int[totalFatEntries];
@@ -58,14 +64,12 @@ namespace DRIT.Mail.Msg.Office.Compound.Read
                         $"FAT sector #{i} location is unknown. DIFAT has only {fatSectorLocations.Count} entries.");
                 }
 
-                long sectorOffset = SectorMath.SectorOffset(fatSectorIndex, _header.Version);
-                if (sectorOffset + sectorSize > _stream.Length)
+                if (fatSectorIndex < 0)
                     throw new CompoundException(
-                        CompoundErrorCode.SectorOutOfRange,
-                        $"FAT sector #{i} at index {fatSectorIndex} (offset {sectorOffset}) extends beyond stream length {_stream.Length}.");
+                        CompoundErrorCode.InvalidFat,
+                        $"FAT sector #{i} has the invalid location {fatSectorIndex}.");
 
-                _stream.Position = sectorOffset;
-                byte[] sectorData = _stream.ReadExact(sectorSize);
+                byte[] sectorData = SectorReader.Read(_stream, SectorMath.SectorOffset(fatSectorIndex, _header.Version), sectorSize);
 
                 int baseEntry = i * entriesPerSector;
                 for (int j = 0; j < entriesPerSector; j++)

@@ -7,12 +7,13 @@ using System.Threading.Tasks;
 namespace DRIT.Mail.Pst.Shared
 {
     /// <summary>
-    /// Represents the Range<T> class.
+    /// Represents the Range&lt;T&gt; class.
     /// </summary>
+    /// <typeparam name="T">The T type parameter.</typeparam>
     internal class Range<T> where T : struct, IComparable<T>
     {
         /// <summary>
-        /// The Range method.
+        /// Processes the range data.
         /// </summary>
         public Range()
         {
@@ -20,8 +21,9 @@ namespace DRIT.Mail.Pst.Shared
         }
 
         /// <summary>
-        /// The Range method.
+        /// Processes the range data.
         /// </summary>
+        /// <param name="singleValue">The single value used by the operation.</param>
         public Range(T singleValue)
         {
             this.Minimum = singleValue;
@@ -29,8 +31,10 @@ namespace DRIT.Mail.Pst.Shared
         }
 
         /// <summary>
-        /// The Range method.
+        /// Processes the range data.
         /// </summary>
+        /// <param name="minimum">Specifies the minimum value.</param>
+        /// <param name="maximum">Specifies the maximum value.</param>
         public Range(T minimum, T maximum)
         {
             this.Minimum = minimum;
@@ -38,8 +42,9 @@ namespace DRIT.Mail.Pst.Shared
         }
 
         /// <summary>
-        /// The Range method.
+        /// Processes the range data.
         /// </summary>
+        /// <param name="range">Specifies the range value.</param>
         public Range(Range<T> range)
         {
             this.Minimum = range.Minimum;

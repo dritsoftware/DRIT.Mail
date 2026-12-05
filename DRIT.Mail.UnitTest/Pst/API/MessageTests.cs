@@ -45,7 +45,7 @@ namespace DRIT.Mail.Pst.UnitTest.API
 
             this._message.Codepage = 1250;
             Assert.AreEqual(1250, this._message.Codepage);
-            Assert.AreEqual("Central European (Windows)", this._message.Encoding.EncodingName);
+            Assert.AreEqual("windows-1250", this._message.Encoding.WebName);
 
             this._message.Companies = new[] { "Company1", "Company2" };
             Assert.AreEqual("Company1", this._message.Companies[0]);
@@ -222,10 +222,13 @@ namespace DRIT.Mail.Pst.UnitTest.API
         }
 
         [TestMethod]
-        [ExpectedException(typeof(ArgumentNullException))]
-        public void Subject_SetNull_ThrowsArgumentNullException()
+        public void Subject_SetNull_RemovesTheSubject()
         {
+            this._message.Subject = "Test Subject";
+
             this._message.Subject = null;
+
+            Assert.IsNull(this._message.Subject);
         }
 
         [TestMethod]

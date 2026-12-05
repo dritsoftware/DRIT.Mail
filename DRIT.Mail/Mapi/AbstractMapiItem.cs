@@ -19,7 +19,7 @@ namespace DRIT.Mail.Mapi
     public abstract class AbstractMapiItem : AbstractReadOnlyMapiItem
     {
         /// <summary>
-        /// The _readerWriter method.
+        /// Stores the reader writer value used by this type.
         /// </summary>
         internal AbstractMapiPropertyReaderWriter _readerWriter;
 
@@ -28,6 +28,7 @@ namespace DRIT.Mail.Mapi
         /// <summary>
         /// Initializes a new instance of the <see cref="AbstractMapiItem"/> class.
         /// </summary>
+        /// <param name="readerWriter">The reader writer used by the operation.</param>
         internal AbstractMapiItem(AbstractMapiPropertyReaderWriter readerWriter)
             : this(readerWriter, readerWriter)
         {
@@ -55,6 +56,7 @@ namespace DRIT.Mail.Mapi
         /// <summary>
         /// Copies property values from the specified source.
         /// </summary>
+        /// <param name="propertyReader">The property reader used by the operation.</param>
         internal void From(IMapiPropertyReader propertyReader)
         {
             this.MapiPropertyWriter.From(propertyReader);
@@ -63,6 +65,7 @@ namespace DRIT.Mail.Mapi
         /// <summary>
         /// Copies property values from the specified source.
         /// </summary>
+        /// <param name="item">The item to process.</param>
         internal void From(AbstractMapiItem item)
         {
             this.MapiPropertyWriter.From(item.MapiPropertyReader);
@@ -355,7 +358,7 @@ namespace DRIT.Mail.Mapi
         #endregion
 
         /// <summary>
-        ///     Gets or sets the display name.
+        ///     Gets or sets the display name value.
         /// </summary>
         /// <remarks>
         ///     Reference: MS-OXPROPS 2.667 PidTagDisplayName
@@ -629,7 +632,7 @@ namespace DRIT.Mail.Mapi
         //}
 
         /// <summary>
-        /// The MapiPropertyWriter method.
+        /// Gets or sets the mapi property writer value.
         /// </summary>
         internal IMapiPropertyWriter MapiPropertyWriter
         {
@@ -642,200 +645,262 @@ namespace DRIT.Mail.Mapi
         #endregion
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the integer16.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetInteger16(ushort propertyId, short value)
         {
             this.MapiPropertyWriter.SetInteger16(propertyId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the integer16.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetInteger16(ushort propertyId, short? value)
         {
             this.MapiPropertyWriter.SetInteger16(propertyId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the integer16.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetInteger16(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, short value)
         {
             this.MapiPropertyWriter.SetInteger16(propertySetIdentifier, propertyLongId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the integer16.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetInteger16(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, short? value)
         {
             this.MapiPropertyWriter.SetInteger16(propertySetIdentifier, propertyLongId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the integer16.
         /// </summary>
+        /// <param name="propertyName">The MAPI property name.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetInteger16(string propertyName, short value)
         {
             this.MapiPropertyWriter.SetInteger16(propertyName, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the integer32.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetInteger32(ushort propertyId, int value)
         {
             this.MapiPropertyWriter.SetInteger32(propertyId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the integer32.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetInteger32(ushort propertyId, int? value)
         {
             this.MapiPropertyWriter.SetInteger32(propertyId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the integer32.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetInteger32(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, int value)
         {
             this.MapiPropertyWriter.SetInteger32(propertySetIdentifier, propertyLongId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the integer32.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetInteger32(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, int? value)
         {
             this.MapiPropertyWriter.SetInteger32(propertySetIdentifier, propertyLongId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the floating32.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetFloating32(ushort propertyId, float value)
         {
             this.MapiPropertyWriter.SetFloating32(propertyId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the floating32.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetFloating32(ushort propertyId, float? value)
         {
             this.MapiPropertyWriter.SetFloating32(propertyId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the floating32.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetFloating32(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, float value)
         {
             this.MapiPropertyWriter.SetFloating32(propertySetIdentifier, propertyLongId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the floating32.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetFloating32(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, float? value)
         {
             this.MapiPropertyWriter.SetFloating32(propertySetIdentifier, propertyLongId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the floating64.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetFloating64(ushort propertyId, double value)
         {
             this.MapiPropertyWriter.SetFloating64(propertyId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the floating64.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetFloating64(ushort propertyId, double? value)
         {
             this.MapiPropertyWriter.SetFloating64(propertyId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the floating64.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetFloating64(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, double value)
         {
             this.MapiPropertyWriter.SetFloating64(propertySetIdentifier, propertyLongId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the floating64.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetFloating64(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, double? value)
         {
             this.MapiPropertyWriter.SetFloating64(propertySetIdentifier, propertyLongId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the currency.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetCurrency(ushort propertyId, decimal value)
         {
             this.MapiPropertyWriter.SetCurrency(propertyId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the currency.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetCurrency(ushort propertyId, decimal? value)
         {
             this.MapiPropertyWriter.SetCurrency(propertyId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the currency.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetCurrency(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, decimal value)
         {
             this.MapiPropertyWriter.SetCurrency(propertySetIdentifier, propertyLongId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the currency.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetCurrency(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, decimal? value)
         {
             this.MapiPropertyWriter.SetCurrency(propertySetIdentifier, propertyLongId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the floating time.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetFloatingTime(ushort propertyId, DateTime value)
         {
             this.MapiPropertyWriter.SetFloatingTime(propertyId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the floating time.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetFloatingTime(ushort propertyId, DateTime? value)
         {
             this.MapiPropertyWriter.SetFloatingTime(propertyId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the floating time.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetFloatingTime(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, DateTime value)
         {
             this.MapiPropertyWriter.SetFloatingTime(propertySetIdentifier, propertyLongId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the floating time.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetFloatingTime(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, DateTime? value)
         {
             this.MapiPropertyWriter.SetFloatingTime(propertySetIdentifier, propertyLongId, value);
@@ -852,95 +917,123 @@ namespace DRIT.Mail.Mapi
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the boolean.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetBoolean(ushort propertyId, bool? value)
         {
             this.MapiPropertyWriter.SetBoolean(propertyId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the boolean.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetBoolean(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, bool value)
         {
             this.MapiPropertyWriter.SetBoolean(propertySetIdentifier, propertyLongId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the boolean.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetBoolean(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, bool? value)
         {
             this.MapiPropertyWriter.SetBoolean(propertySetIdentifier, propertyLongId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the integer64.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetInteger64(ushort propertyId, long value)
         {
             this.MapiPropertyWriter.SetInteger64(propertyId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the integer64.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetInteger64(ushort propertyId, long? value)
         {
             this.MapiPropertyWriter.SetInteger64(propertyId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the integer64.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetInteger64(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, long value)
         {
             this.MapiPropertyWriter.SetInteger64(propertySetIdentifier, propertyLongId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the integer64.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetInteger64(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, long? value)
         {
             this.MapiPropertyWriter.SetInteger64(propertySetIdentifier, propertyLongId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the string.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetString(ushort propertyId, string value)
         {
             this.MapiPropertyWriter.SetString(propertyId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the string.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetString(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, string value)
         {
             this.MapiPropertyWriter.SetString(propertySetIdentifier, propertyLongId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the string.
         /// </summary>
+        /// <param name="propertyName">The MAPI property name.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetString(string propertyName, string value)
         {
             this.MapiPropertyWriter.SetString(propertyName, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the string8.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
+        /// <param name="encoding">The encoding to use.</param>
         internal void SetString8(ushort propertyId, string value, System.Text.Encoding encoding)
         {
             this.MapiPropertyWriter.SetString8(propertyId, value, encoding);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the string8.
         /// </summary>
         internal void SetString8(
             PropertySetIdentifier propertySetIdentifier,
@@ -974,79 +1067,112 @@ namespace DRIT.Mail.Mapi
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the time.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetTime(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, DateTime value)
         {
             this.MapiPropertyWriter.SetTime(propertySetIdentifier, propertyLongId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the time.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetTime(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, DateTime? value)
         {
             this.MapiPropertyWriter.SetTime(propertySetIdentifier, propertyLongId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the guid.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetGuid(ushort propertyId, Guid value)
         {
             this.MapiPropertyWriter.SetGuid(propertyId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the guid.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetGuid(ushort propertyId, Guid? value)
         {
             this.MapiPropertyWriter.SetGuid(propertyId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the guid.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetGuid(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, Guid value)
         {
             this.MapiPropertyWriter.SetGuid(propertySetIdentifier, propertyLongId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the guid.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetGuid(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, Guid? value)
         {
             this.MapiPropertyWriter.SetGuid(propertySetIdentifier, propertyLongId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the value of a property of the type object; a null value removes the property.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
+        internal void SetObject(ushort propertyId, byte[] value)
+        {
+            this.MapiPropertyWriter.SetObject(propertyId, value);
+        }
+
+        /// <summary>
+        /// Sets the binary.
+        /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetBinary(ushort propertyId, byte[] value)
         {
             this.MapiPropertyWriter.SetBinary(propertyId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the binary.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetBinary(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, byte[] value)
         {
             this.MapiPropertyWriter.SetBinary(propertySetIdentifier, propertyLongId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple integer16.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetMultipleInteger16(ushort propertyId, short[] value)
         {
             this.MapiPropertyWriter.SetMultipleInteger16(propertyId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple integer16.
         /// </summary>
         internal void SetMultipleInteger16(
             PropertySetIdentifier propertySetIdentifier,
@@ -1057,15 +1183,17 @@ namespace DRIT.Mail.Mapi
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple integer32.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetMultipleInteger32(ushort propertyId, int[] value)
         {
             this.MapiPropertyWriter.SetMultipleInteger32(propertyId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple integer32.
         /// </summary>
         internal void SetMultipleInteger32(
             PropertySetIdentifier propertySetIdentifier,
@@ -1076,15 +1204,17 @@ namespace DRIT.Mail.Mapi
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple floating32.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetMultipleFloating32(ushort propertyId, float[] value)
         {
             this.MapiPropertyWriter.SetMultipleFloating32(propertyId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple floating32.
         /// </summary>
         internal void SetMultipleFloating32(
             PropertySetIdentifier propertySetIdentifier,
@@ -1095,15 +1225,17 @@ namespace DRIT.Mail.Mapi
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple floating64.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetMultipleFloating64(ushort propertyId, double[] value)
         {
             this.MapiPropertyWriter.SetMultipleFloating64(propertyId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple floating64.
         /// </summary>
         internal void SetMultipleFloating64(
             PropertySetIdentifier propertySetIdentifier,
@@ -1114,15 +1246,17 @@ namespace DRIT.Mail.Mapi
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple currency.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetMultipleCurrency(ushort propertyId, decimal[] value)
         {
             this.MapiPropertyWriter.SetMultipleCurrency(propertyId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple currency.
         /// </summary>
         internal void SetMultipleCurrency(
             PropertySetIdentifier propertySetIdentifier,
@@ -1133,15 +1267,17 @@ namespace DRIT.Mail.Mapi
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple floating time.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetMultipleFloatingTime(ushort propertyId, DateTime[] value)
         {
             this.MapiPropertyWriter.SetMultipleFloatingTime(propertyId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple floating time.
         /// </summary>
         internal void SetMultipleFloatingTime(
             PropertySetIdentifier propertySetIdentifier,
@@ -1152,15 +1288,17 @@ namespace DRIT.Mail.Mapi
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple integer64.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetMultipleInteger64(ushort propertyId, long[] value)
         {
             this.MapiPropertyWriter.SetMultipleInteger64(propertyId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple integer64.
         /// </summary>
         internal void SetMultipleInteger64(
             PropertySetIdentifier propertySetIdentifier,
@@ -1171,15 +1309,17 @@ namespace DRIT.Mail.Mapi
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple string.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetMultipleString(ushort propertyId, string[] value)
         {
             this.MapiPropertyWriter.SetMultipleString(propertyId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple string.
         /// </summary>
         internal void SetMultipleString(
             PropertySetIdentifier propertySetIdentifier,
@@ -1190,23 +1330,28 @@ namespace DRIT.Mail.Mapi
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple string.
         /// </summary>
+        /// <param name="propertyName">The MAPI property name.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetMultipleString(string propertyName, string[] value)
         {
             this.MapiPropertyWriter.SetMultipleString(propertyName, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple string8.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
+        /// <param name="encoding">The encoding to use.</param>
         internal void SetMultipleString8(ushort propertyId, string[] value, System.Text.Encoding encoding)
         {
             this.MapiPropertyWriter.SetMultipleString8(propertyId, value, encoding);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple string8.
         /// </summary>
         internal void SetMultipleString8(
             PropertySetIdentifier propertySetIdentifier,
@@ -1218,15 +1363,17 @@ namespace DRIT.Mail.Mapi
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple time.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetMultipleTime(ushort propertyId, DateTime[] value)
         {
             this.MapiPropertyWriter.SetMultipleTime(propertyId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple time.
         /// </summary>
         internal void SetMultipleTime(
             PropertySetIdentifier propertySetIdentifier,
@@ -1237,31 +1384,38 @@ namespace DRIT.Mail.Mapi
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple guid.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetMultipleGuid(ushort propertyId, Guid[] value)
         {
             this.MapiPropertyWriter.SetMultipleGuid(propertyId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple guid.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetMultipleGuid(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId, Guid[] value)
         {
             this.MapiPropertyWriter.SetMultipleGuid(propertySetIdentifier, propertyLongId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple binary.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetMultipleBinary(ushort propertyId, byte[][] value)
         {
             this.MapiPropertyWriter.SetMultipleBinary(propertyId, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple binary.
         /// </summary>
         internal void SetMultipleBinary(
             PropertySetIdentifier propertySetIdentifier,
@@ -1272,15 +1426,17 @@ namespace DRIT.Mail.Mapi
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the null.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="propertyType">The property type used by the operation.</param>
         internal void SetNull(ushort propertyId, PropertyType propertyType)
         {
             this.MapiPropertyWriter.SetNull(propertyId, propertyType);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the null.
         /// </summary>
         internal void SetNull(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId,
             PropertyType propertyType)
@@ -1289,15 +1445,18 @@ namespace DRIT.Mail.Mapi
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the value.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="propertyType">The property type used by the operation.</param>
+        /// <param name="value">The value to process.</param>
         internal void SetValue(ushort propertyId, PropertyType propertyType, byte[] value)
         {
             this.MapiPropertyWriter.SetValue(propertyId, propertyType,value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the value.
         /// </summary>
         internal void SetValue(PropertySetIdentifier propertySetIdentifier, ushort propertyLongId,
             PropertyType propertyType,byte[] value)

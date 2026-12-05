@@ -14,6 +14,7 @@ namespace DRIT.Mail.Rfc.SMime
         /// <summary>
         ///     Determines the S/MIME structure of a message.
         /// </summary>
+        /// <param name="message">The message to process.</param>
         public static SMimeMessageKind Detect(MimeMessage message)
         {
             if (message == null)
@@ -25,8 +26,25 @@ namespace DRIT.Mail.Rfc.SMime
         }
 
         /// <summary>
+        ///     True for <c>application/pkcs7-signature</c> and the older <c>application/x-pkcs7-signature</c>
+        ///     (RFC 8551 §3.2.1: receiving agents should accept the x- names).
+        /// </summary>
+        internal static bool IsPkcs7SignatureType(string mediaType)
+        {
+            return string.Equals(mediaType, SMimeContentTypes.SignedDataProtocol, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(mediaType, "application/x-pkcs7-signature", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool IsPkcs7MimeSubtype(string subtype)
+        {
+            return string.Equals(subtype, "pkcs7-mime", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(subtype, "x-pkcs7-mime", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
         ///     Determines the S/MIME structure of a body entity.
         /// </summary>
+        /// <param name="entity">Specifies the entity value.</param>
         public static SMimeMessageKind DetectEntity(MimeEntity entity)
         {
             if (entity == null)
@@ -39,8 +57,7 @@ namespace DRIT.Mail.Rfc.SMime
                 if (string.Equals(multipart.ContentType.MediaSubtype, "signed", StringComparison.OrdinalIgnoreCase))
                 {
                     string? protocol = multipart.ContentType.Parameters["protocol"];
-                    if (protocol != null &&
-                        string.Equals(protocol.Trim('"'), SMimeContentTypes.SignedDataProtocol, StringComparison.OrdinalIgnoreCase))
+                    if (protocol != null && IsPkcs7SignatureType(protocol.Trim('"').Trim()))
                     {
                         return SMimeMessageKind.DetachedSigned;
                     }
@@ -50,7 +67,7 @@ namespace DRIT.Mail.Rfc.SMime
             }
 
             if (string.Equals(entity.ContentType.MediaType, "application", StringComparison.OrdinalIgnoreCase) &&
-                string.Equals(entity.ContentType.MediaSubtype, "pkcs7-mime", StringComparison.OrdinalIgnoreCase))
+                IsPkcs7MimeSubtype(entity.ContentType.MediaSubtype))
             {
                 string? smimeType = entity.ContentType.Parameters["smime-type"];
                 if (smimeType != null)

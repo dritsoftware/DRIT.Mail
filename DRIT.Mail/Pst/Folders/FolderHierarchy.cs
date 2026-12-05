@@ -6,15 +6,17 @@ namespace DRIT.Mail.Pst.Folders
     using System.Collections.Generic;
     using System.Linq;
     using DRIT.Mail.Mapi.Property;
+    using DRIT.Mail.Pst.API;
     using DRIT.Mail.Pst.MessagingLayer;
     using DRIT.Mail.Pst.NDBLayer;
     using DRIT.Mail.Pst.NDBLayer.DataStructures;
     using DRIT.Mail.Pst.Shared.Linq;
+    using DRIT.Mail.Pst.Validation;
     using DRIT.Mail.Pst.PhysicalLayout;
     using DRIT.Mail.Pst.LTPLayer.PropertyContext;
 
     /// <summary>
-    /// Represents the FolderHierarchy class.
+    /// Provides folder hierarchy functionality.
     /// </summary>
     public class FolderHierarchy : AbstractFolderHierarchy
     {
@@ -42,7 +44,15 @@ namespace DRIT.Mail.Pst.Folders
         /// </summary>
         /// <param name="folderHierarchy"></param>
         /// <remarks>
-        ///     IT is assumed that the minimal folder hierarchy exists in both, with the same folder names.
+        ///     The folders every PST has (the root, the top folder, Deleted Items, the search root and the common
+        ///     views) are matched by their role, not by name: a source whose top folder has another name, such as
+        ///     "Top of Personal Folders" in older files, is merged into this hierarchy's top folder and gives it its
+        ///     name. Matching them by name left an extra empty top folder, which became the new file's
+        ///     <see cref="Top"/>. The role of a folder is read from the message store of each file, because only the
+        ///     root (0x122) and the top folder (0x8022) have the same NID everywhere: in older files Deleted Items is
+        ///     0x8042 and the search root is 0x8062, the reverse of a new file. Every other folder is placed under the
+        ///     folder that its source parent was mapped to (not under the first folder with the parent's name, which
+        ///     is wrong when names repeat) and reuses an existing subfolder of the same name.
         /// </remarks>
         public void From(FolderHierarchy folderHierarchy)
         {
@@ -51,8 +61,29 @@ namespace DRIT.Mail.Pst.Folders
                 this.CreateRootFolder();
             }
 
+            // The folders this hierarchy already has, by NID.
+            var existingFoldersByNid = new Dictionary<long, CompositeFolder>();
+            foreach (var existing in this.GetAllFoldersFlatDepthFirst())
+            {
+                existingFoldersByNid[existing.CompositeFolderNbtEntry.FolderNodeEntry.NidValue] = existing;
+            }
+
+            // Source NID of a folder with a fixed role -> NID of the folder with that role in this hierarchy.
+            var roleNids = this.MapFolderRoles(folderHierarchy._file.MessageStore);
+
+            // Source folder NID -> the folder of this hierarchy that stands for it.
+            var destinationBySourceNid = new Dictionary<long, CompositeFolder>();
+
             foreach (var folder in folderHierarchy.GetAllFoldersFlatDepthFirst())
             {
+                long sourceNid = folder.CompositeFolderNbtEntry.FolderNodeEntry.NidValue;
+
+                if (sourceNid == (long)SpecialInternalNid.NID_ROOT_FOLDER)
+                {
+                    destinationBySourceNid[sourceNid] = this._rootCompositeFolder;
+                    continue;
+                }
+
                 if (string.IsNullOrEmpty(folder.DisplayName))
                 {
                     continue;
@@ -65,38 +96,127 @@ namespace DRIT.Mail.Pst.Folders
                     continue;
                 }
 
-
-                var thisParentFolder = this.GetFolderByDisplayName(otherParentFolder.DisplayName);
-                
-                
-                CompositeFolder thisFolder = thisParentFolder.GetSubfolderByDisplayName(folder.DisplayName);
-                if (thisFolder == null)
+                CompositeFolder thisParentFolder;
+                long otherParentNid = folder.CompositeFolderNbtEntry.FolderNodeEntry.ParentNid.Value;
+                if (!destinationBySourceNid.TryGetValue(otherParentNid, out thisParentFolder))
                 {
-                    var nodeId = this._file.NodeDatabase.PeekNextNodeId(NidType.NID_TYPE_NORMAL_FOLDER);
-                    thisFolder = this.CreateCompositeFolder(nodeId, thisParentFolder.CompositeFolderNbtEntry.FolderNodeEntry.Nid, folder.Class);
-                    //thisFolder.ContainerClass = folder.ContainerClass;
-                    thisFolder.Folder.From(folder.Folder);
-                    if (thisFolder.Class.HasValue) 
-                    {
-                        thisFolder.ContentsTable.ExtendColumnsForContainerClass(thisFolder.Class.Value);
-                        
-                    }
-
-                    if (this._file.MessageStore.RootMailboxFolderNid ==
-                        folder.CompositeFolderNbtEntry.FolderNodeEntry.Nid)
-                    {
-                        thisFolder.ContentsTable.ExtendColumnsForInbox();
-                    }
-                    
-                    thisParentFolder.AddNewSubFolder(thisFolder);
-                    
+                    thisParentFolder = this.GetFolderByDisplayName(otherParentFolder.DisplayName);
                 }
-                
+
+                if (thisParentFolder == null)
+                {
+                    this._file.ValidationResults.AddError("Folders", "FolderHierarchy",
+                        string.Format("The parent folder '{0}' of folder '{1}' was not found; the folder was not copied.",
+                            otherParentFolder.DisplayName, folder.DisplayName));
+                    continue;
+                }
+
+                CompositeFolder thisFolder;
+                long destinationNid;
+                if (roleNids.TryGetValue(sourceNid, out destinationNid) && existingFoldersByNid.TryGetValue(destinationNid, out thisFolder))
+                {
+                    // The same folder in both files; keep the source's name for it.
+                    if (!string.Equals(thisFolder.DisplayName, folder.DisplayName, StringComparison.Ordinal))
+                    {
+                        thisFolder.DisplayName = folder.DisplayName;
+                    }
+                }
+                else
+                {
+                    thisFolder = thisParentFolder.GetSubfolderByDisplayName(folder.DisplayName);
+                    if (thisFolder == null)
+                    {
+                        var nodeId = this._file.NodeDatabase.PeekNextNodeId(NidType.NID_TYPE_NORMAL_FOLDER);
+                        thisFolder = this.CreateCompositeFolder(nodeId, thisParentFolder.CompositeFolderNbtEntry.FolderNodeEntry.Nid, folder.Class);
+                        thisFolder.Folder.From(folder.Folder);
+                        if (thisFolder.Class.HasValue)
+                        {
+                            thisFolder.ContentsTable.ExtendColumnsForContainerClass(thisFolder.Class.Value);
+                        }
+
+                        if (this._file.MessageStore.RootMailboxFolderNid ==
+                            folder.CompositeFolderNbtEntry.FolderNodeEntry.Nid)
+                        {
+                            thisFolder.ContentsTable.ExtendColumnsForInbox();
+                        }
+
+                        thisParentFolder.AddNewSubFolder(thisFolder);
+                    }
+                }
+
+                destinationBySourceNid[sourceNid] = thisFolder;
 
                 foreach (var message in folder.GetMapiMessages())
                 {
                     thisFolder.AddMapiMessage(message);
                 }
+            }
+        }
+
+        /// <summary>
+        ///     Maps the NID of each folder with a fixed role in a source file to the NID of the folder with the same
+        ///     role in this hierarchy.
+        /// </summary>
+        /// <param name="sourceStore">The message store of the source file.</param>
+        /// <remarks>
+        ///     The top folder, Deleted Items, the search root and the common views are found through the entry IDs in
+        ///     the message store of each file. A role the source's store does not declare is not mapped (Outlook files
+        ///     have no entry for the common views): the NID of a new file must not be assumed for it, because in an
+        ///     older file that NID can belong to another folder. Only the top folder, whose NID is the same in every
+        ///     file, falls back to its fixed NID.
+        /// </remarks>
+        private Dictionary<long, long> MapFolderRoles(MessageStore sourceStore)
+        {
+            var result = new Dictionary<long, long>();
+            result[(long)SpecialInternalNid.NID_ROOT_FOLDER] = (long)SpecialInternalNid.NID_ROOT_FOLDER;
+
+            var destinationStore = this._file.MessageStore;
+            AddFolderRole(result, sourceStore, destinationStore, s => s.RootMailboxFolderNid, SpecialInternalNid.NID_IPM_SUBTREE, true);
+            AddFolderRole(result, sourceStore, destinationStore, s => s.DeletedItemsFolderNid, SpecialInternalNid.NID_IPM_WASTEBASKET, false);
+            AddFolderRole(result, sourceStore, destinationStore, s => s.SearchFolderNid, SpecialInternalNid.NID_FINDER, false);
+            AddFolderRole(result, sourceStore, destinationStore, s => s.CommonViewsNid, SpecialInternalNid.NID_COMMON_VIEWS, false);
+            return result;
+        }
+
+        private static void AddFolderRole(
+            Dictionary<long, long> roleNids,
+            MessageStore sourceStore,
+            MessageStore destinationStore,
+            Func<MessageStore, NodeID> roleNid,
+            SpecialInternalNid newFileNid,
+            bool sameNidInEveryFile)
+        {
+            long? sourceNid = ReadFolderRoleNid(sourceStore, roleNid);
+            if (!sourceNid.HasValue && sameNidInEveryFile)
+            {
+                sourceNid = (long)newFileNid;
+            }
+
+            if (!sourceNid.HasValue)
+            {
+                return;
+            }
+
+            long destinationNid = ReadFolderRoleNid(destinationStore, roleNid) ?? (long)newFileNid;
+            roleNids[sourceNid.Value] = destinationNid;
+        }
+
+        private static long? ReadFolderRoleNid(MessageStore store, Func<MessageStore, NodeID> roleNid)
+        {
+            if (store == null)
+            {
+                return null;
+            }
+
+            try
+            {
+                long nid = roleNid(store).Value;
+                return nid != 0 ? nid : (long?)null;
+            }
+            catch (Exception)
+            {
+                // No entry ID for this folder in the store, or one that cannot be read.
+                return null;
             }
         }
 
@@ -112,7 +232,25 @@ namespace DRIT.Mail.Pst.Folders
                     "Root folder node entry not found.");
             }
 
-            this.Top = this.GetCompositeFolder(new CompositeFolderNBTEntry(), SpecialInternalNid.NID_IPM_SUBTREE, 0);
+            // The top folder is the one in the tree below the root, so that changes made through Top are part of
+            // the folder tree that is enumerated and written. Reading it separately would give a second, detached
+            // copy of the top folder and everything under it.
+            if (this._rootCompositeFolder != null)
+            {
+                this.Top = this._rootCompositeFolder.GetDepthFirstFolderEnumerator().ToIEnumerable().FirstOrDefault(
+                    x => x.CompositeFolderNbtEntry.FolderNodeEntry.NidValue == (long)SpecialInternalNid.NID_IPM_SUBTREE);
+            }
+
+            if (this.Top == null)
+            {
+                this.Top = this.GetCompositeFolder(new CompositeFolderNBTEntry(), SpecialInternalNid.NID_IPM_SUBTREE, 0);
+                if (this.Top != null)
+                {
+                    this._file.ValidationResults.AddError("Folders", "FolderHierarchy",
+                        "The top folder is not listed below the root folder, so it is not part of the folder tree. " +
+                        "Items added to it are not written.");
+                }
+            }
         }
 
         /// <summary>
@@ -178,12 +316,14 @@ namespace DRIT.Mail.Pst.Folders
         ///     
         /// </summary>
         /// <remarks>
-        ///     PidTagDisplayName property has to be present on the folder definition, even if its value is null.
+        ///     PidTagDisplayName property has to be present on the folder definition, even if its value is null. The
+        ///     root folder is its own parent in the node B-tree, as in files written by Outlook; readers that build the
+        ///     folder tree from the parent links (libpff) do not find the root folder otherwise.
         /// </remarks>
         private void CreateRootFolder()
         {
             this._rootCompositeFolder =
-                this.CreateCompositeFolder(new NodeID() { Value = (uint)SpecialInternalNid.NID_ROOT_FOLDER }, 0,null);
+                this.CreateCompositeFolder(new NodeID() { Value = (uint)SpecialInternalNid.NID_ROOT_FOLDER }, new NodeID() { Value = (uint)SpecialInternalNid.NID_ROOT_FOLDER }, null);
             this._rootCompositeFolder.Folder.PropertyStorage.SetValue(Constants.PidTagDisplayName, PropertyType.PtypString, null);
         }
 
@@ -303,6 +443,8 @@ namespace DRIT.Mail.Pst.Folders
         /// <summary>
         ///     Reads a single CompositeFolder entry from the NDB without recursing into subfolders.
         /// </summary>
+        /// <param name="folderNbtEntry">The folder nbt entry used by the operation.</param>
+        /// <param name="nodeId">The node id identifier.</param>
         private CompositeFolder ReadCompositeFolderEntry(CompositeFolderNBTEntry folderNbtEntry, NodeID nodeId)
         {
             var foundEntry = this._nodeDatabase.GetNodeEntryByNID(nodeId);
@@ -358,7 +500,7 @@ namespace DRIT.Mail.Pst.Folders
         private CompositeFolder _rootCompositeFolder;
 
         /// <summary>
-        /// The RootCompositeFolder method.
+        /// Gets or sets the root composite folder value.
         /// </summary>
         public CompositeFolder RootCompositeFolder
         {
@@ -375,7 +517,15 @@ namespace DRIT.Mail.Pst.Folders
         /// </remarks>
         public IEnumerable<CompositeFolder> GetAllFoldersFlatDepthFirst()
         {
-            return this.RootCompositeFolder.GetDepthFirstFolderEnumerator().ToIEnumerable();
+            if (this.RootCompositeFolder == null)
+            {
+                // The hierarchy could not be read; the reason is in the file's validation results.
+                return new CompositeFolder[0];
+            }
+
+            return PstCorruption.Guard(
+                () => this.RootCompositeFolder.GetDepthFirstFolderEnumerator().ToIEnumerable().ToList(),
+                "the folders could not be listed");
         }
 
         /// <summary>
@@ -403,7 +553,7 @@ namespace DRIT.Mail.Pst.Folders
         }
 
         /// <summary>
-        /// Gets or sets the Top.
+        /// Gets or sets the top value.
         /// </summary>
         public CompositeFolder Top { get; private set; }
 

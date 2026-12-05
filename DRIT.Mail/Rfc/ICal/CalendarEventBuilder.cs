@@ -42,6 +42,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Sets the unique identifier (UID).
         /// </summary>
+        /// <param name="uid">The uid identifier.</param>
         public CalendarEventBuilder Uid(string uid)
         {
             this.uid = uid;
@@ -51,6 +52,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Sets the start date-time (DTSTART).
         /// </summary>
+        /// <param name="start">Specifies the start value.</param>
         public CalendarEventBuilder Start(ICalDateTime start)
         {
             this.start = start;
@@ -61,6 +63,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Sets the end date-time (DTEND).
         /// </summary>
+        /// <param name="end">Specifies the end value.</param>
         public CalendarEventBuilder End(ICalDateTime end)
         {
             this.end = end;
@@ -70,6 +73,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Sets the duration (DURATION).
         /// </summary>
+        /// <param name="duration">Specifies the duration value.</param>
         public CalendarEventBuilder Duration(ICalDuration? duration)
         {
             this.duration = duration;
@@ -79,6 +83,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Sets whether this is an all-day event.
         /// </summary>
+        /// <param name="allDay">The all day used by the operation.</param>
         public CalendarEventBuilder AllDay(bool allDay)
         {
             this.allDay = allDay;
@@ -88,6 +93,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Sets the summary (SUMMARY).
         /// </summary>
+        /// <param name="summary">Specifies the summary value.</param>
         public CalendarEventBuilder Summary(string summary)
         {
             this.summary = summary;
@@ -97,6 +103,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Sets the description (DESCRIPTION).
         /// </summary>
+        /// <param name="description">Specifies the description value.</param>
         public CalendarEventBuilder Description(string description)
         {
             this.description = description;
@@ -106,6 +113,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Sets the location (LOCATION).
         /// </summary>
+        /// <param name="location">Specifies the location value.</param>
         public CalendarEventBuilder Location(string location)
         {
             this.location = location;
@@ -115,6 +123,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Sets the URL.
         /// </summary>
+        /// <param name="url">Specifies the url value.</param>
         public CalendarEventBuilder Url(string url)
         {
             this.url = url;
@@ -124,6 +133,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Sets the last modification timestamp (DTSTAMP).
         /// </summary>
+        /// <param name="dateTimeStamp">The date time stamp used by the operation.</param>
         public CalendarEventBuilder DateTimeStamp(ICalDateTime dateTimeStamp)
         {
             this.dateTimeStamp = dateTimeStamp;
@@ -133,6 +143,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Sets the creation timestamp (CREATED).
         /// </summary>
+        /// <param name="created">Specifies the created value.</param>
         public CalendarEventBuilder Created(ICalDateTime created)
         {
             this.created = created;
@@ -142,6 +153,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Sets the last modification timestamp (LAST-MODIFIED).
         /// </summary>
+        /// <param name="lastModified">The last modified used by the operation.</param>
         public CalendarEventBuilder LastModified(ICalDateTime lastModified)
         {
             this.lastModified = lastModified;
@@ -151,6 +163,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Sets the revision sequence number (SEQUENCE).
         /// </summary>
+        /// <param name="sequence">Specifies the sequence value.</param>
         public CalendarEventBuilder Sequence(int sequence)
         {
             this.sequence = sequence;
@@ -160,6 +173,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Sets the status (STATUS).
         /// </summary>
+        /// <param name="status">Specifies the status value.</param>
         public CalendarEventBuilder Status(EventStatus status)
         {
             this.status = status;
@@ -169,6 +183,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Sets the time transparency (TRANSP).
         /// </summary>
+        /// <param name="transparency">Specifies the transparency value.</param>
         public CalendarEventBuilder Transparency(Transparency transparency)
         {
             this.transparency = transparency;
@@ -178,6 +193,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Sets the priority (PRIORITY, 0-9).
         /// </summary>
+        /// <param name="priority">Specifies the priority value.</param>
         public CalendarEventBuilder Priority(int priority)
         {
             this.priority = priority;
@@ -187,6 +203,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Sets the classification (CLASS).
         /// </summary>
+        /// <param name="classification">Specifies the classification value.</param>
         public CalendarEventBuilder Classification(Classification classification)
         {
             this.classification = classification;
@@ -196,6 +213,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Adds categories (CATEGORIES).
         /// </summary>
+        /// <param name="categories">Specifies the categories value.</param>
         public CalendarEventBuilder Categories(params string[] categories)
         {
             this.categories.AddRange(categories);
@@ -205,6 +223,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Sets the comment (COMMENT).
         /// </summary>
+        /// <param name="comment">Specifies the comment value.</param>
         public CalendarEventBuilder Comment(string comment)
         {
             this.comment = comment;
@@ -214,6 +233,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Sets the contact (CONTACT).
         /// </summary>
+        /// <param name="contact">Specifies the contact value.</param>
         public CalendarEventBuilder Contact(string contact)
         {
             this.contact = contact;
@@ -223,6 +243,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Adds resources (RESOURCES).
         /// </summary>
+        /// <param name="resources">Specifies the resources value.</param>
         public CalendarEventBuilder Resources(params string[] resources)
         {
             this.resources.AddRange(resources);
@@ -232,6 +253,8 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Sets the geographic position (GEO).
         /// </summary>
+        /// <param name="latitude">Specifies the latitude value.</param>
+        /// <param name="longitude">Specifies the longitude value.</param>
         public CalendarEventBuilder Geo(double latitude, double longitude)
         {
             this.geo = new ICalGeo(latitude, longitude);
@@ -241,6 +264,8 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Sets the organizer (ORGANIZER).
         /// </summary>
+        /// <param name="email">Specifies the email value.</param>
+        /// <param name="name">Specifies the name value.</param>
         public CalendarEventBuilder Organizer(string email, string? name = null)
         {
             this.organizer = new Organizer(email, name);
@@ -250,6 +275,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Sets the organizer (ORGANIZER).
         /// </summary>
+        /// <param name="organizer">Specifies the organizer value.</param>
         public CalendarEventBuilder Organizer(Organizer? organizer)
         {
             this.organizer = organizer;
@@ -259,6 +285,10 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Adds an attendee (ATTENDEE).
         /// </summary>
+        /// <param name="email">Specifies the email value.</param>
+        /// <param name="name">Specifies the name value.</param>
+        /// <param name="role">Specifies the role value.</param>
+        /// <param name="status">Specifies the status value.</param>
         public CalendarEventBuilder Attendee(string email, string? name = null, ParticipationRole? role = null, ParticipationStatus? status = null)
         {
             this.attendees.Add(new Attendee(email, name, null, role, status));
@@ -268,6 +298,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Adds an attendee (ATTENDEE).
         /// </summary>
+        /// <param name="attendee">Specifies the attendee value.</param>
         public CalendarEventBuilder Attendee(Attendee attendee)
         {
             if (attendee != null)
@@ -281,6 +312,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Sets the recurrence rule (RRULE).
         /// </summary>
+        /// <param name="rule">Specifies the rule value.</param>
         public CalendarEventBuilder RecurrenceRule(RecurrenceRule? rule)
         {
             this.recurrenceRule = rule;
@@ -290,6 +322,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Adds a recurrence date (RDATE).
         /// </summary>
+        /// <param name="date">Specifies the date value.</param>
         public CalendarEventBuilder RecurrenceDate(ICalDateTime date)
         {
             this.recurrenceDates.Add(date);
@@ -299,6 +332,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Adds an exception date (EXDATE).
         /// </summary>
+        /// <param name="date">Specifies the date value.</param>
         public CalendarEventBuilder ExceptionDate(ICalDateTime date)
         {
             this.exceptionDates.Add(date);
@@ -308,6 +342,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Sets the recurrence identifier (RECURRENCE-ID).
         /// </summary>
+        /// <param name="recurrenceId">The recurrence id identifier.</param>
         public CalendarEventBuilder RecurrenceId(ICalDateTime? recurrenceId)
         {
             this.recurrenceId = recurrenceId;
@@ -317,6 +352,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Adds an alarm (VALARM) configured by the specified callback.
         /// </summary>
+        /// <param name="configure">Specifies the configure value.</param>
         public CalendarEventBuilder Alarm(Action<AlarmBuilder> configure)
         {
             if (configure == null)
@@ -333,6 +369,8 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Adds an X-* extension property.
         /// </summary>
+        /// <param name="name">Specifies the name value.</param>
+        /// <param name="value">The value to process.</param>
         public CalendarEventBuilder ExtendedProperty(string name, string value)
         {
             this.extendedProperties.Add(new ICalProperty(name, value));

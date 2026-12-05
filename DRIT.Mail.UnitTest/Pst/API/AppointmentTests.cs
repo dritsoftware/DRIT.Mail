@@ -32,21 +32,25 @@ namespace DRIT.Mail.Pst.UnitTest.API
             this._appointment = new Appointment(this._mapiAppointment,TimeZoneInfo.Local);
         }
 
-        [ExpectedException(typeof(InvalidOperationException))]
         [TestMethod]
-        public void When_setting_AllDayEvent_true_either_StartUTC_or_EndUTC_has_to_be_set()
+        public void Setting_AllDayEvent_true_without_a_time_only_sets_the_flag()
         {
             this._appointment.AllDayEvent = true;
+
+            Assert.IsTrue(this._appointment.AllDayEvent.Value);
+            Assert.IsNull(this._appointment.Start);
+            Assert.IsNull(this._appointment.End);
         }
 
         [TestMethod]
         public void Setting_AllDayEvent_true_with_StartUTC_set()
         {
-            this._appointment.StartUTC = new DateTime(2010, 1, 5, 2, 1, 4);
+            this._appointment.Start = new DateTime(2010, 1, 5, 2, 1, 4);
             this._appointment.AllDayEvent = true;
 
-            Assert.AreEqual(new DateTime(2010, 1, 5, 0, 0, 0), this._appointment.StartUTC.Value);
-            Assert.AreEqual(new DateTime(2010, 1, 6, 0, 0, 0), this._appointment.EndUTC.Value);
+            // Midnight in the time zone of the appointment, whatever it is.
+            Assert.AreEqual(new DateTime(2010, 1, 5, 0, 0, 0), this._appointment.Start.Value);
+            Assert.AreEqual(new DateTime(2010, 1, 6, 0, 0, 0), this._appointment.End.Value);
 
             Assert.IsTrue(this._appointment.AllDayEvent.Value);
             Assert.AreEqual(1, this._appointment.Duration.Value.TotalDays);
@@ -55,11 +59,11 @@ namespace DRIT.Mail.Pst.UnitTest.API
         [TestMethod]
         public void Setting_AllDayEvent_true_with_EndUTC_set()
         {
-            this._appointment.EndUTC = new DateTime(2010, 1, 5, 2, 1, 4);
+            this._appointment.End = new DateTime(2010, 1, 5, 2, 1, 4);
             this._appointment.AllDayEvent = true;
 
-            Assert.AreEqual(new DateTime(2010, 1, 5, 0, 0, 0), this._appointment.StartUTC.Value);
-            Assert.AreEqual(new DateTime(2010, 1, 6, 0, 0, 0), this._appointment.EndUTC.Value);
+            Assert.AreEqual(new DateTime(2010, 1, 5, 0, 0, 0), this._appointment.Start.Value);
+            Assert.AreEqual(new DateTime(2010, 1, 6, 0, 0, 0), this._appointment.End.Value);
 
             Assert.IsTrue(this._appointment.AllDayEvent.Value);
             Assert.AreEqual(1, this._appointment.Duration.Value.TotalDays);

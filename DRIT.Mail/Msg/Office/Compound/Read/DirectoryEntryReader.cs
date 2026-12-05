@@ -36,7 +36,7 @@ namespace DRIT.Mail.Msg.Office.Compound.Read
 
             for (int i = 0; i < entryCount; i++)
             {
-                entries.Add(ParseEntry(directoryData, i * 128, i));
+                entries.Add(ParseEntry(directoryData, i * 128, i, _header.Version == CompoundVersion.V3));
             }
 
             return entries;
@@ -63,8 +63,7 @@ namespace DRIT.Mail.Msg.Office.Compound.Read
             for (int i = 0; i < chain.Count; i++)
             {
                 long sectorOffset = SectorMath.SectorOffset(chain[i], _header.Version);
-                _stream.Position = sectorOffset;
-                byte[] sectorData = _stream.ReadExact(sectorSize);
+                byte[] sectorData = SectorReader.Read(_stream, sectorOffset, sectorSize);
                 Buffer.BlockCopy(sectorData, 0, data, i * sectorSize, sectorSize);
             }
 
@@ -74,7 +73,10 @@ namespace DRIT.Mail.Msg.Office.Compound.Read
         /// <summary>
         /// Parses a single 128-byte directory entry from raw data at the given offset.
         /// </summary>
-        internal static DirectoryEntryModel ParseEntry(byte[] data, int offset, int streamId)
+        /// <param name="data">The data to process.</param>
+        /// <param name="offset">The offset within the data.</param>
+        /// <param name="streamId">The stream id identifier.</param>
+        internal static DirectoryEntryModel ParseEntry(byte[] data, int offset, int streamId, bool ignoreHighSizeBits = false)
         {
             if (data == null)
                 throw new ArgumentNullException(nameof(data));
@@ -94,6 +96,11 @@ namespace DRIT.Mail.Msg.Office.Compound.Read
             long modifiedTime = ReadInt64Le(data, offset + 108);
             int startingSector = ReadInt32Le(data, offset + 116);
             long streamSize = ReadInt64Le(data, offset + 120);
+
+            // In a file with 512 byte sectors the upper 32 bits of the size must be ignored (MS-CFB 2.6.1): some writers
+            // leave other values in them.
+            if (ignoreHighSizeBits)
+                streamSize &= 0xFFFFFFFFL;
 
             return new DirectoryEntryModel(
                 name: name,

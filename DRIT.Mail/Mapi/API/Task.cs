@@ -46,7 +46,7 @@ namespace DRIT.Mail.Mapi.API
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the default values.
         /// </summary>
         protected override void SetDefaultValues()
         {

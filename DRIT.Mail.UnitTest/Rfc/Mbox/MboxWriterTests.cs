@@ -120,7 +120,7 @@ namespace DRIT.Mail.Rfc.Mbox.UnitTest
         }
 
         [TestMethod]
-        public void WriteMessage_Iso8601Timestamp_EmittedInFromLine()
+        public void WriteMessage_AsctimeTimestamp_EmittedInFromLine()
         {
             var message = new MimeMessageBuilder()
                 .From(new MailboxAddress("sender@example.com"))
@@ -137,7 +137,7 @@ namespace DRIT.Mail.Rfc.Mbox.UnitTest
             }
 
             string result = Encoding.ASCII.GetString(ms.ToArray());
-            Assert.IsTrue(result.Contains("2008-04-16T14:35:04Z"), "Should contain ISO 8601 timestamp");
+            Assert.IsTrue(result.Contains("Wed Apr 16 14:35:04 2008"), "Should contain the asctime timestamp");
         }
 
         [TestMethod]

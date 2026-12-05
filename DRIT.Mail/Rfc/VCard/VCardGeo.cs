@@ -28,7 +28,7 @@
         public double Longitude { get; }
 
         /// <summary>
-        /// The ToString method.
+        /// Processes the to string data.
         /// </summary>
         public override string ToString()
         {

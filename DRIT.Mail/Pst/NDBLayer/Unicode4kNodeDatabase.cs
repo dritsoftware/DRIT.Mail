@@ -23,9 +23,16 @@
         ///     Initializes a new instance of the NodeDatabase class based on the specified file.
         /// </summary>
         /// <param name="file"></param>
+        /// <param name="stream">The stream used to read or write the data.</param>
+        /// <param name="header">Specifies the header value.</param>
+        /// <param name="allocator">Specifies the allocator value.</param>
         public Unicode4kNodeDatabase(AbstractPstFile file, Stream stream, IHeader header, IAllocator allocator)
             : base(file, stream, header, allocator)
         {
+            this._blockTrailerSize = Unicode4kBlockTrailer.Unicode4kBlockTrailerSize;
+            this._compressDataBlocks = true;
+            this._xBlockMaximumCapacityInBytes = Unicode4kXBlock.Unicode4kXBlockMaximumCapacityBytes;
+
             this._ndbConfiguration = NdbConfiguration.CreateUnicode4kNdbConfiguration();
         }
 
@@ -76,7 +83,7 @@
 
         internal override IBlockTrailer CreateBlockTrailer()
         {
-            return new UnicodeBlockTrailer();
+            return new Unicode4kBlockTrailer();
         }
 
         internal override IPageTrailer CreatePageTrailer()
@@ -86,7 +93,7 @@
 
         internal override ISIBlock CreateSIBlock()
         {
-            return new UnicodeSIBlock();
+            return new Unicode4kSIBlock();
         }
 
         internal override ISIEntry CreateSIEntry()
@@ -96,7 +103,7 @@
 
         internal override ISLBlock CreateSLBlock()
         {
-            return new UnicodeSLBlock();
+            return new Unicode4kSLBlock();
         }
 
         internal override ISLEntry CreateSLEntry()
@@ -106,12 +113,12 @@
 
         internal override IXBlock CreateXBlock()
         {
-            return new UnicodeXBlock();
+            return new Unicode4kXBlock();
         }
 
         internal override IXXBlock CreateXXBlock()
         {
-            return new UnicodeXXBlock();
+            return new Unicode4kXXBlock();
         }
 
         internal override long GetIncrementedNextBid(long nextBid, bool isInternal)

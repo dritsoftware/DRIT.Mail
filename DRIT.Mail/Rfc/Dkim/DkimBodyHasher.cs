@@ -14,10 +14,6 @@ namespace DRIT.Mail.Rfc.Dkim
         /// <summary>
         ///     Computes the body hash for the given body bytes.
         /// </summary>
-        /// <param name="body">The raw body bytes.</param>
-        /// <param name="mode">The body canonicalization mode.</param>
-        /// <param name="algorithm">The signing algorithm (determines the hash function).</param>
-        /// <param name="bodyLength">The body length limit (l= tag), or null for no limit.</param>
         /// <returns>The base64-encoded body hash.</returns>
         public static string Compute(
             byte[] body,
@@ -33,6 +29,8 @@ namespace DRIT.Mail.Rfc.Dkim
         /// <summary>
         ///     Computes the raw hash bytes for the given data and algorithm.
         /// </summary>
+        /// <param name="data">The data to process.</param>
+        /// <param name="algorithm">Specifies the algorithm value.</param>
         public static byte[] ComputeHash(byte[] data, DkimSigningAlgorithm algorithm)
         {
             using var hashAlgorithm = CreateHashAlgorithm(algorithm);
@@ -42,6 +40,7 @@ namespace DRIT.Mail.Rfc.Dkim
         /// <summary>
         ///     Creates a <see cref="HashAlgorithm"/> for the given DKIM signing algorithm.
         /// </summary>
+        /// <param name="algorithm">Specifies the algorithm value.</param>
         public static HashAlgorithm CreateHashAlgorithm(DkimSigningAlgorithm algorithm)
         {
             switch (algorithm)

@@ -1,5 +1,6 @@
 ﻿namespace DRIT.Mail.Msg
 {
+    using System;
     using System.Collections.Generic;
     using System.IO;
     using System.Text;
@@ -8,9 +9,9 @@
     using DRIT.Mail.Msg.Office.Compound;
 
     /// <summary>
-    /// Represents the MsgMapiMessage class.
+    /// Provides msg mapi message functionality.
     /// </summary>
-    public class MsgMapiMessage : MapiMessage
+    public class MsgMapiMessage : MapiMessage, IDisposable
     {
         private MsgFile _msgFile;
 
@@ -28,10 +29,11 @@
         /// <summary>
         /// Creates a new instance.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         public static MsgMapiMessage Create(Stream stream)
         {
             var compoundFile = MsgCompoundFileFactory.CreateCompoundFileFactory().Create(stream);
-            var msgCompoundDocument = new MsgFile(compoundFile);
+            var msgCompoundDocument = new MsgFile(compoundFile, System.Text.Encoding.Unicode);
             var msgMessage = new MsgMapiMessage(msgCompoundDocument);
             return msgMessage;
         }
@@ -39,6 +41,7 @@
         /// <summary>
         /// Loads data from the specified source.
         /// </summary>
+        /// <param name="fileFullName">The file full name used by the operation.</param>
         public static MsgMapiMessage Load(string fileFullName)
         {
             var compoundFile = MsgCompoundFileFactory.CreateCompoundFileFactory().Load(fileFullName);
@@ -50,6 +53,7 @@
         /// <summary>
         /// Loads data from the specified source.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         public static MsgMapiMessage Load(Stream stream)
         {
             var compoundFile = MsgCompoundFileFactory.CreateCompoundFileFactory().Load(stream);
@@ -66,7 +70,7 @@
         }
 
         /// <summary>
-        /// The Encoding method.
+        /// Gets or sets the encoding value.
         /// </summary>
         public Encoding Encoding
         {
@@ -77,7 +81,7 @@
         }
 
         /// <summary>
-        /// The Attachments method.
+        /// Gets or sets the attachments value.
         /// </summary>
         public override IList<MapiAttachment> Attachments
         {
@@ -88,7 +92,7 @@
         }
 
         /// <summary>
-        /// The EmbeddedMessages method.
+        /// Gets or sets the embedded messages value.
         /// </summary>
         public IList<MsgMapiMessage> EmbeddedMessages
         {
@@ -99,7 +103,7 @@
         }
 
         /// <summary>
-        /// The Recipients method.
+        /// Gets or sets the recipients value.
         /// </summary>
         public override IList<IMapiRecipient> Recipients
         {
@@ -126,11 +130,21 @@
         }
 
         /// <summary>
-        /// The AddAttachmentFrom method.
+        /// Adds the attachment from.
         /// </summary>
+        /// <param name="source">The source of the data.</param>
         protected override void AddAttachmentFrom(MapiAttachment source)
         {
             this._msgFile.MsgAttachmentList.Add(source);
+        }
+
+        /// <summary>
+        ///     Closes the file that the message was loaded from or created in. A message that is an embedded message of another one
+        ///     has no file of its own: the file stays open until the message that has it is closed.
+        /// </summary>
+        public void Dispose()
+        {
+            this._msgFile.Dispose();
         }
     }
 }

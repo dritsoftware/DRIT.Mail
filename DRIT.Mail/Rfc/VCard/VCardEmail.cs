@@ -28,7 +28,7 @@
 
         /// <summary>
         ///     Gets the email types (e.g. <see cref="VCardEmailType.Internet"/>,
-        ///     <see cref="VCardEmailType.Work"/>).
+        ///     <c>Work</c>).
         /// </summary>
         public IReadOnlyList<VCardEmailType> Types { get; }
 
@@ -38,7 +38,7 @@
         public bool IsPreferred { get; }
 
         /// <summary>
-        /// The ToString method.
+        /// Processes the to string data.
         /// </summary>
         public override string ToString()
         {

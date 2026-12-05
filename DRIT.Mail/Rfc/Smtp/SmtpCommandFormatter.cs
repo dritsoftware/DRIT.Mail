@@ -2,6 +2,8 @@ namespace DRIT.Mail.Rfc.Smtp
 {
     using System.Text;
 
+    using DRIT.Mail.Rfc.Net;
+
     /// <summary>
     ///     Builds SMTP command lines as ASCII-encoded byte arrays, each
     ///     terminated with CRLF (RFC 5321 §4.1.1).
@@ -11,17 +13,19 @@ namespace DRIT.Mail.Rfc.Smtp
         /// <summary>
         ///     Formats an EHLO command.
         /// </summary>
+        /// <param name="domain">Specifies the domain value.</param>
         public static byte[] Ehlo(string domain)
         {
-            return Encode("EHLO " + domain + "\r\n");
+            return Encode("EHLO " + CommandArgument.Check(domain, nameof(domain)) + "\r\n");
         }
 
         /// <summary>
         ///     Formats a HELO command.
         /// </summary>
+        /// <param name="domain">Specifies the domain value.</param>
         public static byte[] Helo(string domain)
         {
-            return Encode("HELO " + domain + "\r\n");
+            return Encode("HELO " + CommandArgument.Check(domain, nameof(domain)) + "\r\n");
         }
 
         /// <summary>
@@ -34,10 +38,10 @@ namespace DRIT.Mail.Rfc.Smtp
         public static byte[] MailFrom(string address, string? parameters = null)
         {
             var sb = new StringBuilder();
-            sb.Append("MAIL FROM:<").Append(address).Append('>');
+            sb.Append("MAIL FROM:<").Append(CommandArgument.CheckAddress(address, nameof(address))).Append('>');
             if (!string.IsNullOrEmpty(parameters))
             {
-                sb.Append(' ').Append(parameters);
+                sb.Append(' ').Append(CommandArgument.Check(parameters, nameof(parameters)));
             }
 
             sb.Append("\r\n");
@@ -50,7 +54,7 @@ namespace DRIT.Mail.Rfc.Smtp
         /// <param name="address">The forward-path (envelope recipient) address.</param>
         public static byte[] RcptTo(string address)
         {
-            return Encode("RCPT TO:<" + address + ">\r\n");
+            return Encode("RCPT TO:<" + CommandArgument.CheckAddress(address, nameof(address)) + ">\r\n");
         }
 
         /// <summary>
@@ -92,7 +96,7 @@ namespace DRIT.Mail.Rfc.Smtp
         /// <param name="address">The address or user name to verify.</param>
         public static byte[] Vrfy(string address)
         {
-            return Encode("VRFY " + address + "\r\n");
+            return Encode("VRFY " + CommandArgument.Check(address, nameof(address)) + "\r\n");
         }
 
         /// <summary>
@@ -114,17 +118,20 @@ namespace DRIT.Mail.Rfc.Smtp
         /// </param>
         public static byte[] Auth(string mechanism, string? initialResponse = null)
         {
+            CommandArgument.Check(mechanism, nameof(mechanism));
             if (string.IsNullOrEmpty(initialResponse))
             {
                 return Encode("AUTH " + mechanism + "\r\n");
             }
 
-            return Encode("AUTH " + mechanism + " " + initialResponse + "\r\n");
+            return Encode("AUTH " + mechanism + " " + CommandArgument.Check(initialResponse, nameof(initialResponse)) + "\r\n");
         }
 
         private static byte[] Encode(string s)
         {
-            return Encoding.ASCII.GetBytes(s);
+            // an address with other than ASCII characters is sent as UTF-8 (SMTPUTF8, RFC 6531); the client
+            // does not send one to a server that does not have it
+            return Encoding.UTF8.GetBytes(s);
         }
     }
 }

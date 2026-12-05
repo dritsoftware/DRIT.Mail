@@ -1,28 +1,31 @@
 namespace DRIT.Mail.Msg.Office.Compound
 {
     /// <summary>
-    /// Defines the ICompoundStream interface.
+    /// Defines operations for icompound stream.
     /// </summary>
     internal interface ICompoundStream : ICompoundEntry
     {
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the data.
         /// </summary>
         byte[] GetData();
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the data.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         void SetData(byte[] value);
 
         /// <summary>
-        /// The StreamSize method.
+        /// Gets or sets the stream size value.
         /// </summary>
         long StreamSize { get; }
 
         /// <summary>
-        /// The ReadRange method.
+        /// Reads the range.
         /// </summary>
+        /// <param name="offset">The offset within the data.</param>
+        /// <param name="count">The count value.</param>
         byte[] ReadRange(long offset, int count);
     }
 }

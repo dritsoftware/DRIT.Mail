@@ -92,12 +92,12 @@ namespace DRIT.Mail.Rfc.Dkim.UnitTest
         [TestMethod]
         public void Body_Simple_RemovesTrailingEmptyLines()
         {
-            // RFC 6376 §3.4.3: "CRLF CRLF CRLF" → (empty)
+            // RFC 6376 §3.4.3: the empty lines at the end go, and an empty body is one CRLF
             byte[] body = Encoding.ASCII.GetBytes("\r\n\r\n\r\n");
 
             byte[] result = DkimCanonicalizer.CanonicalizeBody(body, DkimCanonicalizationMode.Simple, null);
 
-            CollectionAssert.AreEqual(Array.Empty<byte>(), result);
+            CollectionAssert.AreEqual(Encoding.ASCII.GetBytes("\r\n"), result);
         }
 
         [TestMethod]
@@ -112,13 +112,13 @@ namespace DRIT.Mail.Rfc.Dkim.UnitTest
         }
 
         [TestMethod]
-        public void Body_Simple_EmptyBodyStaysEmpty()
+        public void Body_Simple_EmptyBodyIsOneCrlf()
         {
             byte[] body = Array.Empty<byte>();
 
             byte[] result = DkimCanonicalizer.CanonicalizeBody(body, DkimCanonicalizationMode.Simple, null);
 
-            CollectionAssert.AreEqual(Array.Empty<byte>(), result);
+            CollectionAssert.AreEqual(Encoding.ASCII.GetBytes("\r\n"), result);
         }
 
         [TestMethod]

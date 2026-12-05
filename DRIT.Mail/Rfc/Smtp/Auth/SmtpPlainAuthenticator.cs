@@ -20,6 +20,8 @@ namespace DRIT.Mail.Rfc.Smtp.Auth
         /// <summary>
         ///     Performs the PLAIN AUTH exchange.
         /// </summary>
+        /// <param name="transport">Specifies the transport value.</param>
+        /// <param name="credentials">Specifies the credentials value.</param>
         public void Authenticate(ISmtpTransport transport, SmtpCredentials credentials)
         {
             if (transport == null)
@@ -33,14 +35,20 @@ namespace DRIT.Mail.Rfc.Smtp.Auth
             }
 
             // PLAIN payload: \0username\0password
-            var payload = new byte[credentials.UserName.Length + credentials.Password.Length + 2];
+            // the size is that of the UTF-8 bytes (RFC 4616), not of the characters
+            if (credentials.UserName.IndexOf('\0') >= 0 || credentials.Password.IndexOf('\0') >= 0)
+            {
+                throw new ArgumentException("The user name and the password of PLAIN must not contain NUL.");
+            }
+
+            byte[] userBytes = Encoding.UTF8.GetBytes(credentials.UserName);
+            byte[] passBytes = Encoding.UTF8.GetBytes(credentials.Password);
+            var payload = new byte[userBytes.Length + passBytes.Length + 2];
             int pos = 0;
             payload[pos++] = 0;
-            byte[] userBytes = Encoding.UTF8.GetBytes(credentials.UserName);
             Array.Copy(userBytes, 0, payload, pos, userBytes.Length);
             pos += userBytes.Length;
             payload[pos++] = 0;
-            byte[] passBytes = Encoding.UTF8.GetBytes(credentials.Password);
             Array.Copy(passBytes, 0, payload, pos, passBytes.Length);
 
             string initialResponse = Convert.ToBase64String(payload);
@@ -48,13 +56,7 @@ namespace DRIT.Mail.Rfc.Smtp.Auth
             transport.Write(SmtpCommandFormatter.Auth(this.Mechanism, initialResponse));
             transport.Flush();
 
-            SmtpResponse response = SmtpReplyReader.ReadReply(transport);
-            if (!response.IsCode(SmtpReplyCode.AuthenticationSuccessful))
-            {
-                throw new SmtpAuthenticationException(
-                    "PLAIN authentication failed: " + response.Code + " " + response.Text,
-                    response);
-            }
+            SmtpSaslExchange.ReadSuccess(transport, this.Mechanism);
         }
     }
 }

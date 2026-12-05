@@ -51,6 +51,7 @@ namespace DRIT.Mail.Msg.Office.Compound.Read
         /// <summary>
         /// Reads the DIFAT sector chain to collect additional FAT sector locations.
         /// </summary>
+        /// <param name="fatSectorLocations">The fat sector locations used by the operation.</param>
         private void ReadDifatChain(List<int> fatSectorLocations)
         {
             int entriesPerDifatSector = SectorMath.DifatEntriesPerSector(_header.Version);
@@ -78,13 +79,12 @@ namespace DRIT.Mail.Msg.Office.Compound.Read
                     break;
 
                 long sectorOffset = SectorMath.SectorOffset(currentSector, _header.Version);
-                if (sectorOffset + sectorSize > _stream.Length)
+                if (sectorOffset >= _stream.Length)
                     throw new CompoundException(
                         CompoundErrorCode.SectorOutOfRange,
                         $"DIFAT sector {currentSector} at offset {sectorOffset} extends beyond stream length {_stream.Length}.");
 
-                _stream.Position = sectorOffset;
-                byte[] sectorData = _stream.ReadExact(sectorSize);
+                byte[] sectorData = SectorReader.Read(_stream, sectorOffset, sectorSize);
 
                 // Read FAT sector locations from this DIFAT sector
                 for (int i = 0; i < entriesPerDifatSector; i++)
@@ -137,11 +137,10 @@ namespace DRIT.Mail.Msg.Office.Compound.Read
                 chain.Add(currentSector);
 
                 long sectorOffset = SectorMath.SectorOffset(currentSector, _header.Version);
-                if (sectorOffset + sectorSize > _stream.Length)
+                if (sectorOffset >= _stream.Length)
                     break;
 
-                _stream.Position = sectorOffset;
-                byte[] sectorData = _stream.ReadExact(sectorSize);
+                byte[] sectorData = SectorReader.Read(_stream, sectorOffset, sectorSize);
 
                 int nextDifat = sectorData[entriesPerDifatSector * 4]
                               | (sectorData[entriesPerDifatSector * 4 + 1] << 8)

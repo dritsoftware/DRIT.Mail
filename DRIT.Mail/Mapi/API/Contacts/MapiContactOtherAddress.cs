@@ -3,7 +3,7 @@
     using DRIT.Mail.Mapi;
 
     /// <summary>
-    /// Represents the MapiContactOtherAddress class.
+    /// Provides mapi contact other address functionality.
     /// </summary>
     public class MapiContactOtherAddress : AbstractAddress
     {
@@ -12,13 +12,14 @@
         /// <summary>
         /// Initializes a new instance of the <see cref="MapiContactOtherAddress"/> class.
         /// </summary>
+        /// <param name="contact">Specifies the contact value.</param>
         public MapiContactOtherAddress(MapiContact contact)
         {
             _contact = contact;
         }
 
         /// <summary>
-        /// The CompleteAddress method.
+        /// Gets or sets the complete address value.
         /// </summary>
         public override string CompleteAddress
         {
@@ -29,7 +30,7 @@
         }
 
         /// <summary>
-        /// The City method.
+        /// Gets or sets the city value.
         /// </summary>
         public override string City
         {
@@ -45,7 +46,7 @@
         }
 
         /// <summary>
-        /// The Country method.
+        /// Gets or sets the country value.
         /// </summary>
         public override string Country
         {
@@ -61,7 +62,7 @@
         }
 
         /// <summary>
-        /// The CountryCode method.
+        /// Gets or sets the country code value.
         /// </summary>
         public override string CountryCode
         {
@@ -77,7 +78,7 @@
         }
 
         /// <summary>
-        /// The PostalCode method.
+        /// Gets or sets the postal code value.
         /// </summary>
         public override string PostalCode
         {
@@ -93,7 +94,7 @@
         }
 
         /// <summary>
-        /// The PostOfficeBox method.
+        /// Gets or sets the post office box value.
         /// </summary>
         public override string PostOfficeBox
         {
@@ -109,7 +110,7 @@
         }
 
         /// <summary>
-        /// The StateOrProvince method.
+        /// Gets or sets the state or province value.
         /// </summary>
         public override string StateOrProvince
         {
@@ -125,7 +126,7 @@
         }
 
         /// <summary>
-        /// The Street method.
+        /// Gets or sets the street value.
         /// </summary>
         public override string Street
         {

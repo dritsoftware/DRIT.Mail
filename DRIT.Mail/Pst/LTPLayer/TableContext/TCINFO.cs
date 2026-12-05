@@ -22,6 +22,7 @@ namespace DRIT.Mail.Pst.LTPLayer.TableContext
             bType = (byte)HeapClientSignature.TableContext;
             rgib = new ushort[4];
             rgTCOLDESC = new Dictionary<ushort, TCOLDESC>();
+            Columns = new List<TCOLDESC>();
         }
         /// <summary>
         ///     TC signature; MUST be set to bTypeTC.
@@ -87,6 +88,17 @@ namespace DRIT.Mail.Pst.LTPLayer.TableContext
         /// </summary>
         public Dictionary<ushort,TCOLDESC> rgTCOLDESC;
 
+        /// <summary>
+        ///     Gets every column descriptor, in the order the file lists them.
+        /// </summary>
+        /// <remarks>
+        ///     A column is identified by its property ID <b>and</b> type: a table can hold the same property ID twice
+        ///     with different types (a named property as an integer and as a boolean, for example). The dictionary by
+        ///     property ID holds the first column of each ID and serves lookups by ID; the row layout, the column
+        ///     count and writing the table back need all the columns, which are in this list.
+        /// </remarks>
+        public List<TCOLDESC> Columns { get; private set; }
+
 
         /// <summary>
         ///     Reads TCINFO from the specified stream.
@@ -110,7 +122,11 @@ namespace DRIT.Mail.Pst.LTPLayer.TableContext
             {
                 var colDesc = new TCOLDESC();
                 colDesc.Read(reader);
-                rgTCOLDESC.Add(colDesc.PropertyIdentifier,colDesc);
+                this.Columns.Add(colDesc);
+                if (!rgTCOLDESC.ContainsKey(colDesc.PropertyIdentifier))
+                {
+                    rgTCOLDESC.Add(colDesc.PropertyIdentifier, colDesc);
+                }
             }
             
         }
@@ -133,9 +149,10 @@ namespace DRIT.Mail.Pst.LTPLayer.TableContext
             writer.Write(hnidRows);
             writer.Write(hidIndex);
 
-            foreach (var tableColumnKey in rgTCOLDESC.Keys.OrderBy(x => x))
+            // The column descriptors are sorted by tag: property ID, then type.
+            foreach (var column in this.Columns.OrderBy(x => x.PropertyIdentifier).ThenBy(x => (ushort)x.PropertyType))
             {
-                rgTCOLDESC[tableColumnKey].Write(writer);
+                column.Write(writer);
             }
         }
 

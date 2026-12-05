@@ -15,6 +15,7 @@ namespace DRIT.Mail.Rfc.Crypto.Cms
         /// <summary>
         ///     Parses a ContentInfo envelope from DER-encoded bytes.
         /// </summary>
+        /// <param name="der">Specifies the der value.</param>
         public static ContentInfo ReadContentInfo(byte[] der)
         {
             if (der == null)
@@ -39,6 +40,7 @@ namespace DRIT.Mail.Rfc.Crypto.Cms
         /// <summary>
         ///     Parses a SignedData structure from DER-encoded bytes.
         /// </summary>
+        /// <param name="der">Specifies the der value.</param>
         public static SignedData ReadSignedData(byte[] der)
         {
             if (der == null)
@@ -89,6 +91,7 @@ namespace DRIT.Mail.Rfc.Crypto.Cms
         /// <summary>
         ///     Parses an EnvelopedData structure from DER-encoded bytes.
         /// </summary>
+        /// <param name="der">Specifies the der value.</param>
         public static EnvelopedData ReadEnvelopedData(byte[] der)
         {
             if (der == null)
@@ -162,10 +165,18 @@ namespace DRIT.Mail.Rfc.Crypto.Cms
             AlgorithmIdentifier digestAlgorithm = X509CertificateReader.ReadAlgorithmIdentifier(seq);
 
             IReadOnlyList<CmsAttribute>? signedAttributes = null;
+            byte[]? signedAttributesDer = null;
             if (seq.HasData && seq.IsContextTag(0))
             {
                 (byte tag, byte[] content) = seq.ReadTlv();
                 signedAttributes = ReadAttributes(content);
+
+                // The signature is made over the SET OF as it was written: tag 0x31 instead of the [0].
+                byte[] length = DerLength.Encode(content.Length);
+                signedAttributesDer = new byte[1 + length.Length + content.Length];
+                signedAttributesDer[0] = 0x31;
+                Array.Copy(length, 0, signedAttributesDer, 1, length.Length);
+                Array.Copy(content, 0, signedAttributesDer, 1 + length.Length, content.Length);
             }
 
             AlgorithmIdentifier signatureAlgorithm = X509CertificateReader.ReadAlgorithmIdentifier(seq);
@@ -178,7 +189,10 @@ namespace DRIT.Mail.Rfc.Crypto.Cms
                 unsignedAttributes = ReadAttributes(content);
             }
 
-            return new SignerInfo(version, sid, digestAlgorithm, signedAttributes, signatureAlgorithm, signature, unsignedAttributes);
+            return new SignerInfo(version, sid, digestAlgorithm, signedAttributes, signatureAlgorithm, signature, unsignedAttributes)
+            {
+                SignedAttributesDer = signedAttributesDer,
+            };
         }
 
         internal static SignerIdentifier ReadSignerIdentifier(AsnReader reader)

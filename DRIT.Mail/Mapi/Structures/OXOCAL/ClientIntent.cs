@@ -15,6 +15,7 @@ namespace DRIT.Mail.Mapi.Structures.OXOCAL
         /// <summary>
         /// Initializes a new instance of the <see cref="ClientIntent"/> class.
         /// </summary>
+        /// <param name="mapiAppointment">The mapi appointment used by the operation.</param>
         public ClientIntent(MapiAppointment mapiAppointment)
         {
             this._mapiAppointment = mapiAppointment;
@@ -25,7 +26,7 @@ namespace DRIT.Mail.Mapi.Structures.OXOCAL
         }
 
         /// <summary>
-        /// The Value method.
+        /// Gets or sets the value value.
         /// </summary>
         public int Value
         {
@@ -41,7 +42,7 @@ namespace DRIT.Mail.Mapi.Structures.OXOCAL
         }
 
         /// <summary>
-        /// The HasValue method.
+        /// Gets a value indicating whether this object has value.
         /// </summary>
         public bool HasValue
         {

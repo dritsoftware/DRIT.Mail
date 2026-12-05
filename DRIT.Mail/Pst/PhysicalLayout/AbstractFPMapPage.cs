@@ -13,7 +13,7 @@
     {
         public const int AllocationSize = 512;
 
-        public const int ByteCoverage = 496 * 8 * AllocationSize;
+        public const long ByteCoverage = 496L * 8 * AllocationSize;
 
         public static readonly int PageDataSize = 496;
 

@@ -14,6 +14,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Sets the timezone identifier (TZID).
         /// </summary>
+        /// <param name="timeZoneId">The time zone id identifier.</param>
         public VTimeZoneBuilder TimeZoneId(string timeZoneId)
         {
             this.timeZoneId = timeZoneId;
@@ -23,6 +24,8 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Adds a STANDARD or DAYLIGHT sub-component configured by the specified callback.
         /// </summary>
+        /// <param name="type">The type to use.</param>
+        /// <param name="configure">Specifies the configure value.</param>
         public VTimeZoneBuilder Component(string type, Action<TimeZoneComponentBuilder> configure)
         {
             if (configure == null)
@@ -74,6 +77,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Sets the start date-time.
         /// </summary>
+        /// <param name="start">Specifies the start value.</param>
         public TimeZoneComponentBuilder Start(ICalDateTime start)
         {
             this.start = start;
@@ -83,6 +87,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Sets the offset that is in use before this sub-component (TZOFFSETFROM).
         /// </summary>
+        /// <param name="offset">The offset within the data.</param>
         public TimeZoneComponentBuilder OffsetFrom(UtcOffset offset)
         {
             this.offsetFrom = offset;
@@ -92,6 +97,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Sets the offset that is in use during this sub-component (TZOFFSETTO).
         /// </summary>
+        /// <param name="offset">The offset within the data.</param>
         public TimeZoneComponentBuilder OffsetTo(UtcOffset offset)
         {
             this.offsetTo = offset;
@@ -101,6 +107,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Sets the recurrence rule.
         /// </summary>
+        /// <param name="rule">Specifies the rule value.</param>
         public TimeZoneComponentBuilder RecurrenceRule(RecurrenceRule? rule)
         {
             this.recurrenceRule = rule;
@@ -110,6 +117,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Sets the timezone name (TZNAME).
         /// </summary>
+        /// <param name="name">Specifies the name value.</param>
         public TimeZoneComponentBuilder TimeZoneName(string? name)
         {
             this.timeZoneName = name;

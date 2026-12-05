@@ -96,6 +96,7 @@ namespace DRIT.Mail.Rfc.ICal
         ///     Parses a recurrence rule string (RFC 5545 §3.3.10). For example,
         ///     <c>FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE,FR;COUNT=10</c>.
         /// </summary>
+        /// <param name="text">Specifies the text value.</param>
         public static RecurrenceRule Parse(string text)
         {
             if (text == null)

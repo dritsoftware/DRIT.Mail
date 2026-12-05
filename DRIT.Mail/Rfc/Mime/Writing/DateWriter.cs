@@ -13,6 +13,8 @@ namespace DRIT.Mail.Rfc.Mime.Writing
         /// <summary>
         ///     Writes an RFC 5322 date-time to the specified <see cref="StringBuilder"/>.
         /// </summary>
+        /// <param name="sb">Specifies the sb value.</param>
+        /// <param name="date">Specifies the date value.</param>
         public static void Write(StringBuilder sb, DateTimeOffset date)
         {
             if (sb == null)

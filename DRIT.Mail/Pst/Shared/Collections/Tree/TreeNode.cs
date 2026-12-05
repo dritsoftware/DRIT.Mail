@@ -8,13 +8,15 @@ using System.Threading.Tasks;
 namespace DRIT.Mail.Pst.Shared.Collections.Tree
 {
     /// <summary>
-    /// Represents the TreeNode<T> class.
+    /// Represents the TreeNode&lt;T&gt; class.
     /// </summary>
+    /// <typeparam name="T">The T type parameter.</typeparam>
     internal class TreeNode<T>
     {
         /// <summary>
-        /// The TreeNode method.
+        /// Processes the tree node data.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         public TreeNode(T value)
 
         {
@@ -22,8 +24,10 @@ namespace DRIT.Mail.Pst.Shared.Collections.Tree
         }
 
         /// <summary>
-        /// The TreeNode method.
+        /// Processes the tree node data.
         /// </summary>
+        /// <param name="value">The value to process.</param>
+        /// <param name="parentNode">The parent node used by the operation.</param>
         public TreeNode(T value, TreeNode<T> parentNode)
             : this(value)
         {
@@ -33,7 +37,7 @@ namespace DRIT.Mail.Pst.Shared.Collections.Tree
         private readonly List<TreeNode<T>> nodes = new List<TreeNode<T>>();
 
         /// <summary>
-        /// The Nodes method.
+        /// Gets or sets the nodes value.
         /// </summary>
         public IEnumerable<TreeNode<T>> Nodes
         {
@@ -55,12 +59,12 @@ namespace DRIT.Mail.Pst.Shared.Collections.Tree
         }
 
         /// <summary>
-        /// Gets or sets the Parent.
+        /// Gets or sets the parent value.
         /// </summary>
         public TreeNode<T> Parent { get; set; }
 
         /// <summary>
-        /// Gets or sets the Value.
+        /// Gets or sets the value value.
         /// </summary>
         public T Value { get; set; }
 
@@ -68,6 +72,7 @@ namespace DRIT.Mail.Pst.Shared.Collections.Tree
         /// <summary>
         /// Adds the specified item.
         /// </summary>
+        /// <param name="treeNode">The tree node used by the operation.</param>
         public void Add(TreeNode<T> treeNode)
         {
             treeNode.Parent = this;
@@ -77,13 +82,14 @@ namespace DRIT.Mail.Pst.Shared.Collections.Tree
         /// <summary>
         /// Removes the specified property.
         /// </summary>
+        /// <param name="treeNode">The tree node used by the operation.</param>
         public bool Remove(TreeNode<T> treeNode)
         {
             return this.nodes.Remove(treeNode);
         }
 
         /// <summary>
-        /// The Clear method.
+        /// Processes the clear data.
         /// </summary>
         public void Clear()
         {
@@ -93,8 +99,9 @@ namespace DRIT.Mail.Pst.Shared.Collections.Tree
 
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the nodes by value.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         public IEnumerable<TreeNode<T>> GetNodesByValue(T value)
         {
             return
@@ -103,7 +110,7 @@ namespace DRIT.Mail.Pst.Shared.Collections.Tree
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the depth first children enumerator.
         /// </summary>
         public IEnumerator<TreeNode<T>> GetDepthFirstChildrenEnumerator()
         {
@@ -117,7 +124,7 @@ namespace DRIT.Mail.Pst.Shared.Collections.Tree
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the breadth first children enumerator.
         /// </summary>
         public IEnumerator<TreeNode<T>> GetBreadthFirstChildrenEnumerator()
         {
@@ -157,15 +164,15 @@ namespace DRIT.Mail.Pst.Shared.Collections.Tree
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the parents top down.
         /// </summary>
         public IEnumerable<TreeNode<T>> GetParentsTopDown()
         {
-            return this.GetParents().ToArray().Reverse();
+            return System.Linq.Enumerable.Reverse(this.GetParents());
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the root.
         /// </summary>
         public TreeNode<T> GetRoot()
         {
@@ -189,7 +196,7 @@ namespace DRIT.Mail.Pst.Shared.Collections.Tree
         }
 
         /// <summary>
-        /// The ToString method.
+        /// Processes the to string data.
         /// </summary>
         public override string ToString()
         {

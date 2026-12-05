@@ -1,4 +1,4 @@
-﻿namespace DRIT.Mail.Rfc.Mbox
+namespace DRIT.Mail.Rfc.Mbox
 {
     using System;
     using System.Collections.Generic;
@@ -43,10 +43,12 @@
         private MboxFromLine? peekedFromLine;
         private int currentIndex;
         private int? pendingByte;
+        private int lastTerminatorLength;
 
         /// <summary>
         ///     Initializes a new instance of the <see cref="MboxReader"/> class.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         public MboxReader(Stream stream)
             : this(stream, false)
         {
@@ -55,6 +57,8 @@
         /// <summary>
         ///     Initializes a new instance of the <see cref="MboxReader"/> class.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
+        /// <param name="leaveOpen">The leave open used by the operation.</param>
         public MboxReader(Stream stream, bool leaveOpen)
         {
             this.stream = stream ?? throw new ArgumentNullException(nameof(stream));
@@ -160,7 +164,7 @@
         }
 
         /// <summary>
-        /// The Dispose method.
+        /// Processes the dispose data.
         /// </summary>
         public void Dispose()
         {
@@ -221,9 +225,11 @@
             using var ms = new MemoryStream();
             bool firstLine = true;
             int? contentLength = null;
-            int bodyBytesRead = 0;
+            long bodyBytes = 0;
             bool pastHeaders = false;
             bool inContentLengthZone = false;
+            int previousTerminator = 0;
+            bool previousLineEmpty = false;
 
             while (true)
             {
@@ -233,26 +239,47 @@
                     break;
                 }
 
+                int terminator = this.lastTerminatorLength;
+
+                // A line that starts with "From " ends the message, unless Content-Length says that the
+                // body goes on (it may have such lines in it).
+                if (!firstLine && StartsWithFromSpace(line) &&
+                    (!inContentLengthZone || (previousLineEmpty && MboxFromLine.Parse(DecodeLatin1(line))?.Timestamp != null)))
+                {
+                    // inside the length of Content-Length only a From line with a date after an empty line counts:
+                    // that is a message that starts, and the length was too long
+                    this.pendingLine = line;
+                    break;
+                }
+
                 if (!firstLine)
                 {
+                    // the line end of the line before; Content-Length counts the bytes of the file, so the
+                    // length of the line end that the file has (1 for LF, 2 for CRLF)
                     ms.Write(CrLf, 0, 2);
-                    if (pastHeaders && inContentLengthZone)
+                    if (inContentLengthZone)
                     {
-                        bodyBytesRead += 2;
+                        bodyBytes += previousTerminator;
                     }
                 }
+
+                previousTerminator = terminator;
+                firstLine = false;
+                previousLineEmpty = line.Length == 0;
 
                 if (!pastHeaders)
                 {
                     if (line.Length == 0)
                     {
                         pastHeaders = true;
+                        previousTerminator = 0;
                         if (contentLength.HasValue)
                         {
                             inContentLengthZone = true;
+                            bodyBytes = 0;
                             if (contentLength.Value == 0)
                             {
-                                SkipToNextFromLine();
+                                this.FinishContentLengthBody(ms);
                                 break;
                             }
                         }
@@ -260,39 +287,10 @@
                     else
                     {
                         contentLength = contentLength ?? ParseContentLength(line);
-                    }
-
-                    if (line.Length > 0)
-                    {
                         ms.Write(line, 0, line.Length);
                     }
 
-                    firstLine = false;
                     continue;
-                }
-
-                if (inContentLengthZone && contentLength.HasValue)
-                {
-                    if (line.Length > 0)
-                    {
-                        ms.Write(line, 0, line.Length);
-                        bodyBytesRead += line.Length;
-                    }
-
-                    if (bodyBytesRead >= contentLength.Value)
-                    {
-                        SkipToNextFromLine();
-                        break;
-                    }
-
-                    firstLine = false;
-                    continue;
-                }
-
-                if (!firstLine && StartsWithFromSpace(line) && IsAtMessageBoundary(ms))
-                {
-                    this.pendingLine = line;
-                    break;
                 }
 
                 if (line.Length > 0)
@@ -300,31 +298,57 @@
                     ms.Write(line, 0, line.Length);
                 }
 
-                firstLine = false;
+                if (inContentLengthZone)
+                {
+                    bodyBytes += line.Length;
+                    if (bodyBytes + terminator >= contentLength!.Value)
+                    {
+                        // the length includes the line end of the last line when it is more than the line
+                        if (bodyBytes < contentLength.Value)
+                        {
+                            ms.Write(CrLf, 0, 2);
+                        }
+
+                        this.FinishContentLengthBody(ms);
+                        break;
+                    }
+                }
             }
 
             return (ms.ToArray(), contentLength.HasValue);
         }
 
-        private void SkipToNextFromLine()
+        /// <summary>
+        ///     Reads up to the next From line after the body that Content-Length ended. What is between is the
+        ///     empty line that separates the messages; when it is not empty, the length was too short and the rest
+        ///     belongs to the message.
+        /// </summary>
+        private void FinishContentLengthBody(MemoryStream ms)
         {
-            if (this.pendingLine != null)
-            {
-                return;
-            }
-
+            var rest = new List<byte[]>();
             while (true)
             {
                 byte[]? line = this.ReadLineBytes();
                 if (line == null)
                 {
-                    return;
+                    break;
                 }
 
                 if (StartsWithFromSpace(line))
                 {
                     this.pendingLine = line;
-                    return;
+                    break;
+                }
+
+                rest.Add(line);
+            }
+
+            if (rest.Exists(l => l.Length > 0))
+            {
+                foreach (byte[] line in rest)
+                {
+                    ms.Write(CrLf, 0, 2);
+                    ms.Write(line, 0, line.Length);
                 }
             }
         }
@@ -428,7 +452,7 @@
 
         private static string DecodeLatin1(byte[] bytes)
         {
-            return Encoding.GetEncoding("ISO-8859-1").GetString(bytes);
+            return TextEncodings.Get("ISO-8859-1").GetString(bytes);
         }
 
         private byte[]? ReadLineBytes()
@@ -437,11 +461,13 @@
             {
                 byte[] line = this.pendingLine;
                 this.pendingLine = null;
+                this.lastTerminatorLength = 0;
                 return line;
             }
 
             using var ms = new MemoryStream();
             bool any = false;
+            this.lastTerminatorLength = 0;
 
             while (true)
             {
@@ -458,6 +484,7 @@
                     int next = this.ReadByte();
                     if (next == '\n')
                     {
+                        this.lastTerminatorLength = 2;
                         return ms.ToArray();
                     }
 
@@ -466,11 +493,13 @@
                         this.pendingByte = next;
                     }
 
+                    this.lastTerminatorLength = 1;
                     return ms.ToArray();
                 }
 
                 if (b == '\n')
                 {
+                    this.lastTerminatorLength = 1;
                     return ms.ToArray();
                 }
 

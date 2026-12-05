@@ -15,6 +15,7 @@ namespace DRIT.Mail.Rfc.ICal.Parsing
         ///     The returned value is raw (escapes preserved); use
         ///     <see cref="ICalTextDecoder.Unescape"/> to decode text values.
         /// </summary>
+        /// <param name="line">Specifies the line value.</param>
         public static ICalProperty Parse(string line)
         {
             if (line == null)
@@ -59,6 +60,8 @@ namespace DRIT.Mail.Rfc.ICal.Parsing
         ///     Splits a raw (escaped) structured value on an unescaped delimiter. Escaped
         ///     delimiters (preceded by a backslash) are preserved in the current component.
         /// </summary>
+        /// <param name="value">The value to process.</param>
+        /// <param name="delimiter">Specifies the delimiter value.</param>
         public static string[] SplitStructured(string value, char delimiter)
         {
             if (value == null)
@@ -94,6 +97,8 @@ namespace DRIT.Mail.Rfc.ICal.Parsing
         /// <summary>
         ///     Gets the values of all parameters with the specified name (case-insensitive).
         /// </summary>
+        /// <param name="parameters">Specifies the parameters value.</param>
+        /// <param name="name">Specifies the name value.</param>
         public static IReadOnlyList<string> GetParameterValues(IReadOnlyList<ICalParameter> parameters, string name)
         {
             var values = new List<string>();
@@ -112,6 +117,8 @@ namespace DRIT.Mail.Rfc.ICal.Parsing
         ///     Gets the first value of a parameter with the specified name (case-insensitive),
         ///     or null if not present.
         /// </summary>
+        /// <param name="parameters">Specifies the parameters value.</param>
+        /// <param name="name">Specifies the name value.</param>
         public static string? GetParameterValue(IReadOnlyList<ICalParameter> parameters, string name)
         {
             foreach (var p in parameters)
@@ -167,34 +174,85 @@ namespace DRIT.Mail.Rfc.ICal.Parsing
 
                 string pname = text.Substring(nameStart, i - nameStart).Trim();
 
-                string pvalue = string.Empty;
+                var values = new List<string>();
+                bool hasValue = false;
                 if (i < text.Length && text[i] == '=')
                 {
                     i++;
-                    pvalue = ParseParameterValue(text, ref i);
+                    hasValue = true;
+                    ParseParameterValues(text, ref i, values);
                 }
 
                 if (!string.IsNullOrEmpty(pname))
                 {
-                    if (pvalue.IndexOf(',') >= 0)
+                    if (values.Count == 0)
                     {
-                        foreach (string v in pvalue.Split(','))
-                        {
-                            string trimmed = v.Trim();
-                            if (trimmed.Length > 0)
-                            {
-                                parameters.Add(new ICalParameter(pname, trimmed));
-                            }
-                        }
+                        // "NAME" or "NAME=" (vCard 2.1 bare types, an empty value)
+                        parameters.Add(new ICalParameter(pname, string.Empty));
                     }
                     else
                     {
-                        parameters.Add(new ICalParameter(pname, pvalue));
+                        foreach (string v in values)
+                        {
+                            parameters.Add(new ICalParameter(pname, v));
+                        }
                     }
+                }
+
+                if (!hasValue)
+                {
+                    continue;
                 }
             }
 
             return parameters;
+        }
+
+        /// <summary>
+        ///     Reads the value or the comma separated values of a parameter. A quoted value is one value, with
+        ///     the commas, semicolons and colons in it (RFC 5545 §3.2: <c>CN="Doe, John"</c>); the commas of
+        ///     unquoted values separate values (<c>TYPE=work,voice</c>).
+        /// </summary>
+        private static void ParseParameterValues(string text, ref int i, List<string> values)
+        {
+            while (true)
+            {
+                while (i < text.Length && char.IsWhiteSpace(text[i]))
+                {
+                    i++;
+                }
+
+                if (i < text.Length && text[i] == '"')
+                {
+                    values.Add(ParseParameterValue(text, ref i));
+                    while (i < text.Length && text[i] != ',' && text[i] != ';')
+                    {
+                        i++;
+                    }
+                }
+                else
+                {
+                    int start = i;
+                    while (i < text.Length && text[i] != ';' && text[i] != ',')
+                    {
+                        i++;
+                    }
+
+                    string value = text.Substring(start, i - start).Trim();
+                    if (value.Length > 0)
+                    {
+                        values.Add(value);
+                    }
+                }
+
+                if (i < text.Length && text[i] == ',')
+                {
+                    i++;
+                    continue;
+                }
+
+                break;
+            }
         }
 
         private static string ParseParameterValue(string text, ref int i)
@@ -210,17 +268,8 @@ namespace DRIT.Mail.Rfc.ICal.Parsing
                 var sb = new StringBuilder();
                 while (i < text.Length && text[i] != '"')
                 {
-                    if (text[i] == '\\' && i + 1 < text.Length)
-                    {
-                        sb.Append(text[i]);
-                        sb.Append(text[i + 1]);
-                        i += 2;
-                    }
-                    else
-                    {
-                        sb.Append(text[i]);
-                        i++;
-                    }
+                    sb.Append(text[i]);
+                    i++;
                 }
 
                 if (i < text.Length && text[i] == '"')
@@ -248,10 +297,6 @@ namespace DRIT.Mail.Rfc.ICal.Parsing
                 if (text[i] == '"')
                 {
                     inQuotes = !inQuotes;
-                }
-                else if (text[i] == '\\' && i + 1 < text.Length)
-                {
-                    i++;
                 }
                 else if (text[i] == target && !inQuotes)
                 {

@@ -201,6 +201,7 @@ namespace DRIT.Mail.Pst.LTPLayer.PropertyContext
         /// <summary>
         ///     Reads the PC values which are stored on the HN to the cache.
         /// </summary>
+        /// <param name="record">Specifies the record value.</param>
         private void ReadRecordHeapValues(PCBTHRecord record)
         {
             if (PropertyTypeDefinitions.Get(record.PropTypeValue).FitsInFourBytes)
@@ -252,6 +253,14 @@ namespace DRIT.Mail.Pst.LTPLayer.PropertyContext
 
                 var heapId = _heapOnNode.WriteData(objectStructure.GetBytes());
                 Records[propertyId].dwValueHnid = BitConverter.GetBytes(heapId);
+            }
+
+            foreach (var reference in PtypObjectReferences)
+            {
+                var objectStructure = new PtypObjectStructure(reference.Value.Key, reference.Value.Value);
+
+                var heapId = _heapOnNode.WriteData(objectStructure.GetBytes());
+                Records[reference.Key].dwValueHnid = BitConverter.GetBytes(heapId);
             }
 
 

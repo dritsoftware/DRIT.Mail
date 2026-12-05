@@ -1,7 +1,7 @@
 namespace DRIT.Mail.Mapi.Structures.OXOCAL
 {
     /// <summary>
-    /// Defines the RecurrenceDaysOccurence enumeration.
+    /// Defines the available recurrence days occurence values.
     /// </summary>
     internal enum RecurrenceDaysOccurence : uint
     {

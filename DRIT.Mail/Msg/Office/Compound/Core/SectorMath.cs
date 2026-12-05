@@ -10,6 +10,7 @@ namespace DRIT.Mail.Msg.Office.Compound.Core
         /// <summary>
         /// Returns the size of a regular sector for the given version.
         /// </summary>
+        /// <param name="version">Specifies the version value.</param>
         internal static int GetSectorSize(CompoundVersion version)
             => version == CompoundVersion.V4 ? 4096 : 512;
 
@@ -32,19 +33,23 @@ namespace DRIT.Mail.Msg.Office.Compound.Core
         /// <summary>
         /// Calculates the byte offset in the file for a given sector index.
         /// </summary>
+        /// <param name="sectorIndex">The sector index.</param>
+        /// <param name="version">Specifies the version value.</param>
         internal static long SectorOffset(int sectorIndex, CompoundVersion version)
         {
             if (sectorIndex < 0)
                 throw new ArgumentOutOfRangeException(nameof(sectorIndex), sectorIndex, "Sector index must be non-negative.");
 
+            // The header fills the first sector-sized block of the file (512 bytes for version 3, 4096 for version 4), so the
+            // first sector starts at offset 512 or 4096 (MS-CFB 2.2).
             int sectorSize = GetSectorSize(version);
-            // Header is always 512 bytes; first sector starts at offset 512.
-            return 512L + (long)sectorIndex * sectorSize;
+            return ((long)sectorIndex + 1) * sectorSize;
         }
 
         /// <summary>
         /// Calculates the byte offset within the mini stream for a given mini sector index.
         /// </summary>
+        /// <param name="miniSectorIndex">The mini sector index.</param>
         internal static long MiniSectorOffset(int miniSectorIndex)
         {
             if (miniSectorIndex < 0)
@@ -57,6 +62,7 @@ namespace DRIT.Mail.Msg.Office.Compound.Core
         /// Calculates how many FAT entries fit in one sector.
         /// Each FAT entry is 4 bytes.
         /// </summary>
+        /// <param name="version">Specifies the version value.</param>
         internal static int FatEntriesPerSector(CompoundVersion version)
             => GetSectorSize(version) / 4;
 
@@ -64,6 +70,7 @@ namespace DRIT.Mail.Msg.Office.Compound.Core
         /// Calculates how many DIFAT entries fit in one sector (excluding the next DIFAT chain pointer).
         /// Each DIFAT entry is 4 bytes; the last 4 bytes of a DIFAT sector point to the next DIFAT sector.
         /// </summary>
+        /// <param name="version">Specifies the version value.</param>
         internal static int DifatEntriesPerSector(CompoundVersion version)
             => (GetSectorSize(version) / 4) - 1;
     }

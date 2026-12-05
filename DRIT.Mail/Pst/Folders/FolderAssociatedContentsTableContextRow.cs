@@ -35,7 +35,7 @@ namespace DRIT.Mail.Pst.Folders
         }
 
         /// <summary>
-        ///   Gets or sets the LTP Row ID.  
+        ///   Gets or sets the ltp row id value.
         /// </summary>
         public int? LtpRowId
         {
@@ -67,7 +67,7 @@ namespace DRIT.Mail.Pst.Folders
         }
 
         /// <summary>
-        ///     Gets or sets the message class.
+        ///     Gets or sets the message class value.
         /// </summary>
         public string MessageClass
         {
@@ -242,7 +242,7 @@ namespace DRIT.Mail.Pst.Folders
         }
 
         /// <summary>
-        ///     Gets or sets the offline addressbook name.
+        ///     Gets or sets the offline address book name value.
         /// </summary>
         public string OfflineAddressBookName
         {
@@ -258,7 +258,7 @@ namespace DRIT.Mail.Pst.Folders
         }
 
         /// <summary>
-        ///     Gets or sets the offline address book truncated properties.
+        ///     Gets or sets the offline address book truncated properties value.
         /// </summary>
         public int[] OfflineAddressBookTruncatedProperties
         {
@@ -290,7 +290,7 @@ namespace DRIT.Mail.Pst.Folders
         }
 
         /// <summary>
-        ///     Gets or sets the view descriptor flags.
+        ///     Gets or sets the view descriptor flags value.
         /// </summary>
         public int? ViewDescriptorFlags
         {
@@ -322,7 +322,7 @@ namespace DRIT.Mail.Pst.Folders
         }
 
         /// <summary>
-        ///     Gets or sets the view descriptor name.
+        ///     Gets or sets the view descriptor name value.
         /// </summary>
         public string ViewDescriptorName
         {
@@ -338,7 +338,7 @@ namespace DRIT.Mail.Pst.Folders
         }
 
         /// <summary>
-        ///     Gets or sets the view descriptor version.
+        ///     Gets or sets the view descriptor version value.
         /// </summary>
         public int? ViewDescriptorVersion
         {

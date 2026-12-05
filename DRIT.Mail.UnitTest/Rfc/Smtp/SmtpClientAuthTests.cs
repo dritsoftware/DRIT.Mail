@@ -23,6 +23,7 @@ namespace DRIT.Mail.Rfc.Smtp.UnitTest
                 AutoConnect = false,
                 ClientDomain = "client.test",
                 Credentials = new SmtpCredentials("user", "pass"),
+                AllowInsecureAuthentication = true,
             };
             using var client = new SmtpClient(options, transport);
             client.Connect();
@@ -47,6 +48,7 @@ namespace DRIT.Mail.Rfc.Smtp.UnitTest
                 AutoConnect = false,
                 ClientDomain = "client.test",
                 Credentials = new SmtpCredentials("user", "pass"),
+                AllowInsecureAuthentication = true,
                 PreferredAuth = SmtpAuthenticationMechanism.Login,
             };
             using var client = new SmtpClient(options, transport);
@@ -72,6 +74,7 @@ namespace DRIT.Mail.Rfc.Smtp.UnitTest
                 AutoConnect = false,
                 ClientDomain = "client.test",
                 Credentials = new SmtpCredentials("user", "pass"),
+                AllowInsecureAuthentication = true,
             };
             using var client = new SmtpClient(options, transport);
             client.Connect();
@@ -94,6 +97,7 @@ namespace DRIT.Mail.Rfc.Smtp.UnitTest
                 AutoConnect = false,
                 ClientDomain = "client.test",
                 OAuth2Token = new SmtpOAuth2Token("user@gmail.com", "ya29.token"),
+                AllowInsecureAuthentication = true,
             };
             using var client = new SmtpClient(options, transport);
             client.Connect();
@@ -116,6 +120,7 @@ namespace DRIT.Mail.Rfc.Smtp.UnitTest
                 AutoAuthenticate = false,
                 ClientDomain = "client.test",
                 Credentials = new SmtpCredentials("user", "pass"),
+                AllowInsecureAuthentication = true,
             };
             using var client = new SmtpClient(options, transport);
             client.Connect();
@@ -155,6 +160,7 @@ namespace DRIT.Mail.Rfc.Smtp.UnitTest
                 AutoConnect = false,
                 ClientDomain = "client.test",
                 Credentials = new SmtpCredentials("user", "bad"),
+                AllowInsecureAuthentication = true,
             };
             using var client = new SmtpClient(options, transport);
 
@@ -176,6 +182,7 @@ namespace DRIT.Mail.Rfc.Smtp.UnitTest
                 AutoAuthenticate = false,
                 ClientDomain = "client.test",
                 Credentials = new SmtpCredentials("user", "pass"),
+                AllowInsecureAuthentication = true,
             };
             using var client = new SmtpClient(options, transport);
             client.Connect();
@@ -197,6 +204,7 @@ namespace DRIT.Mail.Rfc.Smtp.UnitTest
             var options = new SmtpClientOptions("mock.example.com", 587)
             {
                 AutoConnect = false,
+                AllowInsecureAuthentication = true,
                 AutoAuthenticate = false,
                 ClientDomain = "client.test",
             };
@@ -221,6 +229,7 @@ namespace DRIT.Mail.Rfc.Smtp.UnitTest
             var options = new SmtpClientOptions("mock.example.com", 587)
             {
                 AutoConnect = false,
+                AllowInsecureAuthentication = true,
                 AutoAuthenticate = false,
                 ClientDomain = "client.test",
             };
@@ -240,6 +249,7 @@ namespace DRIT.Mail.Rfc.Smtp.UnitTest
             {
                 AutoConnect = false,
                 Credentials = new SmtpCredentials("u", "p"),
+                AllowInsecureAuthentication = true,
             };
             using var client = new SmtpClient(options, transport);
 
@@ -258,6 +268,7 @@ namespace DRIT.Mail.Rfc.Smtp.UnitTest
                 AutoAuthenticate = false,
                 ClientDomain = "client.test",
                 Credentials = new SmtpCredentials("u", "p"),
+                AllowInsecureAuthentication = true,
             };
             using var client = new SmtpClient(options, transport);
             client.Connect();
@@ -277,6 +288,7 @@ namespace DRIT.Mail.Rfc.Smtp.UnitTest
                 AutoAuthenticate = false,
                 ClientDomain = "client.test",
                 Credentials = new SmtpCredentials("u", "p"),
+                AllowInsecureAuthentication = true,
             };
             using var client = new SmtpClient(options, transport);
             client.Connect();
@@ -296,6 +308,7 @@ namespace DRIT.Mail.Rfc.Smtp.UnitTest
                 AutoAuthenticate = false,
                 ClientDomain = "client.test",
                 Credentials = new SmtpCredentials("u", "p"),
+                AllowInsecureAuthentication = true,
                 PreferredAuth = SmtpAuthenticationMechanism.CramMd5,
             };
             using var client = new SmtpClient(options, transport);
@@ -320,6 +333,7 @@ namespace DRIT.Mail.Rfc.Smtp.UnitTest
                 AutoAuthenticate = false,
                 ClientDomain = "client.test",
                 Credentials = new SmtpCredentials("u", "p"),
+                AllowInsecureAuthentication = true,
                 RequireEncryption = true,
             };
             using var client = new SmtpClient(options, transport);
@@ -340,6 +354,7 @@ namespace DRIT.Mail.Rfc.Smtp.UnitTest
                 AutoAuthenticate = false,
                 ClientDomain = "client.test",
                 OAuth2Token = new SmtpOAuth2Token("u@gmail.com", "token"),
+                AllowInsecureAuthentication = true,
             };
             using var client = new SmtpClient(options, transport);
             client.Connect();
@@ -363,6 +378,7 @@ namespace DRIT.Mail.Rfc.Smtp.UnitTest
                 AutoConnect = false,
                 ClientDomain = "client.test",
                 Credentials = new SmtpCredentials("user", "pass"),
+                AllowInsecureAuthentication = true,
             };
             using var client = new SmtpClient(options, transport);
             client.Connect();

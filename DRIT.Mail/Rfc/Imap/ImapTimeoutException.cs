@@ -11,6 +11,7 @@ namespace DRIT.Mail.Rfc.Imap
         /// <summary>
         ///     Initializes a new instance of the <see cref="ImapTimeoutException"/> class.
         /// </summary>
+        /// <param name="message">The message to process.</param>
         public ImapTimeoutException(string message)
             : base(message)
         {
@@ -19,6 +20,8 @@ namespace DRIT.Mail.Rfc.Imap
         /// <summary>
         ///     Initializes a new instance of the <see cref="ImapTimeoutException"/> class.
         /// </summary>
+        /// <param name="message">The message to process.</param>
+        /// <param name="inner">Specifies the inner value.</param>
         public ImapTimeoutException(string message, Exception inner)
             : base(message, inner)
         {

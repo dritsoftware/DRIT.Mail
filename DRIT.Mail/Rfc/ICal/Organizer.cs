@@ -11,11 +11,6 @@
         /// <summary>
         ///     Initializes a new instance of the <see cref="Organizer"/> class.
         /// </summary>
-        /// <param name="email">The organizer's email as a <c>mailto:</c> URI or bare address.</param>
-        /// <param name="commonName">The display name (CN parameter), or null.</param>
-        /// <param name="sentBy">The sent-by address (SENT-BY parameter) as a <c>mailto:</c> URI, or null.</param>
-        /// <param name="directoryUri">The directory URI (DIR parameter), or null.</param>
-        /// <param name="language">The language (LANGUAGE parameter), or null.</param>
         public Organizer(
             string email,
             string? commonName = null,
@@ -57,7 +52,7 @@
         public string? Language { get; }
 
         /// <summary>
-        /// The ToString method.
+        /// Processes the to string data.
         /// </summary>
         public override string ToString()
         {

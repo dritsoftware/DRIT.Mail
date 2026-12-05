@@ -50,7 +50,7 @@ namespace DRIT.Mail.Pst.Folders
         }
 
         /// <summary>
-        /// Gets or sets the Folder.
+        /// Gets or sets the folder value.
         /// </summary>
         internal PstPropertyContextFolder Folder { get; private set; }
 
@@ -73,7 +73,7 @@ namespace DRIT.Mail.Pst.Folders
         }
 
         /// <summary>
-        /// The ToString method.
+        /// Processes the to string data.
         /// </summary>
         public override string ToString()
         {

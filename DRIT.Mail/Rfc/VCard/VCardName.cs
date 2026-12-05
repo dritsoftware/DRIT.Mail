@@ -10,11 +10,6 @@
         /// <summary>
         ///     Initializes a new instance of the <see cref="VCardName"/> class.
         /// </summary>
-        /// <param name="familyName">The family (last) name, or null if not specified.</param>
-        /// <param name="givenName">The given (first) name, or null if not specified.</param>
-        /// <param name="additionalNames">Additional (middle) names, or null if not specified.</param>
-        /// <param name="honorificPrefixes">Honorific prefixes (e.g. <c>Dr.</c>), or null if not specified.</param>
-        /// <param name="honorificSuffixes">Honorific suffixes (e.g. <c>Jr.</c>), or null if not specified.</param>
         public VCardName(
             string? familyName,
             string? givenName,
@@ -55,7 +50,7 @@
         public string? HonorificSuffixes { get; }
 
         /// <summary>
-        /// The ToString method.
+        /// Processes the to string data.
         /// </summary>
         public override string ToString()
         {

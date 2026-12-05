@@ -8,14 +8,15 @@ using System.Threading.Tasks;
 namespace DRIT.Mail.Pst.Shared.Encodings
 {
     /// <summary>
-    /// Represents the HexConversion class.
+    /// Provides hex conversion functionality.
     /// </summary>
     internal static class HexConversion
     {
         
         /// <summary>
-        /// The ToHexStringWithStringBuilder method.
+        /// Processes the to hex string with string builder data.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         public static string ToHexStringWithStringBuilder(this byte[] value)
         {
             var builder = new StringBuilder(value.Length * 2);
@@ -27,24 +28,27 @@ namespace DRIT.Mail.Pst.Shared.Encodings
         }
 
         /// <summary>
-        /// The ToHexString0x method.
+        /// Processes the to hex string0x data.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         public static string ToHexString0x(this UInt32 value)
         {
             return String.Format("0x{0:X}", value);
         }
 
         /// <summary>
-        /// The ToHexString0x method.
+        /// Processes the to hex string0x data.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         public static string ToHexString0x(this long value)
         {
             return String.Format("0x{0:X}", value);
         }
 
         /// <summary>
-        /// The ToHexString0x method.
+        /// Processes the to hex string0x data.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         public static string ToHexString0x(this ulong value)
         {
             return String.Format("0x{0:X}", value);
@@ -229,8 +233,9 @@ namespace DRIT.Mail.Pst.Shared.Encodings
         }
 
         /// <summary>
-        /// The ToHexString0x method.
+        /// Processes the to hex string0x data.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         public static string ToHexString0x(this byte[] value)
         {
             return string.Format("0x{0}", ToHexString(value));

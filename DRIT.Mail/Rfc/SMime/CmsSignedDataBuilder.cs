@@ -83,7 +83,7 @@ namespace DRIT.Mail.Rfc.SMime
             byte[] digest = ComputeDigest(content, hashName);
 
             var signedAttributes = BuildSignedAttributes(content, digest, includeSigningTime, detached);
-            byte[] signedAttrsDer = CmsWriter.EncodeAttributes(signedAttributes);
+            byte[] signedAttrsDer = CmsWriter.EncodeAttributesSet(signedAttributes);
 
             byte[] signature = privateKey.SignData(signedAttrsDer, hashName, RSASignaturePadding.Pkcs1);
 

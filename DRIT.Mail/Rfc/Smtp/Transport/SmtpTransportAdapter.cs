@@ -21,6 +21,7 @@ namespace DRIT.Mail.Rfc.Smtp.Transport
         /// <summary>
         ///     Initializes a new instance of the <see cref="SmtpTransportAdapter"/> class.
         /// </summary>
+        /// <param name="inner">Specifies the inner value.</param>
         public SmtpTransportAdapter(ITextProtocolTransport inner)
         {
             this.inner = inner ?? throw new ArgumentNullException(nameof(inner));
@@ -44,6 +45,9 @@ namespace DRIT.Mail.Rfc.Smtp.Transport
         /// <summary>
         ///     Connects to the specified host and port.
         /// </summary>
+        /// <param name="host">Specifies the host value.</param>
+        /// <param name="port">Specifies the port value.</param>
+        /// <param name="timeout">Specifies the timeout value.</param>
         public void Connect(string host, int port, TimeSpan timeout)
         {
             try
@@ -88,6 +92,8 @@ namespace DRIT.Mail.Rfc.Smtp.Transport
         /// <summary>
         ///     Upgrades the current connection to TLS.
         /// </summary>
+        /// <param name="host">Specifies the host value.</param>
+        /// <param name="validationCallback">The validation callback used by the operation.</param>
         public void UpgradeToSsl(string host, RemoteCertificateValidationCallback? validationCallback)
         {
             try
@@ -107,6 +113,9 @@ namespace DRIT.Mail.Rfc.Smtp.Transport
         /// <summary>
         ///     Writes a range of bytes to the transport.
         /// </summary>
+        /// <param name="buffer">The byte data to process.</param>
+        /// <param name="offset">The offset within the data.</param>
+        /// <param name="count">The count value.</param>
         public void Write(byte[] buffer, int offset, int count)
         {
             try
@@ -126,6 +135,7 @@ namespace DRIT.Mail.Rfc.Smtp.Transport
         /// <summary>
         ///     Writes all bytes in the buffer to the transport.
         /// </summary>
+        /// <param name="buffer">The byte data to process.</param>
         public void Write(byte[] buffer)
         {
             try
@@ -164,6 +174,7 @@ namespace DRIT.Mail.Rfc.Smtp.Transport
         /// <summary>
         ///     Reads exactly <paramref name="count"/> bytes from the transport.
         /// </summary>
+        /// <param name="count">The count value.</param>
         public byte[] ReadBytes(int count)
         {
             try

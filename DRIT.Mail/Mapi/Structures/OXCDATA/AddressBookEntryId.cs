@@ -42,18 +42,19 @@ namespace DRIT.Mail.Mapi.Structures.OXCDATA
         public int Version { get; set; }
 
         /// <summary>
-        /// Gets or sets the Type.
+        /// Gets or sets the type value.
         /// </summary>
         public AddressBookEntryIDType Type { get; set; }
 
         /// <summary>
-        /// Gets or sets the X500DN.
+        /// Gets or sets the x500 dn value.
         /// </summary>
         public string X500DN { get; set; }
 
         /// <summary>
         /// Reads values from the underlying storage.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         public void Read(byte[] value)
         {
             using (var stream = new MemoryStream(value))
@@ -65,6 +66,7 @@ namespace DRIT.Mail.Mapi.Structures.OXCDATA
         /// <summary>
         /// Reads values from the underlying storage.
         /// </summary>
+        /// <param name="reader">Specifies the reader value.</param>
         public void Read(BinaryReader reader)
         {
             this.Flags = reader.ReadUInt32();
@@ -77,6 +79,7 @@ namespace DRIT.Mail.Mapi.Structures.OXCDATA
         /// <summary>
         /// Writes values to the underlying storage.
         /// </summary>
+        /// <param name="writer">Specifies the writer value.</param>
         public void Write(BinaryWriter writer)
         {
             writer.Write(this.Flags);

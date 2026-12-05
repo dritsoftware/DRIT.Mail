@@ -12,6 +12,7 @@ namespace DRIT.Mail.Rfc.Net.Transport
         /// <summary>
         ///     Initializes a new instance of the <see cref="TextProtocolTimeoutException"/> class.
         /// </summary>
+        /// <param name="message">The message to process.</param>
         public TextProtocolTimeoutException(string message)
             : base(message)
         {
@@ -20,6 +21,8 @@ namespace DRIT.Mail.Rfc.Net.Transport
         /// <summary>
         ///     Initializes a new instance of the <see cref="TextProtocolTimeoutException"/> class.
         /// </summary>
+        /// <param name="message">The message to process.</param>
+        /// <param name="inner">Specifies the inner value.</param>
         public TextProtocolTimeoutException(string message, Exception inner)
             : base(message, inner)
         {

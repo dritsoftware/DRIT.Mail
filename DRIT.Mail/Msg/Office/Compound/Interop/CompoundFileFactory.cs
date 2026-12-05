@@ -13,6 +13,7 @@ namespace DRIT.Mail.Msg.Office.Compound.Interop
         /// <summary>
         /// Opens a compound file for read-only access.
         /// </summary>
+        /// <param name="fileName">The file or path to process.</param>
         internal static ICompoundFile OpenRead(string fileName)
         {
             if (fileName == null)
@@ -25,6 +26,7 @@ namespace DRIT.Mail.Msg.Office.Compound.Interop
         /// <summary>
         /// Opens a compound file from a stream for read-only access.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         internal static ICompoundFile OpenRead(Stream stream)
         {
             if (stream == null)

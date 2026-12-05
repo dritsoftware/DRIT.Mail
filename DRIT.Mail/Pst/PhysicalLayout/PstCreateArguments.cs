@@ -37,6 +37,14 @@ namespace DRIT.Mail.Pst.PhysicalLayout
         /// </summary>
         internal bool Empty { get; set; }
 
+        /// <summary>Gets or sets the NdbVersion value.</summary>
         public NdbVersion NdbVersion { get; set; }
+
+        /// <summary>
+        ///     Gets or sets how the data blocks of the new file are encoded. When it is not set the encoding is the one
+        ///     Outlook uses for the format: <see cref="PstEncryption.Permutative"/> for ANSI and Unicode files and
+        ///     <see cref="PstEncryption.None"/> for Unicode 4K files.
+        /// </summary>
+        public PstEncryption? Encryption { get; set; }
     }
 }

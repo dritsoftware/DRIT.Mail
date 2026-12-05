@@ -7,21 +7,23 @@ using System.Threading.Tasks;
 namespace DRIT.Mail.Pst.Shared.Extensions
 {
     /// <summary>
-    /// Represents the ConvertExtensions class.
+    /// Provides convert extensions functionality.
     /// </summary>
     internal static class ConvertExtensions
     {
         /// <summary>
-        /// The ToStringAsDefault method.
+        /// Processes the to string as default data.
         /// </summary>
+        /// <param name="input">Specifies the input value.</param>
         public static string ToStringAsDefault(this UInt32 input)
         {
             return ToStringAsDefault(BitConverter.GetBytes(input));
         }
 
         /// <summary>
-        /// The ToStringAsDefault method.
+        /// Processes the to string as default data.
         /// </summary>
+        /// <param name="input">Specifies the input value.</param>
         public static string ToStringAsDefault(this byte[] input)
         {
             var enc = Encoding.Default;
@@ -29,8 +31,9 @@ namespace DRIT.Mail.Pst.Shared.Extensions
             return str;
         }
         /// <summary>
-        /// The ToStringAsUnicode method.
+        /// Processes the to string as unicode data.
         /// </summary>
+        /// <param name="input">Specifies the input value.</param>
         public static string ToStringAsUnicode(this byte[] input)
         {
             var enc = new UnicodeEncoding();

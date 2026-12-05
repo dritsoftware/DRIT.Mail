@@ -12,6 +12,7 @@ namespace DRIT.Mail.Rfc.Crypto.Asn1
         /// <summary>
         ///     Encodes a length value to its DER byte representation.
         /// </summary>
+        /// <param name="length">The length value.</param>
         public static byte[] Encode(int length)
         {
             if (length < 0)
@@ -44,6 +45,8 @@ namespace DRIT.Mail.Rfc.Crypto.Asn1
         ///     Decodes a DER length starting at the given offset. Returns the decoded length
         ///     and the number of bytes consumed.
         /// </summary>
+/// <param name="offset">The offset within the data.</param>
+/// <param name="data">The data to process.</param>
         public static (int length, int bytesConsumed) Decode(byte[] data, int offset)
         {
             if (data == null)

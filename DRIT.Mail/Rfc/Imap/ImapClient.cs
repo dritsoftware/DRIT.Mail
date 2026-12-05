@@ -137,6 +137,8 @@ namespace DRIT.Mail.Rfc.Imap
 
             try
             {
+                (this.transport as TextProtocolTransport)?.SetMaxLineLength(this.options.MaxLineLength);
+                (this.transport as TextProtocolTransport)?.SetTlsOptions(this.options.SslProtocols, this.options.CheckCertificateRevocation, this.options.ClientCertificates);
                 bool useImplicitTls = this.options.SslMode == ImapSslMode.ImplicitTls ||
                     (this.options.SslMode == ImapSslMode.Auto && this.options.Port == 993);
                 this.transport.Connect(
@@ -146,7 +148,7 @@ namespace DRIT.Mail.Rfc.Imap
                     useImplicitTls,
                     this.options.CertificateValidationCallback);
 
-                ImapResponse greeting = ImapResponseReader.ReadResponse(this.transport);
+                ImapResponse greeting = ImapResponseReader.ReadResponse(this.transport, this.options.MaxLiteralSize);
                 if (greeting.Kind != ImapResponseKind.Untagged ||
                     !greeting.Text.StartsWith("OK", StringComparison.OrdinalIgnoreCase))
                 {
@@ -266,6 +268,7 @@ namespace DRIT.Mail.Rfc.Imap
             {
                 Credentials = credentials,
                 RequireEncryption = this.options.RequireEncryption,
+                AllowInsecureAuthentication = this.options.AllowInsecureAuthentication,
                 PreferredAuth = this.options.PreferredAuth,
             };
 
@@ -310,6 +313,7 @@ namespace DRIT.Mail.Rfc.Imap
             {
                 OAuth2Token = token,
                 RequireEncryption = this.options.RequireEncryption,
+                AllowInsecureAuthentication = this.options.AllowInsecureAuthentication,
             };
 
             try
@@ -1059,6 +1063,10 @@ namespace DRIT.Mail.Rfc.Imap
 
             this.idleActive = true;
 
+            // the server may say nothing for as long as the keepalive interval: a read that waits as long as a command
+            // waits for its reply would end every session of a quiet mailbox
+            (this.transport as TextProtocolTransport)?.SetReadTimeout(this.IdleReadTimeout());
+
             return new ImapIdleSession(this, this.transport, this.sender, this.options, tag);
         }
 
@@ -1069,6 +1077,25 @@ namespace DRIT.Mail.Rfc.Imap
         internal void OnIdleStopped()
         {
             this.idleActive = false;
+            try
+            {
+                (this.transport as TextProtocolTransport)?.SetReadTimeout(this.options.Timeout);
+            }
+            catch (Exception)
+            {
+                // the connection is gone
+            }
+        }
+
+        private TimeSpan IdleReadTimeout()
+        {
+            if (this.options.Timeout == System.Threading.Timeout.InfiniteTimeSpan || this.options.IdleKeepaliveInterval <= TimeSpan.Zero)
+            {
+                return System.Threading.Timeout.InfiniteTimeSpan;
+            }
+
+            // the keepalive ends IDLE, and the server has the time of a command to answer it
+            return this.options.IdleKeepaliveInterval + this.options.Timeout;
         }
 
         /// <summary>
@@ -1124,7 +1151,7 @@ namespace DRIT.Mail.Rfc.Imap
                 ImapResponse response;
                 try
                 {
-                    response = ImapResponseReader.ReadResponse(this.transport);
+                    response = ImapResponseReader.ReadResponse(this.transport, this.options.MaxLiteralSize);
                 }
                 catch (TextProtocolTimeoutException ex)
                 {

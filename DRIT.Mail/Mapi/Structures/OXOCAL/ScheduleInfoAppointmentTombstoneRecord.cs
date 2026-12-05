@@ -28,7 +28,7 @@ namespace DRIT.Mail.Mapi.Structures.OXOCAL
         private uint startTime;
 
         /// <summary>
-        /// The StartTime method.
+        /// Gets or sets the start time value.
         /// </summary>
         public DateTime StartTime
         {
@@ -49,7 +49,7 @@ namespace DRIT.Mail.Mapi.Structures.OXOCAL
         private uint endTime;
 
         /// <summary>
-        /// The EndTime method.
+        /// Gets or sets the end time value.
         /// </summary>
         public DateTime EndTime
         {
@@ -101,6 +101,7 @@ namespace DRIT.Mail.Mapi.Structures.OXOCAL
         /// <summary>
         /// Reads values from the underlying storage.
         /// </summary>
+        /// <param name="reader">Specifies the reader value.</param>
         public void Read(BinaryReader reader)
         {
             this.startTime = reader.ReadUInt32();
@@ -108,12 +109,13 @@ namespace DRIT.Mail.Mapi.Structures.OXOCAL
             this.GlobalObjectIdSize = reader.ReadUInt32();
             this.GlobalObjectId.Read(reader);
             this.UsernameSize = reader.ReadUInt32();
-            this.Username = Encoding.ASCII.GetString(reader.ReadBytes(Convert.ToInt32(this.UsernameSize)));
+            this.Username = Encoding.ASCII.GetString(DRIT.Mail.Mapi.Structures.SafeRead.Bytes(reader, this.UsernameSize));
         }
 
         /// <summary>
         /// Writes values to the underlying storage.
         /// </summary>
+        /// <param name="writer">Specifies the writer value.</param>
         public void Write(BinaryWriter writer)
         {
             writer.Write(this.startTime);

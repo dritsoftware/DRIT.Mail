@@ -135,18 +135,9 @@ namespace DRIT.Mail.Mapi.Structures.OXOCAL
         public uint AppointmentColor;
 
         /// <summary>
-        ///     The size of the ReservedBlock1 field. This field MUST be set to zero.
-        /// </summary>
-        public uint ReservedBlock1Size;
-
-        /// <summary>
-        ///     This field is reserved and MUST NOT be read from or written to.
-        /// </summary>
-        public byte[] ReservedBlock1;
-
-        /// <summary>
         /// Reads values from the underlying storage.
         /// </summary>
+        /// <param name="reader">Specifies the reader value.</param>
         public void Read(BinaryReader reader)
         {
             this.StartDateTime = reader.ReadUInt32();
@@ -154,58 +145,72 @@ namespace DRIT.Mail.Mapi.Structures.OXOCAL
             this.OriginalStartDate = reader.ReadUInt32();
             this.OverrideFlags = (OverrideFlags)reader.ReadUInt16();
 
-            if ((this.OverrideFlags & OverrideFlags.ARO_SUBJECT) == OverrideFlags.ARO_SUBJECT)
+            // Every field after the flags is there only when its flag is set (MS-OXOCAL 2.2.1.44.1).
+            if (this.Has(OverrideFlags.ARO_SUBJECT))
             {
                 this.SubjectLength = reader.ReadUInt16();
                 this.SubjectLength2 = reader.ReadUInt16();
-                this.Subject = Encoding.ASCII.GetString(reader.ReadBytes(this.SubjectLength2));
+                this.Subject = Encoding.ASCII.GetString(ReadChecked(reader, this.SubjectLength2));
             }
 
-            if ((this.OverrideFlags & OverrideFlags.ARO_MEETINGTYPE) == OverrideFlags.ARO_MEETINGTYPE)
+            if (this.Has(OverrideFlags.ARO_MEETINGTYPE))
             {
                 this.MeetingType = reader.ReadUInt32();
             }
 
-            if ((this.OverrideFlags & OverrideFlags.ARO_REMINDERDELTA) == OverrideFlags.ARO_REMINDERDELTA)
+            if (this.Has(OverrideFlags.ARO_REMINDERDELTA))
             {
                 this.ReminderDelta = reader.ReadUInt32();
             }
 
-            if ((this.OverrideFlags & OverrideFlags.ARO_REMINDERDELTA) == OverrideFlags.ARO_REMINDERDELTA)
+            if (this.Has(OverrideFlags.ARO_REMINDER))
             {
                 this.ReminderSet = reader.ReadUInt32();
             }
 
-            if ((this.OverrideFlags & OverrideFlags.ARO_LOCATION) == OverrideFlags.ARO_LOCATION)
+            if (this.Has(OverrideFlags.ARO_LOCATION))
             {
                 this.LocationLength = reader.ReadUInt16();
                 this.LocationLength2 = reader.ReadUInt16();
-                this.Location = Encoding.ASCII.GetString(reader.ReadBytes(this.LocationLength2));
+                this.Location = Encoding.ASCII.GetString(ReadChecked(reader, this.LocationLength2));
             }
 
-            if ((this.OverrideFlags & OverrideFlags.ARO_BUSYSTATUS) == OverrideFlags.ARO_BUSYSTATUS)
+            if (this.Has(OverrideFlags.ARO_BUSYSTATUS))
             {
                 this.BusyStatus = reader.ReadUInt32();
             }
 
-            if ((this.OverrideFlags & OverrideFlags.ARO_ATTACHMENT) == OverrideFlags.ARO_ATTACHMENT)
+            if (this.Has(OverrideFlags.ARO_ATTACHMENT))
             {
                 this.Attachment = reader.ReadUInt32();
             }
 
-            if ((this.OverrideFlags & OverrideFlags.ARO_SUBTYPE) == OverrideFlags.ARO_SUBTYPE)
+            if (this.Has(OverrideFlags.ARO_SUBTYPE))
             {
                 this.SubType = reader.ReadUInt32();
             }
 
-            this.AppointmentColor = reader.ReadUInt32();
-            this.ReservedBlock1Size = reader.ReadUInt32();
-            this.ReservedBlock1 = reader.ReadBytes(Convert.ToInt32(this.ReservedBlock1Size));
+            if (this.Has(OverrideFlags.ARO_APPTCOLOR))
+            {
+                this.AppointmentColor = reader.ReadUInt32();
+            }
+        }
+
+        private bool Has(OverrideFlags flag)
+        {
+            return (this.OverrideFlags & flag) == flag;
+        }
+
+        /// <summary>Reads bytes, and fails with an <see cref="EndOfStreamException"/> when the data is shorter.</summary>
+        internal static byte[] ReadChecked(BinaryReader reader, long count)
+        {
+            return DRIT.Mail.Mapi.Structures.SafeRead.Bytes(reader, count);
         }
 
         /// <summary>
         /// Writes values to the underlying storage.
         /// </summary>
+        /// <param name="writer">Specifies the writer value.</param>
         public void Write(BinaryWriter writer)
         {
             writer.Write(this.StartDateTime);
@@ -213,53 +218,56 @@ namespace DRIT.Mail.Mapi.Structures.OXOCAL
             writer.Write(this.OriginalStartDate);
             writer.Write((ushort)this.OverrideFlags);
 
-            if ((this.OverrideFlags & OverrideFlags.ARO_SUBJECT) == OverrideFlags.ARO_SUBJECT)
+            if (this.Has(OverrideFlags.ARO_SUBJECT))
             {
-                writer.Write(this.SubjectLength);
-                writer.Write(this.SubjectLength2);
-                writer.Write(Encoding.ASCII.GetBytes(this.Subject));
+                var subject = Encoding.ASCII.GetBytes(this.Subject ?? string.Empty);
+                writer.Write((ushort)(subject.Length + 1));
+                writer.Write((ushort)subject.Length);
+                writer.Write(subject);
             }
 
-            if ((this.OverrideFlags & OverrideFlags.ARO_MEETINGTYPE) == OverrideFlags.ARO_MEETINGTYPE)
+            if (this.Has(OverrideFlags.ARO_MEETINGTYPE))
             {
                 writer.Write(this.MeetingType);
             }
 
-            if ((this.OverrideFlags & OverrideFlags.ARO_REMINDERDELTA) == OverrideFlags.ARO_REMINDERDELTA)
+            if (this.Has(OverrideFlags.ARO_REMINDERDELTA))
             {
                 writer.Write(this.ReminderDelta);
             }
 
-            if ((this.OverrideFlags & OverrideFlags.ARO_REMINDERDELTA) == OverrideFlags.ARO_REMINDERDELTA)
+            if (this.Has(OverrideFlags.ARO_REMINDER))
             {
                 writer.Write(this.ReminderSet);
             }
 
-            if ((this.OverrideFlags & OverrideFlags.ARO_LOCATION) == OverrideFlags.ARO_LOCATION)
+            if (this.Has(OverrideFlags.ARO_LOCATION))
             {
-                writer.Write(this.LocationLength);
-                writer.Write(this.LocationLength2);
-                writer.Write(Encoding.ASCII.GetBytes(this.Location));
+                var location = Encoding.ASCII.GetBytes(this.Location ?? string.Empty);
+                writer.Write((ushort)(location.Length + 1));
+                writer.Write((ushort)location.Length);
+                writer.Write(location);
             }
 
-            if ((this.OverrideFlags & OverrideFlags.ARO_BUSYSTATUS) == OverrideFlags.ARO_BUSYSTATUS)
+            if (this.Has(OverrideFlags.ARO_BUSYSTATUS))
             {
                 writer.Write(this.BusyStatus);
             }
 
-            if ((this.OverrideFlags & OverrideFlags.ARO_ATTACHMENT) == OverrideFlags.ARO_ATTACHMENT)
+            if (this.Has(OverrideFlags.ARO_ATTACHMENT))
             {
                 writer.Write(this.Attachment);
             }
 
-            if ((this.OverrideFlags & OverrideFlags.ARO_SUBTYPE) == OverrideFlags.ARO_SUBTYPE)
+            if (this.Has(OverrideFlags.ARO_SUBTYPE))
             {
                 writer.Write(this.SubType);
             }
 
-            writer.Write(this.AppointmentColor);
-            writer.Write(this.ReservedBlock1Size);
-            writer.Write(this.ReservedBlock1);
+            if (this.Has(OverrideFlags.ARO_APPTCOLOR))
+            {
+                writer.Write(this.AppointmentColor);
+            }
         }
     }
 }

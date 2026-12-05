@@ -1,92 +1,92 @@
 namespace DRIT.Mail.Mapi.Property
 {
     /// <summary>
-    /// Defines the PropertySetIdentifier enumeration.
+    /// Defines the available property set identifier values.
     /// </summary>
     internal enum PropertySetIdentifier
     {
         /// <summary>
-        /// The PublicStrings method.
+        /// Stores the public strings value used by this type.
         /// </summary>
         PublicStrings = 0,
 
         /// <summary>
-        /// The Common method.
+        /// Stores the common value used by this type.
         /// </summary>
         Common = 1,
 
         /// <summary>
-        /// The Address method.
+        /// Stores the address value used by this type.
         /// </summary>
         Address = 2,
 
         /// <summary>
-        /// The InternetHeaders method.
+        /// Stores the internet headers value used by this type.
         /// </summary>
         InternetHeaders = 3,
 
         /// <summary>
-        /// The Appointment method.
+        /// Stores the appointment value used by this type.
         /// </summary>
         Appointment = 4,
 
         /// <summary>
-        /// The Meeting method.
+        /// Stores the meeting value used by this type.
         /// </summary>
         Meeting = 5,
 
         /// <summary>
-        /// The Log method.
+        /// Stores the log value used by this type.
         /// </summary>
         Log = 6,
 
         /// <summary>
-        /// The Messaging method.
+        /// Stores the messaging value used by this type.
         /// </summary>
         Messaging = 7,
 
         /// <summary>
-        /// The Note method.
+        /// Stores the note value used by this type.
         /// </summary>
         Note = 8,
 
         /// <summary>
-        /// The PostRss method.
+        /// Stores the post rss value used by this type.
         /// </summary>
         PostRss = 9,
 
         /// <summary>
-        /// The Task method.
+        /// Stores the task value used by this type.
         /// </summary>
         Task = 10,
 
         /// <summary>
-        /// The UnifiedMessaging method.
+        /// Stores the unified messaging value used by this type.
         /// </summary>
         UnifiedMessaging = 11,
 
         /// <summary>
-        /// The Mapi method.
+        /// Stores the mapi value used by this type.
         /// </summary>
         Mapi = 12,
 
         /// <summary>
-        /// The AirSync method.
+        /// Stores the air sync value used by this type.
         /// </summary>
         AirSync = 13,
 
         /// <summary>
-        /// The Sharing method.
+        /// Stores the sharing value used by this type.
         /// </summary>
         Sharing = 14,
 
         /// <summary>
-        /// The ExtractedEntities method.
+        /// Stores the extracted entities value used by this type.
         /// </summary>
         ExtractedEntities = 15,
 
         /// <summary>
-        /// The CalendarAssistant method.
+        /// Stores the calendar assistant value used by this type.
         /// </summary>
         CalendarAssistant = 16
     }

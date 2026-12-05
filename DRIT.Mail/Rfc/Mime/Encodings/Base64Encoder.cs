@@ -13,6 +13,7 @@ namespace DRIT.Mail.Rfc.Mime.Encodings
         ///     Encodes binary data to a Base64 string with lines wrapped at 76 characters,
         ///     separated by CRLF.
         /// </summary>
+        /// <param name="data">The data to process.</param>
         public static string Encode(byte[] data)
         {
             string encoded = Shared.Base64.Encode(data);
