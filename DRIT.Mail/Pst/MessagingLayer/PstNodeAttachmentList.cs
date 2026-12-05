@@ -13,6 +13,7 @@ namespace DRIT.Mail.Pst.MessagingLayer
     using DRIT.Mail.Mapi;
     using DRIT.Mail.Pst.NDBLayer;
     using DRIT.Mail.Pst.PhysicalLayout;
+    using DRIT.Mail.Pst.Validation;
 
     /// <summary>
     ///     Represents a list of attachments on a PST NDB node.
@@ -42,17 +43,20 @@ namespace DRIT.Mail.Pst.MessagingLayer
                 if (this._attachmentsTable == null)
                 {
                     var attachmentTableNode =
-                        this.PropertyContextMapiPropertyReaderWriter.Node.GetFirstSubnodeByType(
+                        this.PropertyContextMapiPropertyReaderWriter.SubNodeOwner.GetFirstSubnodeByType(
                             NidType.NID_TYPE_ATTACHMENT_TABLE);
 
                     if (attachmentTableNode == null)
                     {
                         return null;
                     }
-                    this._attachmentsTable = new AttachmentTable(
+                    var table = new AttachmentTable(
                         this.PropertyContextMapiPropertyReaderWriter.File,
                         attachmentTableNode);
-                    this._attachmentsTable.Read(this.PropertyContextMapiPropertyReaderWriter.File.GetDataBlockStream());
+                    PstCorruption.Guard(
+                        () => table.Read(this.PropertyContextMapiPropertyReaderWriter.File.GetDataBlockStream()),
+                        "the attachment table could not be read");
+                    this._attachmentsTable = table;
                 }
 
                 return this._attachmentsTable;
@@ -104,7 +108,7 @@ namespace DRIT.Mail.Pst.MessagingLayer
             this.EnsureAttachmentTable();
 
             var subNode = nodeDatabase.CreateSubnodeOnNode(
-               this.PropertyContextMapiPropertyReaderWriter.Node,
+               this.PropertyContextMapiPropertyReaderWriter.SubNodeOwner,
                NidType.NID_TYPE_ATTACHMENT);
 
 
@@ -114,11 +118,14 @@ namespace DRIT.Mail.Pst.MessagingLayer
 
             var propertyContextAttachment = new MapiAttachment(propertyStorage);
             propertyContextAttachment.From(item);
+            PstMessageDefaults.ApplyToAttachment(propertyContextAttachment);
 
             if (item.IsEmbeddedMessage && item.EmbeddedMessage != null)
             {
+                // The embedded message is a subnode of the attachment (as in the files of Outlook), and the attachment
+                // refers to it with its PidTagAttachDataObject property.
                 var embeddedSubNode = nodeDatabase.CreateSubnodeOnNode(
-                    this.PropertyContextMapiPropertyReaderWriter.Node,
+                    subNode,
                     NidType.NID_TYPE_NORMAL_MESSAGE);
 
                 var embeddedPropertyContext = PropertyContextReaderWriter.Create(
@@ -134,6 +141,11 @@ namespace DRIT.Mail.Pst.MessagingLayer
                 embeddedMessage.From(item.EmbeddedMessage);
                 embeddedMessage.Write();
 
+                propertyContext.SetObjectReference(
+                    (ushort)DRIT.Mail.Mapi.Property.PropertyIdentifier.PidTagAttachDataObject,
+                    (uint)embeddedSubNode.Nid,
+                    Convert.ToUInt32(nodeDatabase.GetBlockData(embeddedSubNode).Length));
+
                 propertyContextAttachment.EmbeddedMessage = embeddedMessage;
             }
 
@@ -148,7 +160,7 @@ namespace DRIT.Mail.Pst.MessagingLayer
             }
 
             var attachmentTableRow = new AttachmentTableContextRow(this.AttachmentTable, tableRow);
-            attachmentTableRow.From(item.MapiPropertyReader);
+            attachmentTableRow.From(propertyContextAttachment.MapiPropertyReader);
 
             propertyContext.Write();
 
@@ -167,7 +179,7 @@ var file = this.PropertyContextMapiPropertyReaderWriter.File;
             }
             var nodeDatabase = file.NodeDatabase;
                 var subNode = nodeDatabase.CreateSubnodeOnNode(
-               this.PropertyContextMapiPropertyReaderWriter.Node,
+               this.PropertyContextMapiPropertyReaderWriter.SubNodeOwner,
                NidType.NID_TYPE_ATTACHMENT_TABLE);
 
                this._attachmentsTable = AttachmentTable.Create(this.PropertyContextMapiPropertyReaderWriter.File, subNode);
@@ -182,7 +194,7 @@ var file = this.PropertyContextMapiPropertyReaderWriter.File;
             }
 
             var nodeDatabase = this.PropertyContextMapiPropertyReaderWriter.File.NodeDatabase;
-            var parentNode = this.PropertyContextMapiPropertyReaderWriter.Node;
+            var parentNode = this.PropertyContextMapiPropertyReaderWriter.SubNodeOwner;
 
             var nidsToRemove = new List<uint>();
             foreach (var row in this.AttachmentTable.Rows)
@@ -292,7 +304,7 @@ var file = this.PropertyContextMapiPropertyReaderWriter.File;
             this.AttachmentTable.DeleteRowById(dwRowID);
 
             var nodeDatabase = this.PropertyContextMapiPropertyReaderWriter.File.NodeDatabase;
-            var parentNode = this.PropertyContextMapiPropertyReaderWriter.Node;
+            var parentNode = this.PropertyContextMapiPropertyReaderWriter.SubNodeOwner;
             nodeDatabase.RemoveSubnodeFromNode(parentNode, dwRowID);
         }
 
@@ -321,21 +333,24 @@ var file = this.PropertyContextMapiPropertyReaderWriter.File;
 
         internal MapiAttachment GetMapiAttachmentForRowId(uint dwRowID)
         {
-            var subNode = this.PropertyContextMapiPropertyReaderWriter.Node.SubNodes[dwRowID];
+            return PstCorruption.Guard(() => this.CreateAttachmentForRowId(dwRowID), "an attachment could not be read");
+        }
+
+        private MapiAttachment CreateAttachmentForRowId(uint dwRowID)
+        {
+            var subNode = this.PropertyContextMapiPropertyReaderWriter.SubNodeOwner.SubNodes[dwRowID];
             var attachmentPropertyContext = PstAttachment.Create(this.PropertyContextMapiPropertyReaderWriter.File, this.PropertyContextMapiPropertyReaderWriter.Node, subNode);
-            
+
             if (attachmentPropertyContext.IsEmbeddedMessage)
             {
-                var embeddedSubNode = this.PropertyContextMapiPropertyReaderWriter.Node.GetFirstSubnodeByType(NidType.NID_TYPE_NORMAL_MESSAGE);
+                // The embedded message is a subnode of the attachment's subnode (that is where Outlook puts it).
+                var embeddedSubNode = subNode.GetFirstSubnodeByType(NidType.NID_TYPE_NORMAL_MESSAGE);
                 if (embeddedSubNode != null)
                 {
-                    var embeddedPropertyContext = PropertyContextReaderWriter.Create(
-                        this.PropertyContextMapiPropertyReaderWriter.File.NodeDatabase,
+                    var embeddedPropertyStorage = new PropertyContextMapiPropertyReaderWriter(
+                        this.PropertyContextMapiPropertyReaderWriter.File,
                         this.PropertyContextMapiPropertyReaderWriter.Node,
                         embeddedSubNode);
-                    var embeddedPropertyStorage = new PropertyContextMapiPropertyReaderWriter(
-                        embeddedPropertyContext,
-                        this.PropertyContextMapiPropertyReaderWriter.File.NamePropertyLookupMap);
                     var embeddedMessage = new PstMapiMessage(embeddedPropertyStorage, this.PropertyContextMapiPropertyReaderWriter.File);
                     attachmentPropertyContext.EmbeddedMessage = embeddedMessage;
                 }

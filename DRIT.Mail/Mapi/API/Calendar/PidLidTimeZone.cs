@@ -190,7 +190,7 @@
         }
 
         /// <summary>
-        /// Gets or sets the Items.
+        /// Gets or sets the items value.
         /// </summary>
         public Dictionary<int,PidLidTimeZoneItem> Items { get; private set; } 
     }

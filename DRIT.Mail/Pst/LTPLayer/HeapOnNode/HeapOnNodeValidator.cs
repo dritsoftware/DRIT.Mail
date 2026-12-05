@@ -43,10 +43,12 @@ namespace DRIT.Mail.Pst.LTPLayer.HeapOnNode
                     string.Format("Heap-on-Node Header bSig should be 0xEC. Actual value: 0x{0:X2}", header.bSig));
             }
 
-            if (Array.BinarySearch(Enum.GetValues(typeof(HeapClientSignature)), header.bClientSig) < 0)
+            if (!Enum.IsDefined(typeof(HeapClientSignature), header.bClientSig))
             {
+                // Cast to byte: an enum value cannot be formatted with a width ("X2") and would throw a
+                // FormatException instead of recording the issue.
                 ValidationResults.AddError("LTP", "HeapOnNodeValidator",
-                    string.Format("Heap-on-Node Header bClientSig is not valid. Actual value: 0x{0:X2}", header.bClientSig));
+                    string.Format("Heap-on-Node Header bClientSig is not valid. Actual value: 0x{0:X2}", (byte)header.bClientSig));
             }
 
             if(IsOdd(header.ibHnpm))

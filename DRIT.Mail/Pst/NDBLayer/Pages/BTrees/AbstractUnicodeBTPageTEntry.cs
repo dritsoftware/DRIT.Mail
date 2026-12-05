@@ -12,8 +12,7 @@
     /// </para>
     /// <para>[MS-PST] 2.2.2.7.7.1</para>
     /// </summary>
-    /// <typeparam name="T"></typeparam>
-    /// <typeparam name="TEntry"></typeparam>
+/// <typeparam name="TEntry">The TEntry type parameter.</typeparam>
     internal abstract class AbstractUnicodeBTPageTEntry<TEntry> : AbstractUnicodeBTPage
         where TEntry : class, IEntry
     {

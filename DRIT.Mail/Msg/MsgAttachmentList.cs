@@ -15,7 +15,7 @@ namespace DRIT.Mail.Msg
     /// <remarks>
     ///     The corresponding attachment object storage entries and Attachment objects are stored in lists, where items have the same index.
     ///     <para>
-    ///         The Attachment object storage representing the first Attachment object is named "__attach_version1.0_#00000000". 
+    ///         The Attachment object storage representing the first Attachment object is named "__attach_version1.0_#00000000".
     ///         The storage representing the second is named "__attach_version1.0_#00000001" and so on. The digit suffix is in hexadecimal. For example, the storage name for the eleventh Attachment object is "__attach_version1.0_#0000000A"
     ///     </para>
     ///     <para>
@@ -24,62 +24,48 @@ namespace DRIT.Mail.Msg
     ///     <para>
     ///         2.2.2 Attachment Object Storage
     ///     </para>
+    ///     <para>
+    ///         The list is a complete <see cref="IList{T}"/>: items can be added, inserted, replaced and removed, and the
+    ///         list can be copied (so LINQ works on it). A number that is given up is not used again by <c>Add</c>.
+    ///     </para>
     /// </remarks>
     public class MsgAttachmentList :  IList<MapiAttachment>
     {
         /// <summary>
-        /// The _msgFile method.
+        /// Stores the msg file value used by this type.
         /// </summary>
         protected MsgFile _msgFile;
 
         /// <summary>
-        /// The _compoundFile method.
+        /// Stores the compound file value used by this type.
         /// </summary>
         internal ICompoundFile _compoundFile;
 
         /// <summary>
-        /// The _rootStorage method.
+        /// Stores the root storage value used by this type.
         /// </summary>
         internal ICompoundStorage _rootStorage;
+
+        private readonly MsgObjectStorageSet<MapiAttachment> _set;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="MsgAttachmentList"/> class.
         /// </summary>
+        /// <param name="msgFile">The msg file used by the operation.</param>
+        /// <param name="compoundFile">The compound file used by the operation.</param>
+        /// <param name="rootStorage">The root storage used by the operation.</param>
         internal MsgAttachmentList(MsgFile msgFile, ICompoundFile compoundFile, ICompoundStorage rootStorage)
         {
             this._msgFile = msgFile;
             this._compoundFile = compoundFile;
             this._rootStorage = rootStorage;
-            this._documentEntries = new List<MsgCompoundDocumentEntry>();
-            this._attachments = new List<MapiAttachment>();
-            this.Initialize();
-        }
-
-        private List<MsgCompoundDocumentEntry> _documentEntries;
-
-        private List<MapiAttachment> _attachments;
-
-        //private List<MsgMapiMessage> _embeddedMessages;
-
-        private void Initialize()
-        {
-            foreach (var storageName in this._rootStorage.GetStorageNames())
-            {
-                if (storageName.StartsWith(MsgConstants.AttachmentStoragePrefix))
-                {
-                    var attachmentStorage = this.GetAttachmentStorage(this._rootStorage.GetStorage(storageName));
-                    var attachment = new MapiAttachment(attachmentStorage);
-                    if (attachment.IsEmbeddedMessage)
-                    {
-                        var embeddedStorage = this._rootStorage.GetStorage(storageName).GetStorage(MsgConstants.EmbeddedMessageStorageName);
-                        var embeddedMsgFile = new MsgFile(this._msgFile, this._compoundFile, embeddedStorage, new EmbeddedMessagePropertyStream(), Encoding.Unicode);
-                        var embeddedMessage = new MsgMapiMessage(embeddedMsgFile);
-                        attachment.EmbeddedMessage = embeddedMessage;
-                    }
-                    this.AttachmentDocumentEntries.Add(attachmentStorage);
-                    this._attachments.Add(attachment);
-                }
-            }
+            this._set = new MsgObjectStorageSet<MapiAttachment>(
+                MsgConstants.AttachmentStoragePrefix,
+                "attachment",
+                rootStorage,
+                msgFile.RootEntry.GetNextObjectNumbers().Value,
+                this.LoadAttachment,
+                this.CreateAttachment);
         }
 
         internal static string BuildAttachmentEntryName(int index)
@@ -88,26 +74,57 @@ namespace DRIT.Mail.Msg
         }
 
         /// <summary>
-        ///     Loads the attachment data out of the specified storage.
+        ///     Makes the attachment of a storage that is in the file.
         /// </summary>
-        /// <param name="storage">The attachment storage.</param>
         /// <remarks>
         ///     If attachment is a embeded MSG handle differently than an normal attachment
         /// </remarks>
-        private MsgCompoundDocumentEntry GetAttachmentStorage(ICompoundStorage storage)
+        private KeyValuePair<MsgCompoundDocumentEntry, MapiAttachment> LoadAttachment(ICompoundStorage storage)
         {
-            var attachmentEntry = new MsgCompoundDocumentEntry(this._msgFile,this._compoundFile, storage, new AttachmentAndRecipientPropertyStream());
+            var attachmentEntry = new MsgCompoundDocumentEntry(this._msgFile, this._compoundFile, storage, new AttachmentAndRecipientPropertyStream());
             attachmentEntry.Load();
-            return attachmentEntry;
+
+            var attachment = new MapiAttachment(attachmentEntry);
+            if (attachment.IsEmbeddedMessage)
+            {
+                var embeddedStorage = storage.GetStorage(MsgConstants.EmbeddedMessageStorageName)
+                    ?? throw new DRIT.Mail.Msg.Office.Compound.Core.CompoundException(
+                        DRIT.Mail.Msg.Office.Compound.Core.CompoundErrorCode.EntryNotFound,
+                        "The attachment is an embedded message but has no storage " + MsgConstants.EmbeddedMessageStorageName + ".");
+                var embeddedMsgFile = new MsgFile(this._msgFile, this._compoundFile, embeddedStorage, new EmbeddedMessagePropertyStream(), this._msgFile.Encoding);
+                attachment.EmbeddedMessage = new MsgMapiMessage(embeddedMsgFile);
+            }
+
+            return new KeyValuePair<MsgCompoundDocumentEntry, MapiAttachment>(attachmentEntry, attachment);
         }
 
+        /// <summary>
+        ///     Makes a new storage with a copy of an attachment.
+        /// </summary>
+        private KeyValuePair<MsgCompoundDocumentEntry, MapiAttachment> CreateAttachment(ICompoundStorage storage, MapiAttachment item)
+        {
+            var attachmentEntry = new MsgCompoundDocumentEntry(this._msgFile, this._compoundFile, storage, new AttachmentAndRecipientPropertyStream());
+            var attachment = new MapiAttachment(attachmentEntry);
+            attachment.From(item);
+
+            if (item.IsEmbeddedMessage && item.EmbeddedMessage != null)
+            {
+                var embeddedStorage = storage.EnsureStorage(MsgConstants.EmbeddedMessageStorageName);
+                var embeddedMsgFile = new MsgFile(this._msgFile, this._compoundFile, embeddedStorage, new EmbeddedMessagePropertyStream(), this._msgFile.Encoding);
+                var embeddedMessage = new MsgMapiMessage(embeddedMsgFile);
+                embeddedMessage.From(item.EmbeddedMessage);
+                attachment.EmbeddedMessage = embeddedMessage;
+            }
+
+            return new KeyValuePair<MsgCompoundDocumentEntry, MapiAttachment>(attachmentEntry, attachment);
+        }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the enumerator.
         /// </summary>
         public IEnumerator<MapiAttachment> GetEnumerator()
         {
-            return this._attachments.GetEnumerator();
+            return this._set.GetEnumerator();
         }
 
         IEnumerator IEnumerable.GetEnumerator()
@@ -115,80 +132,93 @@ namespace DRIT.Mail.Msg
             return this.GetEnumerator();
         }
 
-/// <summary>
-/// Adds the specified item.
-/// </summary>
-public void Add(MapiAttachment item)
+        /// <summary>
+        /// Adds the specified item (a copy of it is made in the message).
+        /// </summary>
+        /// <param name="item">The item to process.</param>
+        /// <exception cref="InvalidOperationException">The message has 2048 attachments.</exception>
+        public void Add(MapiAttachment item)
         {
-            var entryName = BuildAttachmentEntryName(this.Count);
-            var storage = this._rootStorage.CreateStorage(entryName);
-            
-        
-            var attachmentEntry = new MsgCompoundDocumentEntry(this._msgFile,this._compoundFile, storage, new AttachmentAndRecipientPropertyStream());
-            
-            var attachment = new MapiAttachment(attachmentEntry);
-            attachment.From(item);
-
-            if (item.IsEmbeddedMessage && item.EmbeddedMessage != null)
+            if (item == null)
             {
-                var embeddedStorage = storage.EnsureStorage(MsgConstants.EmbeddedMessageStorageName);
-                var embeddedMsgFile = new MsgFile(this._msgFile, this._compoundFile, embeddedStorage, new EmbeddedMessagePropertyStream(), Encoding.Unicode);
-                var embeddedMessage = new MsgMapiMessage(embeddedMsgFile);
-                embeddedMessage.From(item.EmbeddedMessage);
-                attachment.EmbeddedMessage = embeddedMessage;
+                throw new ArgumentNullException(nameof(item));
             }
 
-            this._documentEntries.Add(attachmentEntry);
-            this._attachments.Add(attachment);
+            this._set.Add(item);
         }
 
         /// <summary>
-        /// The Clear method.
+        /// Removes all the attachments.
         /// </summary>
         public void Clear()
         {
-            throw new NotImplementedException();
+            this._set.Clear();
         }
 
         /// <summary>
-        /// The Contains method.
+        /// Processes the contains data.
         /// </summary>
+        /// <param name="item">The item to process.</param>
         public bool Contains(MapiAttachment item)
         {
-            return this._attachments.Contains(item);
+            return this._set.Contains(item);
         }
 
         /// <summary>
-        /// The CopyTo method.
+        /// Copies the attachments to an array.
         /// </summary>
+        /// <param name="array">Specifies the array value.</param>
+        /// <param name="arrayIndex">The array index.</param>
         public void CopyTo(MapiAttachment[] array, int arrayIndex)
         {
-            throw new NotImplementedException();
+            if (array == null)
+            {
+                throw new ArgumentNullException(nameof(array));
+            }
+
+            if (arrayIndex < 0 || arrayIndex > array.Length)
+            {
+                throw new ArgumentOutOfRangeException(nameof(arrayIndex));
+            }
+
+            if (array.Length - arrayIndex < this.Count)
+            {
+                throw new ArgumentException("The array is too small for the attachments.", nameof(array));
+            }
+
+            this._set.CopyTo(array, arrayIndex);
         }
 
         /// <summary>
-        /// Removes the specified property.
+        /// Removes the specified attachment.
         /// </summary>
+        /// <param name="item">The item to process.</param>
+        /// <returns><see langword="false"/> when the list does not have the item.</returns>
         public bool Remove(MapiAttachment item)
         {
-            int indexof = this._attachments.IndexOf(item);
-            this.RemoveAt(indexof);
+            int index = this._set.IndexOf(item);
+            if (index < 0)
+            {
+                return false;
+            }
+
+            this._set.RemoveAt(index);
             return true;
         }
 
         /// <summary>
-        /// The Count method.
+        /// Gets or sets the count value.
         /// </summary>
         public int Count
         {
             get
             {
-                return this._attachments.Count;
+                return this._set.Count;
             }
         }
 
         /// <summary>
-        /// The IsReadOnly method.
+        /// Gets a value indicating whether this object is read only.
         /// </summary>
         public bool IsReadOnly
         {
@@ -202,50 +232,72 @@ public void Add(MapiAttachment item)
         {
             get
             {
-                return this._documentEntries;
+                return this._set.Entries;
             }
         }
 
         /// <summary>
-        /// The IndexOf method.
+        ///     The number that the next attachment gets (for the header of the property stream).
         /// </summary>
-        public int IndexOf(MapiAttachment item)
+        internal int NextNumber
         {
-            return this._attachments.IndexOf(item);
+            get
+            {
+                return this._set.NextNumber;
+            }
         }
 
         /// <summary>
-        /// The Insert method.
+        /// Processes the index of data.
         /// </summary>
+        /// <param name="item">The item to process.</param>
+        public int IndexOf(MapiAttachment item)
+        {
+            return this._set.IndexOf(item);
+        }
+
+        /// <summary>
+        /// Inserts an attachment at a place (a copy of it is made in the message).
+        /// </summary>
+        /// <param name="index">The index within the data.</param>
+        /// <param name="item">The item to process.</param>
         public void Insert(int index, MapiAttachment item)
         {
-            throw new NotImplementedException();
+            if (item == null)
+            {
+                throw new ArgumentNullException(nameof(item));
+            }
+
+            this._set.Insert(index, item);
         }
 
         /// <summary>
         /// Removes the specified property.
         /// </summary>
+        /// <param name="index">The index within the data.</param>
         public void RemoveAt(int index)
         {
-            var name = this.AttachmentDocumentEntries[index].Storage.Name;
-            this._rootStorage.RemoveStorage(name);
-            this._attachments.RemoveAt(index);
-            this.AttachmentDocumentEntries.RemoveAt(index);
+            this._set.RemoveAt(index);
         }
 
         /// <summary>
-        /// The this[int] method.
+        /// The this[int] method: setting replaces the attachment with a copy of the item.
         /// </summary>
         public MapiAttachment this[int index]
         {
             get
             {
-                return this._attachments[index];
+                return this._set[index];
             }
 
             set
             {
-                this._attachments[index] = value;
+                if (value == null)
+                {
+                    throw new ArgumentNullException(nameof(value));
+                }
+
+                this._set.Set(index, value);
             }
         }
     }

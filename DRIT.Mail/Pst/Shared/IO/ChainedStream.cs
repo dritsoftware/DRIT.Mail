@@ -41,6 +41,7 @@ namespace DRIT.Mail.Pst.Shared.IO
         /// <summary>
         ///     Add the specified stream to the chained stream.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         /// <remarks>
         ///     Adds the stream to the end of the chain.
         /// </remarks>

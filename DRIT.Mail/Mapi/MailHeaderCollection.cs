@@ -15,7 +15,7 @@ namespace DRIT.Mail.Mapi
     /// </summary>
     /// <remarks>
     ///     <para>
-    ///         When created through <see cref="MapiEmailMessage.Headers"/> the collection is a
+    ///         When created through <see cref="MapiEmailMessage.TransportMessageHeaders"/> the collection is a
     ///         live view: any mutation (<see cref="Add(String, String)"/>, <see cref="Remove"/>,
     ///         <see cref="MailHeader.Value"/> setter) writes the rebuilt header block back to
     ///         <see cref="MapiEmailMessage.TransportMessageHeaders"/>.
@@ -49,7 +49,6 @@ namespace DRIT.Mail.Mapi
         ///     Gets the first header with the specified name, or null if not found.
         ///     The lookup is case-insensitive.
         /// </summary>
-        /// <param name="name">The header field name to locate.</param>
         public MailHeader? this[string name]
         {
             get
@@ -74,7 +73,6 @@ namespace DRIT.Mail.Mapi
         /// <summary>
         ///     Gets the value of the header at the specified index.
         /// </summary>
-        /// <param name="index">The zero-based index of the header.</param>
         public string? this[int index]
         {
             get

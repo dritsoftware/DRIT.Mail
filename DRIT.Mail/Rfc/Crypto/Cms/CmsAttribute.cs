@@ -12,6 +12,8 @@ namespace DRIT.Mail.Rfc.Crypto.Cms
         /// <summary>
         ///     Initializes a new instance of the <see cref="CmsAttribute"/> class.
         /// </summary>
+        /// <param name="oid">The oid identifier.</param>
+        /// <param name="values">Specifies the values value.</param>
         public CmsAttribute(string oid, IReadOnlyList<byte[]> values)
         {
             this.Oid = oid ?? throw new ArgumentNullException(nameof(oid));

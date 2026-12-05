@@ -6,17 +6,17 @@ using System.Text;
 namespace DRIT.Mail.Msg
 {
     /// <summary>
-    /// Defines the RecipientType enumeration.
+    /// Defines the available recipient type values.
     /// </summary>
     internal enum RecipientType
     {
         /// <summary>
-        /// The To method.
+        /// Stores the to value used by this type.
         /// </summary>
         To,
 
         /// <summary>
-        /// The CC method.
+        /// Stores the cc value used by this type.
         /// </summary>
         CC,
 

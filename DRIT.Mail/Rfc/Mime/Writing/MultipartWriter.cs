@@ -12,6 +12,8 @@ namespace DRIT.Mail.Rfc.Mime.Writing
         /// <summary>
         ///     Writes a multipart entity to the specified <see cref="StringBuilder"/>.
         /// </summary>
+        /// <param name="sb">Specifies the sb value.</param>
+        /// <param name="multipart">Specifies the multipart value.</param>
         public static void Write(StringBuilder sb, Multipart multipart)
         {
             if (sb == null)

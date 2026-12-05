@@ -1,7 +1,7 @@
 namespace DRIT.Mail.Mapi.Structures.OXCDATA
 {
     /// <summary>
-    /// Defines the RecipientRowDisplayType enumeration.
+    /// Defines the available recipient row display type values.
     /// </summary>
     internal enum RecipientRowDisplayType
     {

@@ -3,6 +3,9 @@
     using System;
     using System.IO;
 
+    using DRIT.Mail.Pst.NDBLayer.DataStructures;
+    using DRIT.Mail.Pst.Validation;
+
     /// <summary>     
     ///     XBLOCKs are used when the data associated with a node data that exceeds 8,176 bytes in size. The 
     ///     XBLOCK expands the data that is associated with a node by using an array of BIDs that reference 
@@ -37,16 +40,32 @@
 
         public void Read(BinaryReader reader)
         {
+            this.Read(reader, new ValidationResults());
+        }
+
+        public void Read(BinaryReader reader, ValidationResults validationResults)
+        {
             this.btype = reader.ReadByte();
             this.cLevel = reader.ReadByte();
             this.cEnt = reader.ReadUInt16();
             this.lcbTotal = reader.ReadUInt32();
-            
-            for (int i = 0; i < this.cEnt; i++)
+
+            if (validationResults == null)
             {
-                this.rgbid.Add(reader.ReadUInt32()); 
+                validationResults = new ValidationResults();
             }
-            
+
+            int entryCount = this.GetReadableEntryCount(reader, validationResults, "AnsiXBlock");
+            for (int i = 0; i < entryCount; i++)
+            {
+                this.rgbid.Add(BlockIdNormalizer.ClearReservedBit(reader.ReadUInt32()));
+            }
+
+            if (entryCount < this.cEnt)
+            {
+                return;
+            }
+
             reader.BaseStream.Seek(this.GetPaddingSize(), SeekOrigin.Current);
             this.BlockTrailer.Read(reader);
         }

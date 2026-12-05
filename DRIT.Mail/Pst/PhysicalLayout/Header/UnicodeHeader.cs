@@ -210,9 +210,12 @@ namespace DRIT.Mail.Pst.PhysicalLayout.Header
             {
                 Write(new BinaryWriter(stream));
                 length = (int)stream.Position;
+                dwCRCPartial = Crc32.Compute(buffer, 8, CrcPartialLength);
+                dwCRCFull = Crc32.Compute(buffer, 8, CrcFullLength);
+                stream.Position = 0;
+                Write(new BinaryWriter(stream));
+                length = (int)stream.Position;
             }
-            dwCRCPartial = Crc32.Compute(buffer, 8, CrcPartialLength);
-            dwCRCFull = Crc32.Compute(buffer, 8, CrcFullLength);
             writer.Write(buffer, 0, length);
         }
 

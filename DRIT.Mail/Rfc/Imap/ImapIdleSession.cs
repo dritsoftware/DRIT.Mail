@@ -14,6 +14,14 @@ namespace DRIT.Mail.Rfc.Imap
     ///     To issue any other command on the <see cref="ImapClient"/>, call
     ///     <see cref="Stop"/> (or <see cref="Dispose"/>) first.
     /// </summary>
+    /// <remarks>
+    ///     The session can last for hours. Every <see cref="ImapClientOptions.IdleKeepaliveInterval"/> it ends IDLE
+    ///     with <c>DONE</c> and issues it again (a server drops a client that is silent for 30 minutes, RFC 2177 §3);
+    ///     the read timeout of the connection is the keepalive interval plus <see cref="ImapClientOptions.Timeout"/>
+    ///     while IDLE lasts, so a quiet mailbox does not time out. A server that ends IDLE by itself more than
+    ///     <see cref="ImapClientOptions.IdleReissueLimit"/> times in a row ends the session with an error. An exception of an
+    ///     event handler of the caller is reported by <see cref="Error"/> and does not end the session.
+    /// </remarks>
     public sealed class ImapIdleSession : IDisposable
     {
         private readonly ImapClient client;
@@ -26,6 +34,13 @@ namespace DRIT.Mail.Rfc.Imap
         private string currentIdleTag;
         private bool stopRequested;
         private bool disposed;
+
+        // the state of the IDLE command, under syncLock: the server is idling (the continuation was read), DONE was sent
+        // for it, and the DONE was the keepalive (the server ending IDLE then is expected)
+        private bool idling;
+        private bool doneSent;
+        private bool keepaliveDone;
+
         private int reissueCount;
 
         /// <summary>
@@ -34,11 +49,6 @@ namespace DRIT.Mail.Rfc.Imap
         ///     the initial <c>IDLE</c> command has been sent and the <c>+</c>
         ///     continuation received.
         /// </summary>
-        /// <param name="client">The owning client.</param>
-        /// <param name="transport">The transport to read from.</param>
-        /// <param name="sender">The command sender for re-issuing IDLE.</param>
-        /// <param name="options">The client options (keepalive, reissue limit).</param>
-        /// <param name="idleTag">The tag assigned to the initial IDLE command.</param>
         internal ImapIdleSession(
             ImapClient client,
             ITextProtocolTransport transport,
@@ -51,6 +61,7 @@ namespace DRIT.Mail.Rfc.Imap
             this.sender = sender ?? throw new ArgumentNullException(nameof(sender));
             this.options = options ?? throw new ArgumentNullException(nameof(options));
             this.currentIdleTag = idleTag;
+            this.idling = true;
 
             this.bgThread = new Thread(this.Run)
             {
@@ -85,15 +96,13 @@ namespace DRIT.Mail.Rfc.Imap
         public event EventHandler<ImapFlagsChangedEventArgs>? FlagsChanged;
 
         /// <summary>
-        ///     Raised when the transport or protocol encounters an error during
-        ///     IDLE. After this event fires, the session is no longer active.
+        ///     Raised when the session fails (the connection is lost, the server misbehaves) or an event handler of the
+        ///     caller throws. After a failure of the session the session has ended.
         /// </summary>
         public event EventHandler<ImapIdleErrorEventArgs>? Error;
 
         /// <summary>
-        ///     Gets a value indicating whether the IDLE session is still
-        ///     running (the background thread is alive and <see cref="Stop"/>
-        ///     has not been called).
+        ///     Gets a value indicating whether the session is running: it was not stopped and its thread is alive.
         /// </summary>
         public bool IsActive
         {
@@ -107,9 +116,8 @@ namespace DRIT.Mail.Rfc.Imap
         }
 
         /// <summary>
-        ///     Stops the IDLE session by sending <c>DONE</c>, waiting for the
-        ///     tagged <c>OK</c>, and joining the background thread. Safe to call
-        ///     multiple times.
+        ///     Ends the session: sends <c>DONE</c> and waits (at most <see cref="ImapClientOptions.Timeout"/>) for the
+        ///     server to end the IDLE command.
         /// </summary>
         public void Stop()
         {
@@ -123,16 +131,18 @@ namespace DRIT.Mail.Rfc.Imap
                 this.stopRequested = true;
             }
 
-            this.SendDone();
+            // when the session is between two IDLE commands (a keepalive ended one), the thread sends the DONE for the
+            // next one as soon as the server idles
+            this.SendDone(false);
 
-            if (this.bgThread.IsAlive)
+            if (this.bgThread.IsAlive && Thread.CurrentThread != this.bgThread)
             {
-                this.bgThread.Join(this.options.Timeout);
+                this.bgThread.Join(this.options.Timeout == Timeout.InfiniteTimeSpan ? Timeout.Infinite : (int)Math.Min(this.options.Timeout.TotalMilliseconds, int.MaxValue));
             }
         }
 
         /// <summary>
-        ///     Stops the session (if still active) and releases resources.
+        ///     Stops the session.
         /// </summary>
         public void Dispose()
         {
@@ -153,7 +163,7 @@ namespace DRIT.Mail.Rfc.Imap
             {
                 if (this.options.IdleKeepaliveInterval > TimeSpan.Zero)
                 {
-                    int intervalMs = (int)this.options.IdleKeepaliveInterval.TotalMilliseconds;
+                    int intervalMs = (int)Math.Min(this.options.IdleKeepaliveInterval.TotalMilliseconds, int.MaxValue);
                     keepaliveTimer = new Timer(
                         _ => this.OnKeepalive(),
                         null,
@@ -169,8 +179,13 @@ namespace DRIT.Mail.Rfc.Imap
                         response.Tag == this.currentIdleTag)
                     {
                         bool shouldStop;
+                        bool expected;
                         lock (this.syncLock)
                         {
+                            this.idling = false;
+                            this.doneSent = false;
+                            expected = this.keepaliveDone;
+                            this.keepaliveDone = false;
                             shouldStop = this.stopRequested;
                         }
 
@@ -179,17 +194,39 @@ namespace DRIT.Mail.Rfc.Imap
                             break;
                         }
 
-                        this.reissueCount++;
-                        if (this.reissueCount > this.options.IdleReissueLimit)
+                        // IDLE that the keepalive ended is issued again as often as it takes; IDLE that the server ended by
+                        // itself is counted, so that a server that never lets it rest ends the session
+                        if (expected)
                         {
-                            this.OnError(new ImapException(
-                                "IDLE reissue limit (" + this.options.IdleReissueLimit +
-                                ") reached without Stop()."));
-                            break;
+                            this.reissueCount = 0;
+                        }
+                        else
+                        {
+                            this.reissueCount++;
+                            if (this.reissueCount > this.options.IdleReissueLimit)
+                            {
+                                this.OnError(new ImapException(
+                                    "IDLE reissue limit (" + this.options.IdleReissueLimit +
+                                    ") reached without Stop()."));
+                                break;
+                            }
                         }
 
                         this.currentIdleTag = this.sender.Send(ImapCommandFormatter.Idle());
                         ImapResponseReader.ReadContinuation(this.transport);
+
+                        bool stopMeanwhile;
+                        lock (this.syncLock)
+                        {
+                            this.idling = true;
+                            stopMeanwhile = this.stopRequested;
+                        }
+
+                        // Stop came while IDLE was issued again: its DONE could not be sent then
+                        if (stopMeanwhile)
+                        {
+                            this.SendDone(false);
+                        }
                     }
                     else if (response.Kind == ImapResponseKind.Untagged)
                     {
@@ -204,6 +241,11 @@ namespace DRIT.Mail.Rfc.Imap
             finally
             {
                 keepaliveTimer?.Dispose();
+                lock (this.syncLock)
+                {
+                    this.idling = false;
+                }
+
                 this.client.OnIdleStopped();
             }
         }
@@ -218,11 +260,23 @@ namespace DRIT.Mail.Rfc.Imap
                 }
             }
 
-            this.SendDone();
+            this.SendDone(true);
         }
 
-        private void SendDone()
+        /// <summary>Ends the IDLE command that is running, once; nothing is sent when none is running.</summary>
+        private void SendDone(bool keepalive)
         {
+            lock (this.syncLock)
+            {
+                if (!this.idling || this.doneSent)
+                {
+                    return;
+                }
+
+                this.doneSent = true;
+                this.keepaliveDone = keepalive;
+            }
+
             try
             {
                 byte[] doneBytes = SystemText.ASCII.GetBytes("DONE\r\n");
@@ -231,6 +285,7 @@ namespace DRIT.Mail.Rfc.Imap
             }
             catch
             {
+                // the connection is gone: the thread that reads finds it out
             }
         }
 
@@ -241,34 +296,62 @@ namespace DRIT.Mail.Rfc.Imap
 
             if (string.Equals(keyword, "EXISTS", StringComparison.OrdinalIgnoreCase))
             {
-                this.MessageArrived?.Invoke(this, new ImapExistsEventArgs((int)n));
+                this.Raise(this.MessageArrived, new ImapExistsEventArgs((int)n));
             }
             else if (string.Equals(keyword, "EXPUNGE", StringComparison.OrdinalIgnoreCase))
             {
-                this.MessageExpunged?.Invoke(this, new ImapExpungeEventArgs((int)n));
+                this.Raise(this.MessageExpunged, new ImapExpungeEventArgs((int)n));
             }
             else if (string.Equals(keyword, "RECENT", StringComparison.OrdinalIgnoreCase))
             {
-                this.RecentChanged?.Invoke(this, new ImapRecentEventArgs((int)n));
+                this.Raise(this.RecentChanged, new ImapRecentEventArgs((int)n));
             }
             else if (text.IndexOf("FETCH", StringComparison.OrdinalIgnoreCase) >= 0)
             {
+                ImapMessageInfo info;
                 try
                 {
-                    ImapMessageInfo info = ImapParser.ParseFetchResponse(
-                        text, response.Literals);
-                    this.FlagsChanged?.Invoke(this, new ImapFlagsChangedEventArgs(
-                        (int)info.SequenceNumber, info.Flags));
+                    info = ImapParser.ParseFetchResponse(text, response.Literals);
                 }
-                catch
+                catch (ImapProtocolException)
                 {
+                    // a response that cannot be read is not a change of flags
+                    return;
                 }
+
+                this.Raise(this.FlagsChanged, new ImapFlagsChangedEventArgs((int)info.SequenceNumber, info.Flags));
+            }
+        }
+
+        /// <summary>Raises an event; an exception of the handler of the caller is reported and does not end the session.</summary>
+        private void Raise<T>(EventHandler<T>? handler, T args)
+            where T : EventArgs
+        {
+            if (handler == null)
+            {
+                return;
+            }
+
+            try
+            {
+                handler(this, args);
+            }
+            catch (Exception ex)
+            {
+                this.OnError(ex);
             }
         }
 
         private void OnError(Exception ex)
         {
-            this.Error?.Invoke(this, new ImapIdleErrorEventArgs(ex));
+            try
+            {
+                this.Error?.Invoke(this, new ImapIdleErrorEventArgs(ex));
+            }
+            catch (Exception)
+            {
+                // the handler of the errors failed: there is nobody left to tell
+            }
         }
     }
 }

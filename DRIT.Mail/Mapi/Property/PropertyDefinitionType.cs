@@ -1,16 +1,16 @@
 namespace DRIT.Mail.Mapi.Property
 {
     /// <summary>
-    /// Defines the PropertyDefinitionType enumeration.
+    /// Defines the available property definition type values.
     /// </summary>
     internal enum PropertyDefinitionType
     {
         /// <summary>
-        /// The Tag method.
+        /// Stores the tag value used by this type.
         /// </summary>
         Tag,
         /// <summary>
-        /// The Lid method.
+        /// Stores the lid value used by this type.
         /// </summary>
         Lid,
         /// <summary>

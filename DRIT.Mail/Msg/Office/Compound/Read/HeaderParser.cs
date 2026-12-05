@@ -154,6 +154,7 @@ namespace DRIT.Mail.Msg.Office.Compound.Read
         /// Validates header invariants per MS-CFB spec.
         /// Throws <see cref="CompoundException"/> on first violation.
         /// </summary>
+        /// <param name="header">Specifies the header value.</param>
         internal static void ValidateInvariants(HeaderModel header)
         {
             // CLSID must be null (all zeros)

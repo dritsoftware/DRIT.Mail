@@ -45,7 +45,7 @@ namespace DRIT.Mail.Mapi.API
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the default values.
         /// </summary>
         protected virtual void SetDefaultValues()
         {
@@ -210,8 +210,9 @@ namespace DRIT.Mail.Mapi.API
         }
 
         /// <summary>
-        /// The BodyRtf method.
+        /// Gets or sets the body as RTF (stored compressed, in PidTagRtfCompressed); null or an empty string removes it.
         /// </summary>
+        /// <exception cref="ArgumentException">The value has a character that is not in ISO-8859-1 (RTF writes it as an escape).</exception>
         public String BodyRtf
         {
             get
@@ -223,10 +224,32 @@ namespace DRIT.Mail.Mapi.API
                     return null;
                 }
 
+                // RTF is 7-bit text, but a byte above 127 (from a message that was not made by Outlook) is kept as it is.
                 var rtfBytes = CLZF.DecompressRTF(rtfCompressedBytes);
-                return Encoding.ASCII.GetString(rtfBytes);
+                return RtfEncoding.GetString(rtfBytes);
+            }
+
+            set
+            {
+                if (string.IsNullOrEmpty(value))
+                {
+                    this._mapiMessage.RtfCompressed = null;
+                    return;
+                }
+
+                foreach (var character in value)
+                {
+                    if (character > 0xFF)
+                    {
+                        throw new ArgumentException("RTF is 7-bit text: a character beyond ISO-8859-1 has to be written as an escape (backslash, u and the number).", nameof(value));
+                    }
+                }
+
+                this._mapiMessage.RtfCompressed = CLZF.CompressRTF(RtfEncoding.GetBytes(value));
             }
         }
+
+        private static readonly Encoding RtfEncoding = Encoding.GetEncoding("iso-8859-1");
 
         /// <summary>
         ///     Gets or sets the array of text labels assigned to this Message object.
@@ -357,7 +380,7 @@ namespace DRIT.Mail.Mapi.API
         {
             get
             {
-                return Encoding.GetEncoding(this.Codepage.Value);
+                return TextEncodings.Get(this.Codepage.Value);
             }
 
             set
@@ -435,12 +458,13 @@ namespace DRIT.Mail.Mapi.API
         {
             get
             {
-                return (Importance)this._mapiMessage.Importance;
+                var value = this._mapiMessage.Importance;
+                return value.HasValue ? (Importance?)(Importance)value.Value : null;
             }
 
             set
             {
-                this._mapiMessage.Importance = (int)value;
+                this._mapiMessage.Importance = value.HasValue ? (int?)(int)value.Value : null;
             }
         }
 
@@ -670,12 +694,13 @@ namespace DRIT.Mail.Mapi.API
         {
             get
             {
-                return (Priority)this._mapiMessage.Priority;
+                var value = this._mapiMessage.Priority;
+                return value.HasValue ? (Priority?)unchecked((Priority)(uint)value.Value) : null;
             }
 
             set
             {
-                this._mapiMessage.Priority = (int)value;
+                this._mapiMessage.Priority = value.HasValue ? (int?)unchecked((int)(uint)value.Value) : null;
             }
         }
 
@@ -890,6 +915,15 @@ namespace DRIT.Mail.Mapi.API
 
             set
             {
+                if (value == null)
+                {
+                    // No subject: nothing of it is stored.
+                    this._mapiMessage.SetString(Constants.PidTagSubject, null);
+                    this._mapiMessage.SetString(Constants.PidTagConversationTopic, null);
+                    this._mapiMessage.NormalizedSubject = null;
+                    return;
+                }
+
                 var bytes = Encoding.Unicode.GetBytes(value);
                 var controlCodes = new byte[] {0x01, 0x00,0x01,0x00};
                 var valueToSet = controlCodes.Merge(bytes);

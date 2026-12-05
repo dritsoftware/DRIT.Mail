@@ -1,20 +1,22 @@
 ﻿namespace DRIT.Mail.Msg
 {
+    using System;
     using System.IO;
 
     using DRIT.Mail.Mapi;
     using DRIT.Mail.Msg.Office.Compound;
 
     /// <summary>
-    /// Represents the MsgMapiAppointment class.
+    /// Provides msg mapi appointment functionality.
     /// </summary>
-    public class MsgMapiAppointment : MapiAppointment
+    public class MsgMapiAppointment : MapiAppointment, IDisposable
     {
         private MsgFile MsgFile;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="MsgMapiAppointment"/> class.
         /// </summary>
+        /// <param name="msgFile">The msg file used by the operation.</param>
         public MsgMapiAppointment(MsgFile msgFile)
             : base(msgFile.RootEntry, msgFile.RootEntry)
         {
@@ -29,6 +31,7 @@
         /// <summary>
         /// Loads data from the specified source.
         /// </summary>
+        /// <param name="fileFullName">The file full name used by the operation.</param>
         public static MsgMapiAppointment Load(string fileFullName)
         {
             var compoundDocument = MsgCompoundFileFactory.CreateCompoundFileFactory().Load(fileFullName);
@@ -38,6 +41,7 @@
         /// <summary>
         /// Loads data from the specified source.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         public static MsgMapiAppointment Load(Stream stream)
         {
             var compoundDocument = MsgCompoundFileFactory.CreateCompoundFileFactory().Load(stream);
@@ -54,10 +58,11 @@
         /// <summary>
         /// Creates a new instance.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         public static MsgMapiAppointment Create(Stream stream)
         {
             var compoundDocument = MsgCompoundFileFactory.CreateCompoundFileFactory().Create(stream);
-            var msgCompoundDocument = new MsgFile(compoundDocument);
+            var msgCompoundDocument = new MsgFile(compoundDocument, System.Text.Encoding.Unicode);
             var msgContact = new MsgMapiAppointment(msgCompoundDocument);
             return msgContact;
         }
@@ -68,6 +73,15 @@
         public void Save()
         {
             this.MsgFile.Save();
+        }
+
+        /// <summary>
+        ///     Closes the file that the message was loaded from or created in. A message that is an embedded message of another one
+        ///     has no file of its own: the file stays open until the message that has it is closed.
+        /// </summary>
+        public void Dispose()
+        {
+            this.MsgFile.Dispose();
         }
     }
 }

@@ -51,9 +51,8 @@ namespace DRIT.Mail.Pst.LTPLayer.TableContext
         /// <summary>
         ///     Creates a PstTableContext based on the specified block entry on the node.
         /// </summary>
-        /// <param name="file"></param>
-        /// <param name="stream"></param>
         /// <param name="node"></param>
+        /// <param name="nodeDatabase">The node database used by the operation.</param>
         public TableContextReaderWriter(AbstractNodeDatabase nodeDatabase, INode node)
             : this(new HeapOnNodeReaderWriter(nodeDatabase, node))
         {
@@ -74,7 +73,7 @@ namespace DRIT.Mail.Pst.LTPLayer.TableContext
         /// <summary>
         /// 
         /// </summary>
-        /// <param name="stream"></param>
+        /// <param name="heapOnNode">The heap on node used by the operation.</param>
         internal TableContextReaderWriter(AbstractHeapOnNodeReaderWriter heapOnNode):this()
         {
             _tableContextStorage = new WriteLaterHeapOnNodeTableContextStorage(this, heapOnNode);
@@ -227,7 +226,7 @@ namespace DRIT.Mail.Pst.LTPLayer.TableContext
         /// </remarks>
         public IEnumerable<PropertyDefinition> GetColumnPropertyDefinitions()
         {
-            foreach (var colDesc in TCINFO.rgTCOLDESC.Values)
+            foreach (var colDesc in TCINFO.Columns)
             {
                 yield return GetColumnPropertyIdDefinitionPair(colDesc).PropertyDefinition;
             }
@@ -235,7 +234,7 @@ namespace DRIT.Mail.Pst.LTPLayer.TableContext
 
         public IEnumerable<PropertyIdDefinitionPair> GetColumnPropertyIdDefinitionPairs()
         {
-            foreach (var colDesc in TCINFO.rgTCOLDESC.Values)
+            foreach (var colDesc in TCINFO.Columns)
             {
                 yield return GetColumnPropertyIdDefinitionPair(colDesc);
             }

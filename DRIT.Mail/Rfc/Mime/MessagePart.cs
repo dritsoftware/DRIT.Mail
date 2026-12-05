@@ -25,5 +25,8 @@ namespace DRIT.Mail.Rfc.Mime
         ///     Gets the embedded message.
         /// </summary>
         public MimeMessage Message { get; }
+
+        /// <summary>The bytes of the message after the transfer decoding.</summary>
+        internal byte[]? DecodedBytes { get; set; }
     }
 }

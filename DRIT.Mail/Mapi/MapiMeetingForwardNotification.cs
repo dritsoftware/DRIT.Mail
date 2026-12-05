@@ -13,6 +13,8 @@ namespace DRIT.Mail.Mapi
         /// <summary>
         /// Initializes a new instance of the <see cref="MapiMeetingForwardNotification"/> class.
         /// </summary>
+        /// <param name="mapiPropertyReader">The mapi property reader used by the operation.</param>
+        /// <param name="mapiPropertyWriter">The mapi property writer used by the operation.</param>
         internal MapiMeetingForwardNotification(IMapiPropertyReader mapiPropertyReader,IMapiPropertyWriter mapiPropertyWriter)
             : base(mapiPropertyReader, mapiPropertyWriter)
         {
@@ -71,12 +73,12 @@ namespace DRIT.Mail.Mapi
         {
             get
             {
-                return this.GetBinary(PropertySetIdentifier.Meeting, Constants.PidLidForwardNotificationRecipients);
+                return this.GetBinary(PropertySetIdentifier.Appointment, Constants.PidLidForwardNotificationRecipients);
             }
 
             set
             {
-                this.SetBinary(PropertySetIdentifier.Meeting, Constants.PidLidForwardNotificationRecipients,value);
+                this.SetBinary(PropertySetIdentifier.Appointment, Constants.PidLidForwardNotificationRecipients,value);
             }
         }
 
@@ -90,12 +92,12 @@ namespace DRIT.Mail.Mapi
         {
             get
             {
-                return this.GetNullableBoolean(PropertySetIdentifier.Meeting, Constants.PidLidPromptSendUpdate);
+                return this.GetNullableBoolean(PropertySetIdentifier.Common, Constants.PidLidPromptSendUpdate);
             }
 
             set
             {
-                this.SetBoolean(PropertySetIdentifier.Meeting, Constants.PidLidPromptSendUpdate, value);
+                this.SetBoolean(PropertySetIdentifier.Common, Constants.PidLidPromptSendUpdate, value);
             }
         }
     }

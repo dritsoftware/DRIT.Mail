@@ -9,7 +9,11 @@ namespace DRIT.Mail
     /// to its underlying <see cref="MapiMessage"/> representation and the ability
     /// to save it back to disk.
     /// </summary>
-    public interface IMailMessage
+    /// <remarks>
+    /// Disposing the message releases what it holds (the data of a loaded MSG). A message of a PST belongs to the PST
+    /// file, which the caller disposes.
+    /// </remarks>
+    public interface IMailMessage : System.IDisposable
     {
         /// <summary>
         /// Gets the underlying <see cref="MapiMessage"/> representation of this message.

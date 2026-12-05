@@ -13,16 +13,6 @@
         /// <summary>
         ///     Initializes a new instance of the <see cref="VCardAddress"/> class.
         /// </summary>
-        /// <param name="postOfficeBox">The post office box, or null if not specified.</param>
-        /// <param name="extendedAddress">The extended address (e.g. apartment), or null if not specified.</param>
-        /// <param name="street">The street address, or null if not specified.</param>
-        /// <param name="locality">The locality (city), or null if not specified.</param>
-        /// <param name="region">The region (state/province), or null if not specified.</param>
-        /// <param name="postalCode">The postal code (ZIP), or null if not specified.</param>
-        /// <param name="country">The country name, or null if not specified.</param>
-        /// <param name="label">A free-text label for the address, or null if not specified.</param>
-        /// <param name="types">The address types (e.g. <see cref="VCardAddressType.Home"/>).</param>
-        /// <param name="isPreferred"><c>true</c> if this is the preferred address.</param>
         public VCardAddress(
             string? postOfficeBox,
             string? extendedAddress,
@@ -99,7 +89,7 @@
         public bool IsPreferred { get; }
 
         /// <summary>
-        /// The ToString method.
+        /// Processes the to string data.
         /// </summary>
         public override string ToString()
         {

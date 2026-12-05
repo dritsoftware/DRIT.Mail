@@ -19,7 +19,16 @@ namespace DRIT.Mail.Rfc.Mime.Parsing
         ///     header section. Stops at the first blank line (the header/body separator).
         ///     The reader is left positioned just past the blank line.
         /// </summary>
+        /// <param name="reader">Specifies the reader value.</param>
         public static MimeHeaderCollection Parse(LineReader reader)
+        {
+            return Parse(reader, null);
+        }
+
+        /// <summary>
+        ///     Reads the headers; <paramref name="fixLine"/> converts each unfolded line before it is split.
+        /// </summary>
+        internal static MimeHeaderCollection Parse(LineReader reader, Func<string, string>? fixLine)
         {
             if (reader == null)
             {
@@ -33,6 +42,11 @@ namespace DRIT.Mail.Rfc.Mime.Parsing
                 if (line.Length == 0)
                 {
                     break;
+                }
+
+                if (fixLine != null)
+                {
+                    line = fixLine(line);
                 }
 
                 int colon = line.IndexOf(':');
@@ -54,14 +68,30 @@ namespace DRIT.Mail.Rfc.Mime.Parsing
         /// <summary>
         ///     Parses a single header line (already unfolded) into a <see cref="MimeHeader"/>.
         /// </summary>
+        /// <param name="name">Specifies the name value.</param>
+        /// <param name="rawValue">The raw value used by the operation.</param>
         public static MimeHeader ParseHeader(string name, string rawValue)
         {
             string decodedValue = EncodedWordDecoder.Decode(rawValue);
             var parameters = new MimeHeaderParameterCollection();
 
+            // Only these two headers have the form "value; name=value" (RFC 2045 §5, RFC 2183). In every other
+            // header a semicolon is part of the value: Received, Authentication-Results, DKIM-Signature,
+            // address groups, ...
+            if (!HasParameters(name))
+            {
+                return new MimeHeader(name, decodedValue.Trim(), parameters);
+            }
+
             string mainValue = ContentType.ParseParameters(decodedValue, parameters);
 
             return new MimeHeader(name, mainValue.Trim(), parameters);
+        }
+
+        private static bool HasParameters(string name)
+        {
+            return string.Equals(name, "Content-Type", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(name, "Content-Disposition", StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>
@@ -69,6 +99,7 @@ namespace DRIT.Mail.Rfc.Mime.Parsing
         ///     headers as a single unfolded string block. Used when raw access to the header
         ///     section is needed.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         public static string ReadHeaderBlock(Stream stream)
         {
             if (stream == null)

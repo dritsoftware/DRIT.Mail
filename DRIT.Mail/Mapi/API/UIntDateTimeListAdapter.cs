@@ -7,7 +7,7 @@
     using System.Linq;
 
     /// <summary>
-    /// Represents the UIntDateTimeListAdapter class.
+    /// Provides uint date time list adapter functionality.
     /// </summary>
     public class UIntDateTimeListAdapter : IList<DateTime>
     {
@@ -18,6 +18,8 @@
         /// <summary>
         /// Initializes a new instance of the <see cref="UIntDateTimeListAdapter"/> class.
         /// </summary>
+        /// <param name="innerList">The inner list used by the operation.</param>
+        /// <param name="countSetterDelegate">The count setter delegate used by the operation.</param>
         public UIntDateTimeListAdapter(List<uint> innerList, Action<uint> countSetterDelegate)
         {
             this._innerList = innerList;
@@ -25,7 +27,7 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the enumerator.
         /// </summary>
         public IEnumerator<DateTime> GetEnumerator()
         {
@@ -42,6 +44,7 @@
         /// <summary>
         /// Adds the specified item.
         /// </summary>
+        /// <param name="item">The item to process.</param>
         public void Add(DateTime item)
         {
             this._innerList.Add(DateTimeExtensionMethods.ConvertToMinutesSince1601(item));
@@ -49,7 +52,7 @@
         }
 
         /// <summary>
-        /// The Clear method.
+        /// Processes the clear data.
         /// </summary>
         public void Clear()
         {
@@ -58,8 +61,9 @@
         }
 
         /// <summary>
-        /// The Contains method.
+        /// Processes the contains data.
         /// </summary>
+        /// <param name="item">The item to process.</param>
         public bool Contains(DateTime item)
         {
             uint value = DateTimeExtensionMethods.ConvertToMinutesSince1601(item);
@@ -67,8 +71,10 @@
         }
 
         /// <summary>
-        /// The CopyTo method.
+        /// Copies the to.
         /// </summary>
+        /// <param name="array">Specifies the array value.</param>
+        /// <param name="arrayIndex">The array index.</param>
         public void CopyTo(DateTime[] array, int arrayIndex)
         {
             throw new NotImplementedException();
@@ -77,6 +83,7 @@
         /// <summary>
         /// Removes the specified property.
         /// </summary>
+        /// <param name="item">The item to process.</param>
         public bool Remove(DateTime item)
         {
             uint value = DateTimeExtensionMethods.ConvertToMinutesSince1601(item);
@@ -85,7 +92,7 @@
         }
 
         /// <summary>
-        /// The Count method.
+        /// Gets or sets the count value.
         /// </summary>
         public int Count
         {
@@ -96,7 +103,7 @@
         }
 
         /// <summary>
-        /// The IsReadOnly method.
+        /// Gets a value indicating whether this object is read only.
         /// </summary>
         public bool IsReadOnly
         {
@@ -107,8 +114,9 @@
         }
 
         /// <summary>
-        /// The IndexOf method.
+        /// Processes the index of data.
         /// </summary>
+        /// <param name="item">The item to process.</param>
         public int IndexOf(DateTime item)
         {
             uint value = DateTimeExtensionMethods.ConvertToMinutesSince1601(item);
@@ -116,8 +124,10 @@
         }
 
         /// <summary>
-        /// The Insert method.
+        /// Processes the insert data.
         /// </summary>
+        /// <param name="index">The index within the data.</param>
+        /// <param name="item">The item to process.</param>
         public void Insert(int index, DateTime item)
         {
             uint value = DateTimeExtensionMethods.ConvertToMinutesSince1601(item);
@@ -128,6 +138,7 @@
         /// <summary>
         /// Removes the specified property.
         /// </summary>
+        /// <param name="index">The index within the data.</param>
         public void RemoveAt(int index)
         {
             this._innerList.RemoveAt(index);

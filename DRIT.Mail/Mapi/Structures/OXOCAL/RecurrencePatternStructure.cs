@@ -34,22 +34,22 @@ namespace DRIT.Mail.Mapi.Structures.OXOCAL
         public ushort WriterVersion;
 
         /// <summary>
-        /// The RecurFrequency method.
+        /// Stores the recur frequency value used by this type.
         /// </summary>
         public Frequency RecurFrequency;
 
         /// <summary>
-        /// The PatternType method.
+        /// Stores the pattern type value used by this type.
         /// </summary>
         public Pattern PatternType;
 
         /// <summary>
-        /// The PatternTypeSpecific method.
+        /// Stores the pattern type specific value used by this type.
         /// </summary>
         public byte[] PatternTypeSpecific;
 
         /// <summary>
-        /// The CalendarType method.
+        /// Stores the calendar type value used by this type.
         /// </summary>
         public Calendar CalendarType;
 
@@ -89,7 +89,7 @@ namespace DRIT.Mail.Mapi.Structures.OXOCAL
         /// </summary>
         /// <remarks>
         ///     When the EndType of the pattern is "End after date", this value always has to be computed. Although the value of this field is always set, its value has no meaning on a recurring series that has no end date. 
-        ///     This value can be set to 0x0000000A for a recurring series with no end date.<14>
+        ///     This value can be set to 0x0000000A for a recurring series with no end date.&lt;14&gt;
         /// </remarks>
         public uint OccurrenceCount;
 
@@ -176,6 +176,7 @@ namespace DRIT.Mail.Mapi.Structures.OXOCAL
         /// <summary>
         /// Reads values from the underlying storage.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         public void Read(byte[] value)
         {
             using (var stream = new MemoryStream(value))
@@ -190,6 +191,7 @@ namespace DRIT.Mail.Mapi.Structures.OXOCAL
         /// <summary>
         /// Reads values from the underlying storage.
         /// </summary>
+        /// <param name="binaryReader">The binary reader used by the operation.</param>
         public void Read(BinaryReader binaryReader)
         {
             this.ReaderVersion = binaryReader.ReadUInt16();
@@ -224,6 +226,7 @@ namespace DRIT.Mail.Mapi.Structures.OXOCAL
             this.OccurrenceCount = binaryReader.ReadUInt32();
             this.FirstDOW = binaryReader.ReadUInt32();
             this.DeletedInstanceCount = binaryReader.ReadUInt32();
+            DRIT.Mail.Mapi.Structures.SafeRead.EnsureItems(binaryReader, this.DeletedInstanceCount, 4);
             
             for (int i = 0; i < this.DeletedInstanceCount; i++)
             {
@@ -231,6 +234,7 @@ namespace DRIT.Mail.Mapi.Structures.OXOCAL
             }
 
             this.ModifiedInstanceCount = binaryReader.ReadUInt32();
+            DRIT.Mail.Mapi.Structures.SafeRead.EnsureItems(binaryReader, this.ModifiedInstanceCount, 4);
             
             for (int i = 0; i < this.ModifiedInstanceCount; i++)
             {
@@ -243,6 +247,7 @@ namespace DRIT.Mail.Mapi.Structures.OXOCAL
         /// <summary>
         /// Writes values to the underlying storage.
         /// </summary>
+        /// <param name="writer">Specifies the writer value.</param>
         public void Write(BinaryWriter writer)
         {
             writer.Write(this.ReaderVersion);
@@ -271,8 +276,8 @@ namespace DRIT.Mail.Mapi.Structures.OXOCAL
             }
 
             writer.Write(this.ModifiedInstanceCount);
-            
-            for (int i = 0; i < this.DeletedInstanceCount; i++)
+
+            for (int i = 0; i < this.ModifiedInstanceCount; i++)
             {
                 writer.Write(this.ModifiedInstanceDates[i]);
             }

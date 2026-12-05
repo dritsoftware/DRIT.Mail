@@ -12,10 +12,6 @@ namespace DRIT.Mail.Rfc.Smtp
         /// <summary>
         ///     Initializes a new instance of the <see cref="SmtpDeliveryResult"/> class.
         /// </summary>
-        /// <param name="success">Whether the message was accepted for delivery.</param>
-        /// <param name="response">The final DATA response, or null if DATA was not reached.</param>
-        /// <param name="recipients">Per-recipient results from RCPT TO.</param>
-        /// <param name="error">A transport or protocol exception, if one occurred.</param>
         public SmtpDeliveryResult(
             bool success,
             SmtpResponse? response,

@@ -23,6 +23,7 @@ namespace DRIT.Mail.Mapi
         /// <summary>
         /// Initializes a new instance of the <see cref="MapiAttachment"/> class.
         /// </summary>
+        /// <param name="readerWriter">The reader writer used by the operation.</param>
         internal MapiAttachment(AbstractMapiPropertyReaderWriter readerWriter)
             : base(readerWriter)
         {
@@ -646,7 +647,7 @@ namespace DRIT.Mail.Mapi
         #endregion
 
         /// <summary>
-        /// The AttachmentContactPhoto method.
+        /// Gets or sets the attachment contact photo value.
         /// </summary>
         public bool? AttachmentContactPhoto
         {

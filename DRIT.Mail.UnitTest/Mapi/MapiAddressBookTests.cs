@@ -155,8 +155,8 @@
             this._mapiAddressBook.AddressBookPhoneticDepartmentName = "TestAddressBookPhoneticDepartmentName";
             Assert.AreEqual("TestAddressBookPhoneticDepartmentName", this._mapiAddressBook.AddressBookPhoneticDepartmentName);
 
-            this._mapiAddressBook.PostOfficeBox = new string[] { "TestPostOfficeBox1", "TestPostOfficeBox2" };
-            CollectionAssert.AreEqual(new string[] { "TestPostOfficeBox1", "TestPostOfficeBox2" }, this._mapiAddressBook.PostOfficeBox);
+            this._mapiAddressBook.PostOfficeBox = "TestPostOfficeBox";
+            Assert.AreEqual("TestPostOfficeBox", this._mapiAddressBook.PostOfficeBox);
 
             this._mapiAddressBook.Locality = "TestLocality";
             Assert.AreEqual("TestLocality", this._mapiAddressBook.Locality);

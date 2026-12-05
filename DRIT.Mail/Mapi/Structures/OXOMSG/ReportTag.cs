@@ -109,6 +109,7 @@ namespace DRIT.Mail.Mapi.Structures.OXOMSG
         /// <summary>
         /// Reads values from the underlying storage.
         /// </summary>
+        /// <param name="reader">Specifies the reader value.</param>
         public void Read(BinaryReader reader)
         {
             this.Cookie = Encoding.ASCII.GetString(reader.ReadBytes(9)).TrimEnd('\0');
@@ -116,43 +117,44 @@ namespace DRIT.Mail.Mapi.Structures.OXOMSG
             this.StoreEntryIdSize = reader.ReadInt32();
             if (this.StoreEntryIdSize > 0)
             {
-                this.StoreEntryId = new StoreObjectEntryID(reader.ReadBytes(this.StoreEntryIdSize));
+                this.StoreEntryId = new StoreObjectEntryID(DRIT.Mail.Mapi.Structures.SafeRead.Bytes(reader, this.StoreEntryIdSize));
             }
 
             this.FolderEntryIdSize = reader.ReadInt32();
             if (this.FolderEntryIdSize > 0)
             {
-                this.FolderEntryId = new FolderEntryID(reader.ReadBytes(this.FolderEntryIdSize));
+                this.FolderEntryId = new FolderEntryID(DRIT.Mail.Mapi.Structures.SafeRead.Bytes(reader, this.FolderEntryIdSize));
             }
 
             this.MessageEntryIdSize = reader.ReadInt32();
             if (this.MessageEntryIdSize > 0)
             {
-                this.MessageEntryId = new MessageEntryID(reader.ReadBytes(this.MessageEntryIdSize));
+                this.MessageEntryId = new MessageEntryID(DRIT.Mail.Mapi.Structures.SafeRead.Bytes(reader, this.MessageEntryIdSize));
             }
 
             this.SearchFolderEntryIdSize = reader.ReadInt32();
             if (this.SearchFolderEntryIdSize > 0)
             {
-                this.SearchFolderEntryId = new FolderEntryID(reader.ReadBytes(this.SearchFolderEntryIdSize));
+                this.SearchFolderEntryId = new FolderEntryID(DRIT.Mail.Mapi.Structures.SafeRead.Bytes(reader, this.SearchFolderEntryIdSize));
             }
 
             this.MessageSearchKeySize = reader.ReadInt32();
             if (this.MessageSearchKeySize > 0)
             {
-                this.MessageSearchKey = reader.ReadBytes(this.MessageSearchKeySize);
+                this.MessageSearchKey = DRIT.Mail.Mapi.Structures.SafeRead.Bytes(reader, this.MessageSearchKeySize);
             }
 
             this.ANSITextSize = reader.ReadInt32();
             if (this.ANSITextSize > 0)
             {
-                this.ANSIText = Encoding.ASCII.GetString(reader.ReadBytes(this.ANSITextSize));
+                this.ANSIText = Encoding.ASCII.GetString(DRIT.Mail.Mapi.Structures.SafeRead.Bytes(reader, this.ANSITextSize));
             }
         }
 
         /// <summary>
         /// Writes values to the underlying storage.
         /// </summary>
+        /// <param name="writer">Specifies the writer value.</param>
         public void Write(BinaryWriter writer)
         {
             writer.Write(Encoding.ASCII.GetBytes(this.Cookie + '\0'));

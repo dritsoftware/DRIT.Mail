@@ -41,6 +41,7 @@
         /// <summary>
         ///     Gets the primary value of the first header with the specified name, or null.
         /// </summary>
+        /// <param name="name">Specifies the name value.</param>
         public string? GetValue(string name)
         {
             return this[name]?.Value;
@@ -49,6 +50,7 @@
         /// <summary>
         ///     Gets all headers with the specified name.
         /// </summary>
+        /// <param name="name">Specifies the name value.</param>
         public IReadOnlyList<MimeHeader> GetAll(string name)
         {
             var result = new List<MimeHeader>();
@@ -66,6 +68,7 @@
         /// <summary>
         ///     Determines whether a header with the specified name exists.
         /// </summary>
+        /// <param name="name">Specifies the name value.</param>
         public bool Contains(string name)
         {
             return this[name] != null;
@@ -74,6 +77,7 @@
         /// <summary>
         ///     Adds a header to the collection.
         /// </summary>
+        /// <param name="header">Specifies the header value.</param>
         public void Add(MimeHeader header)
         {
             if (header == null)
@@ -87,6 +91,7 @@
         /// <summary>
         ///     Replaces all headers with the same name with the specified header.
         /// </summary>
+        /// <param name="header">Specifies the header value.</param>
         public void Set(MimeHeader header)
         {
             if (header == null)
@@ -101,13 +106,14 @@
         /// <summary>
         ///     Removes all headers with the specified name.
         /// </summary>
+        /// <param name="name">Specifies the name value.</param>
         public void Remove(string name)
         {
             this.headers.RemoveAll(h => string.Equals(h.Name, name, StringComparison.OrdinalIgnoreCase));
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the enumerator.
         /// </summary>
         public IEnumerator<MimeHeader> GetEnumerator()
         {

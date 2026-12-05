@@ -10,6 +10,7 @@ namespace DRIT.Mail.Rfc.Mime.Parsing
         /// <summary>
         ///     Parses the specified Content-Type header value.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         public static ContentType Parse(string value)
         {
             if (value == null)
@@ -24,6 +25,7 @@ namespace DRIT.Mail.Rfc.Mime.Parsing
         ///     Parses a Content-Type header value, applying RFC 2231 parameter decoding to
         ///     extract decoded filenames and other parameters.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         public static ContentType ParseWithRfc2231(string value)
         {
             if (value == null)

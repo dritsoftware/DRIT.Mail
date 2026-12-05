@@ -7,8 +7,8 @@ namespace DRIT.Mail.Pst.BTree
     ///     A concrete non-leaf (intermediate) node in a B-tree, storing separator keys
     ///     and child node references.
     /// </summary>
-    /// <typeparam name="TKey">The key type. Must be IComparable.</typeparam>
-    /// <typeparam name="TValue">The value type.</typeparam>
+/// <typeparam name="TKey">The TKey type parameter.</typeparam>
+/// <typeparam name="TValue">The TValue type parameter.</typeparam>
     internal class BTreeNonLeafNode<TKey, TValue> : IBtreeNodeNonLeaf<TKey, TValue>
         where TKey : IComparable<TKey>
     {
@@ -25,6 +25,8 @@ namespace DRIT.Mail.Pst.BTree
         ///     Adds a separator key and its right child.
         ///     The first child must be set via <see cref="SetFirstChild"/>.
         /// </summary>
+        /// <param name="separatorKey">The separator key used by the operation.</param>
+        /// <param name="child">Specifies the child value.</param>
         public void AddChild(TKey separatorKey, IBtreeNode<TKey, TValue> child)
         {
             if (child == null)
@@ -38,6 +40,7 @@ namespace DRIT.Mail.Pst.BTree
         /// <summary>
         ///     Sets the first (leftmost) child of this node.
         /// </summary>
+        /// <param name="child">Specifies the child value.</param>
         public void SetFirstChild(IBtreeNode<TKey, TValue> child)
         {
             if (child == null)

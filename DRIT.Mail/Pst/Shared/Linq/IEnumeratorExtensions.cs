@@ -7,21 +7,23 @@ using System.Threading.Tasks;
 namespace DRIT.Mail.Pst.Shared.Linq
 {
     /// <summary>
-    /// Represents the IEnumeratorExtensions class.
+    /// Provides ienumerator extensions functionality.
     /// </summary>
     internal static class IEnumeratorExtensions
     {
         /// <summary>
-        /// The ToArray<T> method.
+        /// The ToArray&lt;T&gt; method.
         /// </summary>
+        /// <param name="enumerator">Specifies the enumerator value.</param>
         public static T[] ToArray<T>(this IEnumerator<T> enumerator)
         {
             return enumerator.ToIEnumerable().ToArray();
         }
 
         /// <summary>
-        /// The ToIEnumerable<T> method.
+        /// The ToIEnumerable&lt;T&gt; method.
         /// </summary>
+        /// <param name="enumerator">Specifies the enumerator value.</param>
         public static IEnumerable<T> ToIEnumerable<T>(this IEnumerator<T> enumerator)
         {
             while (enumerator.MoveNext())

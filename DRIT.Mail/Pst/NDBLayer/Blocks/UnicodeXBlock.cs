@@ -2,6 +2,7 @@
 {
     using System;
     using System.IO;
+    using DRIT.Mail.Pst.NDBLayer.DataStructures;
     using DRIT.Mail.Pst.Validation;
 
     /// <summary>
@@ -51,24 +52,33 @@
             this.cLevel = reader.ReadByte();
             this.cEnt = reader.ReadUInt16();
             this.lcbTotal = reader.ReadUInt32();
-            
-            for (int i = 0; i < this.cEnt; i++)
+
+            if (validationResult == null)
             {
-                var readRgbid = reader.ReadUInt64();
-                long rgbid;
-                try
-                {
-                    rgbid = Convert.ToInt64(readRgbid);
-                }
-                catch (OverflowException ex)
-                {
+                validationResult = new ValidationResults();
+            }
 
+            int entryCount = this.GetReadableEntryCount(reader, validationResult, "UnicodeXBlock");
+            for (int i = 0; i < entryCount; i++)
+            {
+                ulong readRgbid = reader.ReadUInt64();
+                long referencedBlockId;
+                if (BlockIdNormalizer.TryNormalize(readRgbid, out referencedBlockId))
+                {
+                    this.rgbid.Add(referencedBlockId);
+                }
+                else
+                {
+                    // Not a valid block ID: record it and carry on with the remaining entries.
                     validationResult.AddError("NDB", "UnicodeXBlock",
-                        string.Format("Too large rgbid value. {0}", ex.Message), ex);
+                        string.Format("Block reference 0x{0:X} in the X block is not a valid block ID.", readRgbid));
                 }
+            }
 
-                this.rgbid.Add(Convert.ToInt64(readRgbid));
-                 
+            if (entryCount < this.cEnt)
+            {
+                // The block is shorter than it declares; there is no reliable padding or trailer to read.
+                return;
             }
 
             int rgbPaddingSize = this.GetPaddingSize();

@@ -1,153 +1,250 @@
 ﻿namespace DRIT.Mail.Mapi.API
 {
-    using DRIT.Mail.Pst.Shared.Collections;
+    using System.Linq;
 
     /// <summary>
-    /// Represents the ClassConverter class.
+    /// Provides class converter functionality.
     /// </summary>
     public class ClassConverter
     {
         /// <summary>
-        /// The AppointmentContainerClass method.
+        /// Stores the appointment container class value used by this type.
         /// </summary>
         public const string AppointmentContainerClass = "IPF.Appointment";
 
         /// <summary>
-        /// The ContactContainerClass method.
+        /// Stores the contact container class value used by this type.
         /// </summary>
         public const string ContactContainerClass = "IPF.Contact";
 
         /// <summary>
-        /// The ContactRecipientCacheClass method.
+        /// Stores the contact recipient cache class value used by this type.
         /// </summary>
         public const string ContactRecipientCacheClass = "IPF.Contact.RecipientCache";
 
         /// <summary>
-        /// The NoteContainerClass method.
+        /// Stores the note container class value used by this type.
         /// </summary>
         public const string NoteContainerClass = "IPF.Note";
 
         /// <summary>
-        /// The JournalContainerClass method.
+        /// Stores the journal container class value used by this type.
         /// </summary>
         public const string JournalContainerClass = "IPF.Journal";
 
         /// <summary>
-        /// The StickyNoteContainerClass method.
+        /// Stores the sticky note container class value used by this type.
         /// </summary>
         public const string StickyNoteContainerClass = "IPF.StickyNote";
 
         /// <summary>
-        /// The TaskContainerClass method.
+        /// Stores the task container class value used by this type.
         /// </summary>
         public const string TaskContainerClass = "IPF.Task";
 
         /// <summary>
-        /// The AppointmentClass method.
+        /// Stores the appointment class value used by this type.
         /// </summary>
         public const string AppointmentClass = "IPM.Appointment";
 
         /// <summary>
-        /// The ContactClass method.
+        /// Stores the contact class value used by this type.
         /// </summary>
         public const string ContactClass = "IPM.Contact";
 
         /// <summary>
-        /// The NoteClass method.
+        /// Stores the note class value used by this type.
         /// </summary>
         public const string NoteClass = "IPM.Note";
 
         /// <summary>
-        /// The JournalClass method.
+        /// Stores the journal class value used by this type.
         /// </summary>
         public const string JournalClass = "IPM.Journal";
 
         /// <summary>
-        /// The StickyNoteClass method.
+        /// Stores the sticky note class value used by this type.
         /// </summary>
         public const string StickyNoteClass = "IPM.StickyNote";
 
         /// <summary>
-        /// The TaskClass method.
+        /// Stores the task class value used by this type.
         /// </summary>
         public const string TaskClass = "IPM.Task";
 
-        private static Map<string, Class> _containerClassMap;
+        /// <summary>The message class of a document.</summary>
+        public const string DocumentClass = "IPM.Document";
 
-        private static Map<string, Class> _classMap;
+        /// <summary>The message class of a post.</summary>
+        public const string PostClass = "IPM.Post";
 
-        static ClassConverter()
+        /// <summary>The message class of a meeting request.</summary>
+        public const string MeetingRequestClass = "IPM.Schedule.Meeting.Request";
+
+        /// <summary>The message class of a meeting cancellation.</summary>
+        public const string MeetingCancellationClass = "IPM.Schedule.Meeting.Canceled";
+
+        /// <summary>The message class of a negative response to a meeting request.</summary>
+        public const string MeetingResponseNegativeClass = "IPM.Schedule.Meeting.Resp.Neg";
+
+        /// <summary>The message class of a positive response to a meeting request.</summary>
+        public const string MeetingResponsePositiveClass = "IPM.Schedule.Meeting.Resp.Pos";
+
+        /// <summary>The message class of a tentative response to a meeting request.</summary>
+        public const string MeetingResponseTentativeClass = "IPM.Schedule.Meeting.Resp.Tent";
+
+        /// <summary>The message class of a report (a non-delivery report is the one that is written).</summary>
+        public const string ReportClass = "REPORT.IPM.Note.NDR";
+
+        /// <summary>The message class of a task request.</summary>
+        public const string TaskRequestClass = "IPM.TaskRequest";
+
+        /// <summary>The message class of an update of a task request.</summary>
+        public const string TaskRequestUpdateClass = "IPM.TaskRequest.Update";
+
+        /// <summary>The message class of the acceptance of a task request.</summary>
+        public const string TaskRequestAcceptClass = "IPM.TaskRequest.Accept";
+
+        /// <summary>The message class of the refusal of a task request.</summary>
+        public const string TaskRequestDeclineClass = "IPM.TaskRequest.Decline";
+
+        // The classes in both directions. A message class is hierarchical (IPM.Note.SMIME is a note), so the class of a
+        // message is the one with the longest name that the message class is or begins with, up to a dot.
+        private static readonly System.Collections.Generic.Dictionary<Class, string> _messageClassNames =
+            new System.Collections.Generic.Dictionary<Class, string>
+            {
+                { Class.Appointment, AppointmentClass },
+                { Class.Contact, ContactClass },
+                { Class.Mail, NoteClass },
+                { Class.Journal, JournalClass },
+                { Class.Task, TaskClass },
+                { Class.Note, StickyNoteClass },
+                { Class.Document, DocumentClass },
+                { Class.Post, PostClass },
+                { Class.MeetingRequest, MeetingRequestClass },
+                { Class.MeetingCancellation, MeetingCancellationClass },
+                { Class.MeetingResponseNegative, MeetingResponseNegativeClass },
+                { Class.MeetingResponsePositive, MeetingResponsePositiveClass },
+                { Class.MeetingResponseTentative, MeetingResponseTentativeClass },
+                { Class.Report, ReportClass },
+                { Class.TaskRequest, TaskRequestClass },
+                { Class.TaskRequestUpdate, TaskRequestUpdateClass },
+                { Class.TaskRequestAccept, TaskRequestAcceptClass },
+                { Class.TaskRequestDecline, TaskRequestDeclineClass }
+            };
+
+        private static readonly System.Collections.Generic.Dictionary<Class, string> _containerClassNames =
+            new System.Collections.Generic.Dictionary<Class, string>
+            {
+                { Class.Appointment, AppointmentContainerClass },
+                { Class.Contact, ContactContainerClass },
+                { Class.Mail, NoteContainerClass },
+                { Class.Journal, JournalContainerClass },
+                { Class.Task, TaskContainerClass },
+                { Class.Note, StickyNoteContainerClass },
+                { Class.ContactRecipientCache, ContactRecipientCacheClass }
+            };
+
+        // Names that are read as a class but not written (Outlook writes IPM.Activity for a journal entry, and many kinds
+        // of report begin with REPORT).
+        private static readonly System.Collections.Generic.KeyValuePair<string, Class>[] _messageClassAliases =
+            {
+                new System.Collections.Generic.KeyValuePair<string, Class>("IPM.Activity", Class.Journal),
+                new System.Collections.Generic.KeyValuePair<string, Class>("REPORT", Class.Report)
+            };
+
+        private static Class? Find(
+            string name,
+            System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<string, Class>> candidates)
         {
-            _containerClassMap = new Map<string, Class>();
-            _containerClassMap.Add(AppointmentContainerClass, Class.Appointment);
-            _containerClassMap.Add(ContactContainerClass, Class.Contact);
-            _containerClassMap.Add(NoteContainerClass, Class.Mail);
-            _containerClassMap.Add(JournalContainerClass, Class.Journal);
-            _containerClassMap.Add(TaskContainerClass, Class.Task);
-            _containerClassMap.Add(ContactRecipientCacheClass, Class.ContactRecipientCache);
+            Class? best = null;
+            int bestLength = -1;
+            foreach (var candidate in candidates)
+            {
+                var key = candidate.Key;
+                bool matches = name.Length == key.Length
+                    ? string.Equals(name, key, System.StringComparison.OrdinalIgnoreCase)
+                    : name.Length > key.Length && name[key.Length] == '.' && name.StartsWith(key, System.StringComparison.OrdinalIgnoreCase);
+                if (matches && key.Length > bestLength)
+                {
+                    best = candidate.Value;
+                    bestLength = key.Length;
+                }
+            }
 
-            _classMap = new Map<string, Class>();
-            _classMap.Add(AppointmentClass, Class.Appointment);
-            _classMap.Add(ContactClass, Class.Contact);
-            _classMap.Add(NoteClass, Class.Mail);
-            _classMap.Add(JournalClass, Class.Journal);
-            _classMap.Add(TaskClass, Class.Task);
+            return best;
         }
 
         /// <summary>
-        /// The ConvertFromContainerClass method.
+        /// Converts the from container class.
         /// </summary>
+        /// <param name="containerClass">The container class used by the operation.</param>
         public static Class? ConvertFromContainerClass(string containerClass)
         {
             if (string.IsNullOrEmpty(containerClass))
             {
                 return null;
             }
-            if (!_containerClassMap.Forward.ContainsKey(containerClass))
-            {
-                return null;
-            }
-            return _containerClassMap.Forward[containerClass];
+
+            return Find(containerClass, _containerClassNames.Select(x => new System.Collections.Generic.KeyValuePair<string, Class>(x.Value, x.Key)));
         }
 
         /// <summary>
-        /// The ConvertFromClass method.
+        /// Converts the from class.
         /// </summary>
+        /// <param name="class">Specifies the class value.</param>
         public static Class? ConvertFromClass(string @class)
         {
             if (string.IsNullOrEmpty(@class))
             {
                 return null;
             }
-            if (!_classMap.Forward.ContainsKey(@class))
-            {
-                return null;
-            }
-            return _classMap.Forward[@class];
+
+            var candidates = _messageClassNames.Select(x => new System.Collections.Generic.KeyValuePair<string, Class>(x.Value, x.Key))
+                .Concat(_messageClassAliases);
+            return Find(@class, candidates);
         }
 
         /// <summary>
-        /// The ConvertToClass method.
+        /// Converts the to class.
         /// </summary>
+        /// <param name="class">Specifies the class value.</param>
+        /// <exception cref="System.ArgumentException">The class is not the class of a message (it is one of folders only).</exception>
         public static string ConvertToClass(Class? @class)
         {
             if (!@class.HasValue)
             {
                 return null;
             }
-            return _classMap.Reverse[@class.Value];
+
+            string name;
+            if (!_messageClassNames.TryGetValue(@class.Value, out name))
+            {
+                throw new System.ArgumentException("The class " + @class.Value + " is not the class of a message.", nameof(@class));
+            }
+
+            return name;
         }
 
         /// <summary>
-        /// The ConvertToContainerClass method.
+        /// Converts the to container class.
         /// </summary>
+        /// <param name="class">Specifies the class value.</param>
+        /// <exception cref="System.ArgumentException">The class is not the class of a folder (it is one of messages only).</exception>
         public static string ConvertToContainerClass(Class? @class)
         {
             if (!@class.HasValue)
             {
                 return null;
             }
-            return _containerClassMap.Reverse[@class.Value];
+
+            string name;
+            if (!_containerClassNames.TryGetValue(@class.Value, out name))
+            {
+                throw new System.ArgumentException("The class " + @class.Value + " is not the class of a folder.", nameof(@class));
+            }
+
+            return name;
         }
     }
 }

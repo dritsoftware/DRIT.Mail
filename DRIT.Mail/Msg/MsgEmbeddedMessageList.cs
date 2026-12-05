@@ -1,105 +1,66 @@
-using System.Text;
+using System;
+using System.Collections.Generic;
 
 namespace DRIT.Mail.Msg
 {
-    using System;
     using System.Collections;
-    using System.Collections.Generic;
 
     using DRIT.Mail.Mapi;
-    using DRIT.Mail.Msg.Office.Compound;
 
     /// <summary>
-    ///     Represents a list of embedded messages in a MSG message.
+    ///     The embedded messages of a MSG message: the messages that are the attachments of the method "embedded message".
     /// </summary>
     /// <remarks>
-    ///     The corresponding attachment object storage entries and Attachment objects and embedded messages are stored in lists, where items have the same index.
-    ///     <para>
-    ///         The .msg File Format defines separate storage semantics for Embedded Message objects. First, as for any other Attachment object, an Attachment object storage is created for them. Any properties on the Attachment object are stored under the Attachment object storage, as would be done for a regular Attachment object.
-    ///     </para>
-    ///     <para>
-    ///         Then within that Attachment object storage, a substorage with the name "__substg1.0_3701000D" MUST be created. All properties of the Embedded Message object are contained inside this storage and follow the regular property storage semantics.
-    ///     </para>
-    ///     <para>
-    ///         2.2.2.1 Embedded Message Object Storage
-    ///     </para>
+    ///     This is a view of <see cref="MsgAttachmentList"/>, not a second list: an embedded message that is added is an
+    ///     attachment, one that is removed is gone from the attachments. The messages that are added are copied (the list has
+    ///     the copy, not the message that was passed).
     /// </remarks>
     public class MsgEmbeddedMessageList : IList<MsgMapiMessage>
     {
-        private MsgFile _msgFile;
+        private readonly MsgAttachmentList _attachments;
 
-        /// <summary>
-        /// The _compoundFile method.
-        /// </summary>
-        internal ICompoundFile _compoundFile;
-
-        /// <summary>
-        /// The _storage method.
-        /// </summary>
-        internal ICompoundStorage _storage;
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="MsgEmbeddedMessageList"/> class.
-        /// </summary>
-        internal MsgEmbeddedMessageList(MsgFile msgFile, ICompoundFile compoundFile, ICompoundStorage rootEntry)
+        internal MsgEmbeddedMessageList(MsgAttachmentList attachments)
         {
-            this._msgFile = msgFile;
-            this._compoundFile = compoundFile;
-            this._storage = rootEntry;
-            this._documentEntries = new List<MsgCompoundDocumentEntry>();
-            this._attachments = new List<MapiAttachment>();
-            this._embeddedMessages = new List<MsgMapiMessage>();
-            this.Initialize();
+            this._attachments = attachments;
         }
 
-        private List<MsgCompoundDocumentEntry> _documentEntries;
-
-        private List<MapiAttachment> _attachments;
-
-        private List<MsgMapiMessage> _embeddedMessages; 
-
-        private void Initialize()
+        private static MapiAttachment AttachmentOf(MsgMapiMessage message)
         {
-            //this._compoundDocument.DirectoryEntries.Values
-            foreach (var storageName in this._storage.GetStorageNames())
+            return new MapiAttachment { AttachMethod = MsgConstants.ATTACH_EMBEDDED_MSG, EmbeddedMessage = message };
+        }
+
+        /// <summary>The positions in the attachments of the attachments that are embedded messages.</summary>
+        private List<int> Positions()
+        {
+            var positions = new List<int>();
+            for (int i = 0; i < this._attachments.Count; i++)
             {
-                if (storageName.StartsWith(MsgConstants.AttachmentStoragePrefix))
+                if (this._attachments[i].EmbeddedMessage is MsgMapiMessage)
                 {
-                    var storage = this._storage.GetStorage(storageName);
-                    var attachmentEntry = this.GetAttachmentEntry(storage);
-                    var attachment = new MapiAttachment(attachmentEntry);
-                    if (attachment.AttachMethod == MsgConstants.ATTACH_EMBEDDED_MSG)
-                    {
-                        var msgCompoundDocument = new MsgFile(this._msgFile,this._compoundFile, storage.GetStorage("__substg1.0_3701000D"), new EmbeddedMessagePropertyStream(),Encoding.Unicode);
-                        var message = new MsgMapiMessage(msgCompoundDocument);
-                        this._documentEntries.Add(attachmentEntry);
-                        this._attachments.Add(attachment);
-                        this._embeddedMessages.Add(message);
-                    }
+                    positions.Add(i);
                 }
             }
+
+            return positions;
         }
 
-        /// <summary>
-        ///     Loads the attachment data out of the specified storage.
-        /// </summary>
-        /// <param name="storage">The attachment storage.</param>
-        /// <remarks>
-        ///     If attachment is a embeded MSG handle differently than an normal attachment
-        /// </remarks>
-        private MsgCompoundDocumentEntry GetAttachmentEntry(ICompoundStorage storage)
+        private MsgMapiMessage MessageAt(int position)
         {
-            var attachmentEntry = new MsgCompoundDocumentEntry(this._msgFile,this._compoundFile, storage, new AttachmentAndRecipientPropertyStream());
-            attachmentEntry.Load();
-            return attachmentEntry;
+            return (MsgMapiMessage)this._attachments[position].EmbeddedMessage;
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the enumerator.
         /// </summary>
         public IEnumerator<MsgMapiMessage> GetEnumerator()
         {
-            return this._embeddedMessages.GetEnumerator();
+            var messages = new List<MsgMapiMessage>();
+            foreach (int position in this.Positions())
+            {
+                messages.Add(this.MessageAt(position));
+            }
+
+            return messages.GetEnumerator();
         }
 
         IEnumerator IEnumerable.GetEnumerator()
@@ -108,75 +69,99 @@ namespace DRIT.Mail.Msg
         }
 
         /// <summary>
-        /// Adds the specified item.
+        /// Adds a copy of the message as an attachment.
         /// </summary>
+        /// <param name="item">The message.</param>
         public void Add(MsgMapiMessage item)
         {
-            var entryName = MsgAttachmentList.BuildAttachmentEntryName(this._attachments.Count);
-            var attachmentStorage = this._storage.CreateStorage(entryName);
-            var attachmentEntry = new MsgCompoundDocumentEntry(this._msgFile, this._compoundFile, attachmentStorage, new AttachmentAndRecipientPropertyStream());
-            var attachment = new MapiAttachment(attachmentEntry);
-            attachment.AttachMethod = MsgConstants.ATTACH_EMBEDDED_MSG;
-            attachment.EmbeddedMessage = item;
+            if (item == null)
+            {
+                throw new ArgumentNullException(nameof(item));
+            }
 
-            var embeddedStorage = attachmentStorage.EnsureStorage(MsgConstants.EmbeddedMessageStorageName);
-            var embeddedMsgFile = new MsgFile(this._msgFile, this._compoundFile, embeddedStorage, new EmbeddedMessagePropertyStream(), Encoding.Unicode);
-            var embeddedMessage = new MsgMapiMessage(embeddedMsgFile);
-            embeddedMessage.From(item);
-            attachment.EmbeddedMessage = embeddedMessage;
-
-            this._documentEntries.Add(attachmentEntry);
-            this._attachments.Add(attachment);
-            this._embeddedMessages.Add(embeddedMessage);
+            this._attachments.Add(AttachmentOf(item));
         }
 
         /// <summary>
-        /// The Clear method.
+        /// Removes the attachments that are embedded messages.
         /// </summary>
         public void Clear()
         {
-            throw new NotImplementedException();
+            var positions = this.Positions();
+            for (int i = positions.Count - 1; i >= 0; i--)
+            {
+                this._attachments.RemoveAt(positions[i]);
+            }
         }
 
         /// <summary>
-        /// The Contains method.
+        /// Processes the contains data.
         /// </summary>
+        /// <param name="item">The item to process.</param>
         public bool Contains(MsgMapiMessage item)
         {
-            return this._embeddedMessages.Contains(item);
+            return this.IndexOf(item) >= 0;
         }
 
         /// <summary>
-        /// The CopyTo method.
+        /// Copies the messages to an array.
         /// </summary>
+        /// <param name="array">The array.</param>
+        /// <param name="arrayIndex">The index in the array that the first message goes to.</param>
         public void CopyTo(MsgMapiMessage[] array, int arrayIndex)
         {
-            throw new NotImplementedException();
+            if (array == null)
+            {
+                throw new ArgumentNullException(nameof(array));
+            }
+
+            if (arrayIndex < 0 || arrayIndex > array.Length)
+            {
+                throw new ArgumentOutOfRangeException(nameof(arrayIndex));
+            }
+
+            var positions = this.Positions();
+            if (array.Length - arrayIndex < positions.Count)
+            {
+                throw new ArgumentException("The array is too small for the messages.", nameof(array));
+            }
+
+            for (int i = 0; i < positions.Count; i++)
+            {
+                array[arrayIndex + i] = this.MessageAt(positions[i]);
+            }
         }
 
         /// <summary>
-        /// Removes the specified property.
+        /// Removes the attachment that has the message.
         /// </summary>
+        /// <param name="item">The message.</param>
+        /// <returns><see langword="false"/> when the list does not have the message.</returns>
         public bool Remove(MsgMapiMessage item)
         {
-            int indexof = this._embeddedMessages.IndexOf(item);
-            this.RemoveAt(indexof);
+            int index = this.IndexOf(item);
+            if (index < 0)
+            {
+                return false;
+            }
+
+            this.RemoveAt(index);
             return true;
         }
 
         /// <summary>
-        /// The Count method.
+        /// Gets the number of embedded messages.
         /// </summary>
         public int Count
         {
             get
             {
-                return this._embeddedMessages.Count;
+                return this.Positions().Count;
             }
         }
 
         /// <summary>
-        /// The IsReadOnly method.
+        /// Gets a value indicating whether this object is read only.
         /// </summary>
         public bool IsReadOnly
         {
@@ -187,46 +172,96 @@ namespace DRIT.Mail.Msg
         }
 
         /// <summary>
-        /// The IndexOf method.
+        /// Gets the index of a message.
         /// </summary>
+        /// <param name="item">The message.</param>
         public int IndexOf(MsgMapiMessage item)
         {
-            return this._embeddedMessages.IndexOf(item);
+            var positions = this.Positions();
+            for (int i = 0; i < positions.Count; i++)
+            {
+                if (ReferenceEquals(this.MessageAt(positions[i]), item))
+                {
+                    return i;
+                }
+            }
+
+            return -1;
         }
 
         /// <summary>
-        /// The Insert method.
+        /// Inserts a copy of a message as an attachment before the embedded message at the index.
         /// </summary>
+        /// <param name="index">The index.</param>
+        /// <param name="item">The message.</param>
         public void Insert(int index, MsgMapiMessage item)
         {
-            throw new NotImplementedException();
+            if (item == null)
+            {
+                throw new ArgumentNullException(nameof(item));
+            }
+
+            var positions = this.Positions();
+            if (index < 0 || index > positions.Count)
+            {
+                throw new ArgumentOutOfRangeException(nameof(index));
+            }
+
+            if (index == positions.Count)
+            {
+                this._attachments.Add(AttachmentOf(item));
+            }
+            else
+            {
+                this._attachments.Insert(positions[index], AttachmentOf(item));
+            }
         }
 
         /// <summary>
-        /// Removes the specified property.
+        /// Removes the attachment of the embedded message at an index.
         /// </summary>
+        /// <param name="index">The index.</param>
         public void RemoveAt(int index)
         {
-            var name = this._documentEntries[index].Storage.Name;
-            this._storage.RemoveStorage(name);
-            this._attachments.RemoveAt(index);
-            this._documentEntries.RemoveAt(index);
-            this._embeddedMessages.RemoveAt(index);
+            var positions = this.Positions();
+            if (index < 0 || index >= positions.Count)
+            {
+                throw new ArgumentOutOfRangeException(nameof(index));
+            }
+
+            this._attachments.RemoveAt(positions[index]);
         }
 
         /// <summary>
-        /// The this[int] method.
+        /// Gets an embedded message; setting replaces its attachment with a copy of the message.
         /// </summary>
         public MsgMapiMessage this[int index]
         {
             get
             {
-                return this._embeddedMessages[index];
+                var positions = this.Positions();
+                if (index < 0 || index >= positions.Count)
+                {
+                    throw new ArgumentOutOfRangeException(nameof(index));
+                }
+
+                return this.MessageAt(positions[index]);
             }
 
             set
             {
-                this._embeddedMessages[index] = value;
+                if (value == null)
+                {
+                    throw new ArgumentNullException(nameof(value));
+                }
+
+                var positions = this.Positions();
+                if (index < 0 || index >= positions.Count)
+                {
+                    throw new ArgumentOutOfRangeException(nameof(index));
+                }
+
+                this._attachments[positions[index]] = AttachmentOf(value);
             }
         }
     }

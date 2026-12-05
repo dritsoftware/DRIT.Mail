@@ -41,6 +41,11 @@ namespace DRIT.Mail.Rfc.Crypto.Cms
         /// <summary>id-sha1 (1.3.14.3.2.26).</summary>
         public const string Sha1 = "1.3.14.3.2.26";
 
+        /// <summary>
+        ///     Triple DES (EDE3) in CBC mode (des-ede3-cbc).
+        /// </summary>
+        public const string DesEde3Cbc = "1.2.840.113549.3.7";
+
         /// <summary>id-aes128-CBC (2.16.840.1.101.3.4.1.2).</summary>
         public const string Aes128Cbc = "2.16.840.1.101.3.4.1.2";
 

@@ -6,7 +6,7 @@
     using DRIT.Mail.Mapi;
 
     /// <summary>
-    /// Represents the Attachment class.
+    /// Provides attachment functionality.
     /// </summary>
     public class Attachment
     {
@@ -21,6 +21,7 @@
         /// <summary>
         /// Initializes a new instance of the <see cref="Attachment"/> class.
         /// </summary>
+        /// <param name="mapiAttachment">The mapi attachment used by the operation.</param>
         public Attachment(MapiAttachment mapiAttachment)
         {
             this.mapiAttachment = mapiAttachment;
@@ -85,7 +86,7 @@
         }
 
         /// <summary>
-        /// The Method method.
+        /// Gets or sets the method value.
         /// </summary>
         public AttachMethodValue? Method
         {
@@ -112,7 +113,7 @@
         }
 
         /// <summary>
-        /// The LongFilename method.
+        /// Gets or sets the long filename value.
         /// </summary>
         public string LongFilename
         {
@@ -128,7 +129,7 @@
         }
 
         /// <summary>
-        /// The Filename method.
+        /// Gets or sets the filename value.
         /// </summary>
         public string Filename
         {
@@ -144,7 +145,7 @@
         }
 
         /// <summary>
-        /// The Extension method.
+        /// Gets or sets the extension value.
         /// </summary>
         public string Extension
         {
@@ -160,7 +161,7 @@
         }
 
         /// <summary>
-        /// The Flags method.
+        /// Gets or sets the flags value.
         /// </summary>
         public AttachFlagValues? Flags
         {
@@ -187,7 +188,7 @@
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the tneftag.
         /// </summary>
         public void SetTNEFTag()
         {
@@ -195,7 +196,7 @@
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the storage tag.
         /// </summary>
         public void SetStorageTag()
         {
@@ -203,7 +204,7 @@
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the mimetag.
         /// </summary>
         public void SetMIMETag()
         {
@@ -211,8 +212,9 @@
         }
 
         /// <summary>
-        /// The FromFile method.
+        /// Processes the from file data.
         /// </summary>
+        /// <param name="fileFullName">The file full name used by the operation.</param>
         public void FromFile(string fileFullName)
         {
             var fileInfo = new FileInfo(fileFullName);
@@ -228,6 +230,7 @@
         /// <summary>
         /// Saves the data to the specified destination.
         /// </summary>
+        /// <param name="path">The file or path to process.</param>
         public void Save(string path)
         {
             File.WriteAllBytes(Path.Combine(path, this.LongFilename), this.DataBinary);

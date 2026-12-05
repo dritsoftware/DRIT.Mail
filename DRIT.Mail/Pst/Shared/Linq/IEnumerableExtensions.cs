@@ -4,13 +4,15 @@ using System.Collections.Generic;
 namespace DRIT.Mail.Pst.Shared.Linq
 {
     /// <summary>
-    /// Represents the IEnumerableExtensions class.
+    /// Provides ienumerable extensions functionality.
     /// </summary>
     internal static class IEnumerableExtensions
     {
         /// <summary>
-        /// The ForEach<T> method.
+        /// The ForEach&lt;T&gt; method.
         /// </summary>
+        /// <param name="enumeration">Specifies the enumeration value.</param>
+        /// <param name="action">Specifies the action value.</param>
         public static void ForEach<T>(this IEnumerable<T> enumeration, Action<T> action)
         {
             foreach (var item in enumeration)
@@ -18,8 +20,10 @@ namespace DRIT.Mail.Pst.Shared.Linq
         }
 
         /// <summary>
-        /// The GroupEveryShrinkLast<T> method.
+        /// The GroupEveryShrinkLast&lt;T&gt; method.
         /// </summary>
+        /// <param name="enumeration">Specifies the enumeration value.</param>
+        /// <param name="count">The count value.</param>
         public static IEnumerable<IEnumerable<T>> GroupEveryShrinkLast<T>(this IEnumerable<T> enumeration, int count)
         {
             if (enumeration == null) throw new ArgumentNullException(nameof(enumeration));
@@ -52,8 +56,10 @@ namespace DRIT.Mail.Pst.Shared.Linq
         }
 
         /// <summary>
-        /// The GroupEveryShrinkLastAsArrays<T> method.
+        /// The GroupEveryShrinkLastAsArrays&lt;T&gt; method.
         /// </summary>
+        /// <param name="enumeration">Specifies the enumeration value.</param>
+        /// <param name="count">The count value.</param>
         public static IEnumerable<T[]> GroupEveryShrinkLastAsArrays<T>(this IEnumerable<T> enumeration, int count)
         {
             if (enumeration == null)

@@ -14,7 +14,6 @@ namespace DRIT.Mail.Rfc.Smtp
         /// <summary>
         ///     Initializes a new instance of the <see cref="SmtpResponse"/> class.
         /// </summary>
-        /// <param name="code">The three-digit reply code.</param>
         /// <param name="text">
         ///     The joined text of all reply lines, space-separated.
         /// </param>
@@ -25,6 +24,7 @@ namespace DRIT.Mail.Rfc.Smtp
         ///     The enhanced status code (RFC 3463, e.g. <c>2.1.0</c>) if present,
         ///     or null.
         /// </param>
+        /// <param name="code">Specifies the code value.</param>
         public SmtpResponse(
             int code,
             string text,

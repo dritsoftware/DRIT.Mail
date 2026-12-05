@@ -52,6 +52,7 @@ namespace DRIT.Mail.Rfc.Smtp.UnitTest
                 AutoConnect = false,
                 ClientDomain = "client.test",
                 Credentials = new SmtpCredentials("user", "pass"),
+                AllowInsecureAuthentication = true,
                 Timeout = TimeSpan.FromSeconds(10),
             };
             using var client = new SmtpClient(options);
@@ -135,6 +136,7 @@ namespace DRIT.Mail.Rfc.Smtp.UnitTest
                 AutoConnect = false,
                 ClientDomain = "client.test",
                 Credentials = new SmtpCredentials("user", "pass"),
+                AllowInsecureAuthentication = true,
                 PreferredAuth = SmtpAuthenticationMechanism.Login,
                 Timeout = TimeSpan.FromSeconds(10),
             };
@@ -197,6 +199,7 @@ namespace DRIT.Mail.Rfc.Smtp.UnitTest
                 AutoConnect = false,
                 ClientDomain = "client.test",
                 Credentials = new SmtpCredentials("user", "pass"),
+                AllowInsecureAuthentication = true,
                 Timeout = TimeSpan.FromSeconds(10),
             };
             using var client = new SmtpClient(options);
@@ -237,6 +240,7 @@ namespace DRIT.Mail.Rfc.Smtp.UnitTest
                 AutoConnect = false,
                 ClientDomain = "client.test",
                 Credentials = new SmtpCredentials("user", "bad"),
+                AllowInsecureAuthentication = true,
                 Timeout = TimeSpan.FromSeconds(10),
             };
             using var client = new SmtpClient(options);
@@ -285,6 +289,7 @@ namespace DRIT.Mail.Rfc.Smtp.UnitTest
                 AutoConnect = false,
                 ClientDomain = "client.test",
                 OAuth2Token = new SmtpOAuth2Token("user@gmail.com", "ya29.test-token"),
+                AllowInsecureAuthentication = true,
                 Timeout = TimeSpan.FromSeconds(10),
             };
             using var client = new SmtpClient(options);

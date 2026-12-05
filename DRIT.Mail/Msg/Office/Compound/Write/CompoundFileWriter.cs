@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using DRIT.Mail.Msg.Office.Compound.Core;
 using DRIT.Mail.Msg.Office.Compound.Model;
@@ -11,17 +12,26 @@ namespace DRIT.Mail.Msg.Office.Compound.Write
     /// <summary>
     /// Writes a compound file model to a stream.
     /// </summary>
+    /// <remarks>
+    ///     The whole file is laid out again from the model: the data of every stream must be in <see cref="CompoundFileModel.StreamData"/>
+    ///     (a stream whose data is not there is refused, because writing it would write zeros). A stream with fewer than
+    ///     4096 bytes is stored in the mini stream and chained in the mini FAT, a longer one in a chain of sectors, as
+    ///     MS-CFB 2.6.1 requires.
+    /// </remarks>
     internal sealed class CompoundFileWriter
     {
+        /// <summary>The longest name that a directory entry can have (64 bytes with the terminator).</summary>
+        internal const int MaximumNameLength = 31;
+
         internal CompoundFileWriter()
         {
         }
 
         /// <summary>
-        /// Writes a new compound file (v3 or v4) to the given stream.
-        /// Uses a <see cref="SectorAllocator"/> to plan sector layout, then
-        /// writes all structures in deterministic order.
+        /// Writes a compound file (v3 or v4) to the given stream, which has to be empty or is made as long as the file.
         /// </summary>
+        /// <param name="model">Specifies the model value.</param>
+        /// <param name="output">Specifies the output value.</param>
         internal void Write(CompoundFileModel model, Stream output)
         {
             if (model == null)
@@ -31,56 +41,80 @@ namespace DRIT.Mail.Msg.Office.Compound.Write
 
             CompoundVersion version = model.Header.Version;
             int sectorSize = model.Header.SectorSize;
+            var entries = model.DirectoryEntries;
 
-            // Step 1: Plan sector allocation
-            var allocator = new SectorAllocator(version);
-
-            // Allocate data sectors for each stream entry and track starting sectors
-            var streamStartSectors = new Dictionary<int, int>();
-            for (int i = 0; i < model.DirectoryEntries.Count; i++)
+            // Step 1: the data of every stream, and the entries that are streams in the mini stream
+            var data = new byte[entries.Count][];
+            for (int i = 0; i < entries.Count; i++)
             {
-                var entry = model.DirectoryEntries[i];
-                if (entry.ObjectType == DirectoryEntryType.Stream && entry.StreamSize > 0)
+                var entry = entries[i];
+                if (entry.ObjectType != DirectoryEntryType.Stream)
+                    continue;
+
+                if (!model.StreamData.TryGetValue(i, out byte[]? streamData) || streamData == null)
                 {
-                    int startSector = allocator.AllocateChain(entry.StreamSize, out _);
-                    streamStartSectors[i] = startSector;
+                    if (entry.StreamSize > 0)
+                        throw new CompoundException(
+                            CompoundErrorCode.CorruptedState,
+                            "The data of the stream '" + entry.Name + "' is not available, so the file cannot be written without losing it.");
+                    streamData = Array.Empty<byte>();
+                }
+
+                data[i] = streamData;
+            }
+
+            ValidateNames(entries);
+
+            // The entries of each storage are written as a red-black tree, as MS-CFB 2.6.4 describes it: balanced, with the
+            // entries on the last level red and all the others black.
+            entries = RebuildTrees(entries);
+
+            var miniFat = new List<int>();
+            var miniStream = new MemoryStream();
+            var miniStart = new int[entries.Count];
+            for (int i = 0; i < entries.Count; i++)
+            {
+                miniStart[i] = SidConstants.ENDOFCHAIN;
+                if (data[i] == null || data[i].Length == 0 || data[i].Length >= SectorMath.MiniStreamCutoff)
+                    continue;
+
+                int miniSectors = (data[i].Length + SectorMath.MiniSectorSize - 1) / SectorMath.MiniSectorSize;
+                int first = miniFat.Count;
+                for (int k = 0; k < miniSectors; k++)
+                    miniFat.Add(k == miniSectors - 1 ? SidConstants.ENDOFCHAIN : first + k + 1);
+                miniStart[i] = first;
+                miniStream.Write(data[i], 0, data[i].Length);
+                miniStream.Write(new byte[miniSectors * SectorMath.MiniSectorSize - data[i].Length], 0, miniSectors * SectorMath.MiniSectorSize - data[i].Length);
+            }
+
+            // Step 2: plan the sectors: the streams, the directory, the mini stream, the mini FAT, then the FAT and the DIFAT
+            var allocator = new SectorAllocator(version);
+            var chains = new List<int>[entries.Count];
+            var regularStart = new int[entries.Count];
+            for (int i = 0; i < entries.Count; i++)
+            {
+                regularStart[i] = SidConstants.ENDOFCHAIN;
+                if (data[i] != null && data[i].Length >= SectorMath.MiniStreamCutoff)
+                {
+                    regularStart[i] = allocator.AllocateChain(data[i].Length, out List<int> chain);
+                    chains[i] = chain;
                 }
             }
 
-            // Allocate directory sectors
-            int dirSectorCount;
-            int dirFirstSector = allocator.AllocateDirectorySectors(
-                model.DirectoryEntries.Count, out dirSectorCount);
+            int dirSectorCount = Math.Max(1, (entries.Count + sectorSize / 128 - 1) / (sectorSize / 128));
+            int dirFirstSector = allocator.AllocateChain((long)dirSectorCount * sectorSize, out List<int> dirChain);
 
-            // Allocate mini stream if needed
-            long miniStreamSize = 0;
-            if (model.MiniStream != null)
-                miniStreamSize = model.MiniStream.Length;
+            byte[] miniStreamBytes = miniStream.ToArray();
+            int miniStreamFirstSector = SidConstants.ENDOFCHAIN;
+            List<int> miniStreamChain = new List<int>();
+            if (miniStreamBytes.Length > 0)
+                miniStreamFirstSector = allocator.AllocateChain(miniStreamBytes.Length, out miniStreamChain);
 
-            int miniStreamFirstSector = allocator.AllocateMiniStream(miniStreamSize, out _);
-
-            // Allocate Mini FAT sectors
-            var miniFatSectors = allocator.AllocateMiniFatSectors((int)miniStreamSize);
-
-            // Allocate FAT sectors
-            var fatSectors = allocator.AllocateFatSectors();
-
-            // Allocate DIFAT sectors if needed
-            var difatSectors = allocator.AllocateDifatSectors(fatSectors);
-
-            // Step 2: Build the final FAT array
+            List<int> miniFatSectors = allocator.AllocateMiniFatChain(miniFat.Count);
+            allocator.AllocateFatAndDifatSectors(out List<int> fatSectors, out List<int> difatSectors);
             int[] fat = allocator.BuildFatArray();
 
-            // Step 3: Build DIFAT entries
-            int[] headerDifatEntries = DifatSerializer.ComputeHeaderDifatEntries(fatSectors);
-
-            // Step 4: Build header
-            int fatSectorCount = fatSectors.Count;
-            int difatSectorCount = difatSectors.Count;
-            int firstDifatSector = difatSectors.Count > 0 ? difatSectors[0] : SidConstants.ENDOFCHAIN;
-            int miniFatFirstSector = miniFatSectors.Count > 0 ? miniFatSectors[0] : SidConstants.ENDOFCHAIN;
-            int miniFatSectorCount = miniFatSectors.Count;
-
+            // Step 3: the header
             var header = new HeaderModel(
                 signature: HeaderModel.ExpectedSignature,
                 clsid: Guid.Empty,
@@ -91,454 +125,245 @@ namespace DRIT.Mail.Msg.Office.Compound.Write
                 miniSectorSizePower: 6,
                 reserved: new byte[6],
                 directorySectorCount: version == CompoundVersion.V4 ? dirSectorCount : 0,
-                fatSectorCount: fatSectorCount,
+                fatSectorCount: fatSectors.Count,
                 directoryFirstSector: dirFirstSector,
                 transactionSignature: 0,
                 miniStreamCutoff: SectorMath.MiniStreamCutoff,
-                miniFatFirstSector: miniFatFirstSector,
-                miniFatSectorCount: miniFatSectorCount,
-                difatFirstSector: firstDifatSector,
-                difatSectorCount: difatSectorCount,
-                headerFatEntries: headerDifatEntries);
+                miniFatFirstSector: miniFatSectors.Count > 0 ? miniFatSectors[0] : SidConstants.ENDOFCHAIN,
+                miniFatSectorCount: miniFatSectors.Count,
+                difatFirstSector: difatSectors.Count > 0 ? difatSectors[0] : SidConstants.ENDOFCHAIN,
+                difatSectorCount: difatSectors.Count,
+                headerFatEntries: DifatSerializer.ComputeHeaderDifatEntries(fatSectors));
 
-            // Step 5: Write everything to the output stream
-
-            // 5a: Write header
+            // Step 4: write everything
+            output.Position = 0;
             HeaderSerializer.Serialize(header, output);
 
-            // 5b: Write FAT sectors
-            for (int i = 0; i < fatSectorCount; i++)
+            // the FAT
+            int entriesPerFatSector = sectorSize / 4;
+            for (int i = 0; i < fatSectors.Count; i++)
             {
-                int fatSectorIndex = fatSectors[i];
-                long fatOffset = SectorMath.SectorOffset(fatSectorIndex, version);
-                output.Position = fatOffset;
-
-                int baseEntry = i * (sectorSize / 4);
-                for (int j = 0; j < sectorSize / 4; j++)
+                var sector = new byte[sectorSize];
+                for (int j = 0; j < entriesPerFatSector; j++)
                 {
-                    int fatIndex = baseEntry + j;
-                    int value = fatIndex < fat.Length ? fat[fatIndex] : SidConstants.FREESECT;
-                    output.WriteInt32Le(value);
+                    int index = i * entriesPerFatSector + j;
+                    PutInt32(sector, j * 4, index < fat.Length ? fat[index] : SidConstants.FREESECT);
                 }
+
+                WriteSector(output, version, fatSectors[i], sector, 0, sectorSize);
             }
 
-            // 5c: Write DIFAT sectors
-            if (difatSectors.Count > 0)
+            // the DIFAT
+            int entriesPerDifat = SectorMath.DifatEntriesPerSector(version);
+            int sourceIndex = SectorMath.HeaderFatEntryCount;
+            for (int d = 0; d < difatSectors.Count; d++)
             {
-                int entriesPerDifat = SectorMath.DifatEntriesPerSector(version);
-                int srcIndex = SectorMath.HeaderFatEntryCount;
+                var sector = new byte[sectorSize];
+                for (int j = 0; j < entriesPerDifat; j++)
+                    PutInt32(sector, j * 4, sourceIndex < fatSectors.Count ? fatSectors[sourceIndex++] : SidConstants.FREESECT);
+                PutInt32(sector, entriesPerDifat * 4, d < difatSectors.Count - 1 ? difatSectors[d + 1] : SidConstants.ENDOFCHAIN);
+                WriteSector(output, version, difatSectors[d], sector, 0, sectorSize);
+            }
 
-                for (int d = 0; d < difatSectors.Count; d++)
+            // the directory
+            var directory = new byte[dirSectorCount * sectorSize];
+            for (int i = 0; i < dirSectorCount * (sectorSize / 128); i++)
+            {
+                if (i < entries.Count)
                 {
-                    int difatSectorIndex = difatSectors[d];
-                    long difatOffset = SectorMath.SectorOffset(difatSectorIndex, version);
-                    output.Position = difatOffset;
-
-                    for (int j = 0; j < entriesPerDifat; j++)
+                    var entry = entries[i];
+                    int start;
+                    long size;
+                    if (entry.ObjectType == DirectoryEntryType.Root)
                     {
-                        int value = srcIndex < fatSectors.Count ? fatSectors[srcIndex++] : SidConstants.FREESECT;
-                        output.WriteInt32Le(value);
+                        start = miniStreamFirstSector;
+                        size = miniStreamBytes.Length;
                     }
-
-                    // Next DIFAT sector pointer
-                    int nextDifat = (d < difatSectors.Count - 1) ? difatSectors[d + 1] : SidConstants.ENDOFCHAIN;
-                    output.WriteInt32Le(nextDifat);
-                }
-            }
-
-            // 5d: Write directory sectors
-            int entriesPerDirSector = sectorSize / 128;
-            for (int s = 0; s < dirSectorCount; s++)
-            {
-                int dirSectorIndex = dirFirstSector + s;
-                long dirOffset = SectorMath.SectorOffset(dirSectorIndex, version);
-                output.Position = dirOffset;
-
-                for (int e = 0; e < entriesPerDirSector; e++)
-                {
-                    int entryIndex = s * entriesPerDirSector + e;
-                    if (entryIndex < model.DirectoryEntries.Count)
+                    else if (entry.ObjectType == DirectoryEntryType.Stream)
                     {
-                        var entry = model.DirectoryEntries[entryIndex];
-                        // Override starting sector with the actual allocated sector
-                        int actualStartSector = entry.StartingSector;
-                        if (entry.ObjectType == DirectoryEntryType.Stream && streamStartSectors.TryGetValue(entryIndex, out int allocatedSector))
-                            actualStartSector = allocatedSector;
-                        WriteDirectoryEntry(output, entry, actualStartSector);
+                        size = data[i].Length;
+                        start = size == 0 ? SidConstants.ENDOFCHAIN : (size < SectorMath.MiniStreamCutoff ? miniStart[i] : regularStart[i]);
                     }
                     else
-                        output.Write(new byte[128], 0, 128); // Unused entry
+                    {
+                        start = 0;
+                        size = 0;
+                    }
+
+                    PutDirectoryEntry(directory, i * 128, entry, start, size);
                 }
-            }
-
-            // 5e: Write mini stream
-            if (model.MiniStream != null && model.MiniStream.Length > 0)
-            {
-                long msOffset = SectorMath.SectorOffset(miniStreamFirstSector, version);
-                output.Position = msOffset;
-                output.Write(model.MiniStream, 0, model.MiniStream.Length);
-                // Pad to sector boundary
-                int padSize = sectorSize - (int)(model.MiniStream.Length % sectorSize);
-                if (padSize > 0 && padSize < sectorSize)
-                    output.Write(new byte[padSize], 0, padSize);
-            }
-
-            // 5f: Write Mini FAT sectors
-            for (int i = 0; i < miniFatSectors.Count; i++)
-            {
-                int mfSectorIndex = miniFatSectors[i];
-                long mfOffset = SectorMath.SectorOffset(mfSectorIndex, version);
-                output.Position = mfOffset;
-
-                int entriesPerSector = sectorSize / 4;
-                for (int j = 0; j < entriesPerSector; j++)
+                else
                 {
-                    int value = (model.MiniFat != null && j < model.MiniFat.Count)
-                        ? model.MiniFat[j]
-                        : SidConstants.FREESECT;
-                    output.WriteInt32Le(value);
+                    PutUnusedDirectoryEntry(directory, i * 128);
                 }
             }
 
-            // 5g: Write stream data sectors
-            foreach (var kvp in streamStartSectors)
-            {
-                int streamSid = kvp.Key;
-                int startSector = kvp.Value;
+            WriteChain(output, version, dirChain, directory);
+            if (miniStreamBytes.Length > 0)
+                WriteChain(output, version, miniStreamChain, miniStreamBytes);
 
-                byte[]? streamData;
-                if (!model.StreamData.TryGetValue(streamSid, out streamData) || streamData == null)
+            // the mini FAT
+            if (miniFatSectors.Count > 0)
+            {
+                var miniFatBytes = new byte[miniFatSectors.Count * sectorSize];
+                for (int j = 0; j < miniFatBytes.Length / 4; j++)
+                    PutInt32(miniFatBytes, j * 4, j < miniFat.Count ? miniFat[j] : SidConstants.FREESECT);
+                WriteChain(output, version, miniFatSectors, miniFatBytes);
+            }
+
+            // the streams that are not in the mini stream
+            for (int i = 0; i < entries.Count; i++)
+            {
+                if (chains[i] != null)
+                    WriteChain(output, version, chains[i], data[i]);
+            }
+
+            // the file is as long as its last sector
+            output.SetLength(((long)allocator.TotalSectors + 1) * sectorSize);
+        }
+
+        private static IReadOnlyList<DirectoryEntryModel> RebuildTrees(IReadOnlyList<DirectoryEntryModel> entries)
+        {
+            var result = entries.ToArray();
+            for (int i = 0; i < result.Length; i++)
+            {
+                if (!entries[i].IsStorage)
                     continue;
 
-                // Follow the FAT chain and write data
-                var chainResolver = new ChainResolver(fat, fat.Length);
-                var chain = chainResolver.TraverseChain(startSector);
+                var children = new List<int>();
+                CollectInOrder(entries, entries[i].Child, children);
 
-                int srcOffset = 0;
-                for (int s = 0; s < chain.Count && srcOffset < streamData.Length; s++)
+                // ordered by name (an entry that is before another one with the same name stays before it)
+                var ordered = children.Select((sid, position) => new { sid, position })
+                    .OrderBy(x => entries[x.sid].Name, NameComparer.Instance)
+                    .ThenBy(x => x.position)
+                    .Select(x => x.sid)
+                    .ToList();
+
+                int levels = 0;
+                while ((1L << (levels + 1)) <= ordered.Count)
+                    levels++;
+                bool perfect = ordered.Count == (1L << (levels + 1)) - 1;
+
+                int root = BuildTree(result, ordered, 0, ordered.Count - 1, 0, levels, perfect);
+                var storage = result[i];
+                result[i] = new DirectoryEntryModel(storage.Name, storage.NameSize, storage.ObjectType, storage.Color,
+                    storage.LeftSibling, storage.RightSibling, root, storage.Clsid, storage.StateBits, storage.CreationTime,
+                    storage.ModifiedTime, storage.StartingSector, storage.StreamSize);
+            }
+
+            return result;
+        }
+
+        private static int BuildTree(DirectoryEntryModel[] entries, List<int> sorted, int low, int high, int depth, int levels, bool perfect)
+        {
+            if (low > high)
+                return SidConstants.NOSTREAM;
+
+            int middle = (low + high) / 2;
+            int sid = sorted[middle];
+            int left = BuildTree(entries, sorted, low, middle - 1, depth + 1, levels, perfect);
+            int right = BuildTree(entries, sorted, middle + 1, high, depth + 1, levels, perfect);
+
+            var entry = entries[sid];
+            entries[sid] = new DirectoryEntryModel(entry.Name, entry.NameSize, entry.ObjectType,
+                !perfect && depth == levels ? NodeColor.Red : NodeColor.Black,
+                left, right, entry.Child, entry.Clsid, entry.StateBits, entry.CreationTime, entry.ModifiedTime,
+                entry.StartingSector, entry.StreamSize);
+            return sid;
+        }
+
+        /// <summary>The entries of a tree in order, without the free ones; an entry that is reached twice is taken once.</summary>
+        private static void CollectInOrder(IReadOnlyList<DirectoryEntryModel> entries, int start, List<int> result)
+        {
+            var visited = new HashSet<int>();
+            var stack = new Stack<int>();
+            int current = start;
+            while (true)
+            {
+                while (current >= 0 && current < entries.Count && visited.Add(current))
                 {
-                    long sectorOffset = SectorMath.SectorOffset(chain[s], version);
-                    output.Position = sectorOffset;
-
-                    int bytesToWrite = Math.Min(sectorSize, streamData.Length - srcOffset);
-                    output.Write(streamData, srcOffset, bytesToWrite);
-
-                    // Pad to sector boundary
-                    if (bytesToWrite < sectorSize)
-                        output.Write(new byte[sectorSize - bytesToWrite], 0, sectorSize - bytesToWrite);
-
-                    srcOffset += bytesToWrite;
+                    stack.Push(current);
+                    current = entries[current].LeftSibling;
                 }
+
+                if (stack.Count == 0)
+                    break;
+
+                int node = stack.Pop();
+                if (!entries[node].IsUnused)
+                    result.Add(node);
+                current = entries[node].RightSibling;
             }
         }
 
-        /// <summary>
-        /// Updates an existing compound file in-place.
-        /// Reads the existing file, applies model changes, and rewrites all structures
-        /// while preserving the file size and reusing free sectors where possible.
-        /// </summary>
-        internal void Update(CompoundFileModel model, Stream output)
+        private static void ValidateNames(IReadOnlyList<DirectoryEntryModel> entries)
         {
-            if (model == null)
-                throw new ArgumentNullException(nameof(model));
-            if (output == null)
-                throw new ArgumentNullException(nameof(output));
-
-            CompoundVersion version = model.Header.Version;
-            int sectorSize = model.Header.SectorSize;
-
-            // Step 1: Read the existing FAT and directory entries from the stream
-            long originalLength = output.Length;
-            output.Position = 0;
-            var headerParser = new HeaderParser(output);
-            HeaderModel existingHeader = headerParser.Parse();
-
-            // Read existing FAT
-            var fatReader = new FatReader(output, existingHeader);
-            int[] existingFat = fatReader.ReadFat();
-
-            // Read existing directory entries
-            var dirReader = new DirectoryEntryReader(output, existingHeader, existingFat);
-            var existingEntries = dirReader.ReadDirectoryEntries();
-
-            // Calculate total existing sectors
-            int existingTotalSectors = (int)((originalLength - 512) / sectorSize);
-
-            // Step 2: Initialize allocator in update mode
-            var allocator = new SectorAllocator(version);
-            allocator.LoadFromFat(existingFat, existingTotalSectors);
-
-            // Step 3: Free old stream chains using the EXISTING directory entries
-            var streamStartSectors = new Dictionary<int, int>();
-            foreach (var existingEntry in existingEntries)
+            foreach (var entry in entries)
             {
-                if (existingEntry.ObjectType == DirectoryEntryType.Stream &&
-                    existingEntry.StartingSector != SidConstants.NOSTREAM &&
-                    existingEntry.StreamSize > 0)
-                {
-                    allocator.FreeChain(existingEntry.StartingSector);
-                }
-            }
-
-            // Allocate new chains for the model's stream entries
-            for (int i = 0; i < model.DirectoryEntries.Count; i++)
-            {
-                var entry = model.DirectoryEntries[i];
-                if (entry.ObjectType == DirectoryEntryType.Stream && entry.StreamSize > 0)
-                {
-                    int startSector = allocator.AllocateChain(entry.StreamSize, out _);
-                    streamStartSectors[i] = startSector;
-                }
-            }
-
-            // Free old directory chain
-            if (existingHeader.DirectoryFirstSector != SidConstants.ENDOFCHAIN &&
-                existingHeader.DirectoryFirstSector != SidConstants.FREESECT)
-            {
-                allocator.FreeChain(existingHeader.DirectoryFirstSector);
-            }
-
-            // Free old mini stream chain
-            if (model.DirectoryEntries.Count > 0)
-            {
-                var rootEntry = model.DirectoryEntries[0];
-                if (rootEntry.IsRoot && rootEntry.StartingSector != SidConstants.NOSTREAM)
-                    allocator.FreeChain(rootEntry.StartingSector);
-            }
-
-            // Free old Mini FAT chain
-            if (existingHeader.MiniFatFirstSector != SidConstants.ENDOFCHAIN &&
-                existingHeader.MiniFatFirstSector != SidConstants.FREESECT)
-            {
-                allocator.FreeChain(existingHeader.MiniFatFirstSector);
-            }
-
-            // Free old DIFAT chain
-            if (existingHeader.DifatFirstSector != SidConstants.ENDOFCHAIN &&
-                existingHeader.DifatFirstSector != SidConstants.FREESECT)
-            {
-                allocator.FreeChain(existingHeader.DifatFirstSector);
-            }
-
-            // Step 4: Allocate new structures
-            int dirSectorCount;
-            int dirFirstSector = allocator.AllocateDirectorySectors(
-                model.DirectoryEntries.Count, out dirSectorCount);
-
-            long miniStreamSize = model.MiniStream?.Length ?? 0;
-            int miniStreamFirstSector = allocator.AllocateMiniStream(miniStreamSize, out _);
-
-            var miniFatSectors = allocator.AllocateMiniFatSectors((int)miniStreamSize);
-            var fatSectors = allocator.AllocateFatSectors();
-            var difatSectors = allocator.AllocateDifatSectors(fatSectors);
-
-            // Step 5: Build the final FAT array
-            int[] fat = allocator.BuildFatArray();
-
-            // Step 6: Build DIFAT entries
-            int[] headerDifatEntries = DifatSerializer.ComputeHeaderDifatEntries(fatSectors);
-
-            // Step 7: Build header
-            int fatSectorCount = fatSectors.Count;
-            int difatSectorCount = difatSectors.Count;
-            int firstDifatSector = difatSectors.Count > 0 ? difatSectors[0] : SidConstants.ENDOFCHAIN;
-            int miniFatFirstSector = miniFatSectors.Count > 0 ? miniFatSectors[0] : SidConstants.ENDOFCHAIN;
-            int miniFatSectorCount = miniFatSectors.Count;
-
-            var header = new HeaderModel(
-                signature: HeaderModel.ExpectedSignature,
-                clsid: Guid.Empty,
-                minorVersion: 0x003E,
-                version: version,
-                byteOrder: 0xFFFE,
-                sectorSizePower: (ushort)(version == CompoundVersion.V4 ? 12 : 9),
-                miniSectorSizePower: 6,
-                reserved: new byte[6],
-                directorySectorCount: version == CompoundVersion.V4 ? dirSectorCount : 0,
-                fatSectorCount: fatSectorCount,
-                directoryFirstSector: dirFirstSector,
-                transactionSignature: existingHeader.TransactionSignature + 1,
-                miniStreamCutoff: SectorMath.MiniStreamCutoff,
-                miniFatFirstSector: miniFatFirstSector,
-                miniFatSectorCount: miniFatSectorCount,
-                difatFirstSector: firstDifatSector,
-                difatSectorCount: difatSectorCount,
-                headerFatEntries: headerDifatEntries);
-
-            // Step 8: Write everything to the output stream
-            output.Position = 0;
-
-            // 8a: Write header
-            HeaderSerializer.Serialize(header, output);
-
-            // 8b: Write FAT sectors
-            for (int i = 0; i < fatSectorCount; i++)
-            {
-                int fatSectorIndex = fatSectors[i];
-                long fatOffset = SectorMath.SectorOffset(fatSectorIndex, version);
-                output.Position = fatOffset;
-
-                int baseEntry = i * (sectorSize / 4);
-                for (int j = 0; j < sectorSize / 4; j++)
-                {
-                    int fatIndex = baseEntry + j;
-                    int value = fatIndex < fat.Length ? fat[fatIndex] : SidConstants.FREESECT;
-                    output.WriteInt32Le(value);
-                }
-            }
-
-            // 8c: Write DIFAT sectors
-            if (difatSectors.Count > 0)
-            {
-                int entriesPerDifat = SectorMath.DifatEntriesPerSector(version);
-                int srcIndex = SectorMath.HeaderFatEntryCount;
-
-                for (int d = 0; d < difatSectors.Count; d++)
-                {
-                    int difatSectorIndex = difatSectors[d];
-                    long difatOffset = SectorMath.SectorOffset(difatSectorIndex, version);
-                    output.Position = difatOffset;
-
-                    for (int j = 0; j < entriesPerDifat; j++)
-                    {
-                        int value = srcIndex < fatSectors.Count ? fatSectors[srcIndex++] : SidConstants.FREESECT;
-                        output.WriteInt32Le(value);
-                    }
-
-                    int nextDifat = (d < difatSectors.Count - 1) ? difatSectors[d + 1] : SidConstants.ENDOFCHAIN;
-                    output.WriteInt32Le(nextDifat);
-                }
-            }
-
-            // 8d: Write directory sectors
-            int entriesPerDirSector = sectorSize / 128;
-            for (int s = 0; s < dirSectorCount; s++)
-            {
-                int dirSectorIndex = dirFirstSector + s;
-                long dirOffset = SectorMath.SectorOffset(dirSectorIndex, version);
-                output.Position = dirOffset;
-
-                for (int e = 0; e < entriesPerDirSector; e++)
-                {
-                    int entryIndex = s * entriesPerDirSector + e;
-                    if (entryIndex < model.DirectoryEntries.Count)
-                    {
-                        var entry = model.DirectoryEntries[entryIndex];
-                        int actualStartSector = entry.StartingSector;
-                        if (entry.ObjectType == DirectoryEntryType.Stream && streamStartSectors.TryGetValue(entryIndex, out int allocatedSector))
-                            actualStartSector = allocatedSector;
-                        WriteDirectoryEntry(output, entry, actualStartSector);
-                    }
-                    else
-                        output.Write(new byte[128], 0, 128);
-                }
-            }
-
-            // 8e: Write mini stream
-            if (model.MiniStream != null && model.MiniStream.Length > 0)
-            {
-                long msOffset = SectorMath.SectorOffset(miniStreamFirstSector, version);
-                output.Position = msOffset;
-                output.Write(model.MiniStream, 0, model.MiniStream.Length);
-                int padSize = sectorSize - (int)(model.MiniStream.Length % sectorSize);
-                if (padSize > 0 && padSize < sectorSize)
-                    output.Write(new byte[padSize], 0, padSize);
-            }
-
-            // 8f: Write Mini FAT sectors
-            for (int i = 0; i < miniFatSectors.Count; i++)
-            {
-                int mfSectorIndex = miniFatSectors[i];
-                long mfOffset = SectorMath.SectorOffset(mfSectorIndex, version);
-                output.Position = mfOffset;
-
-                int entriesPerSector = sectorSize / 4;
-                for (int j = 0; j < entriesPerSector; j++)
-                {
-                    int value = (model.MiniFat != null && j < model.MiniFat.Count)
-                        ? model.MiniFat[j]
-                        : SidConstants.FREESECT;
-                    output.WriteInt32Le(value);
-                }
-            }
-
-            // 8g: Write stream data sectors
-            foreach (var kvp in streamStartSectors)
-            {
-                int streamSid = kvp.Key;
-                int startSector = kvp.Value;
-
-                byte[]? streamData;
-                if (!model.StreamData.TryGetValue(streamSid, out streamData) || streamData == null)
-                    continue;
-
-                var chainResolver = new ChainResolver(fat, fat.Length);
-                var chain = chainResolver.TraverseChain(startSector);
-
-                int srcOffset = 0;
-                for (int s = 0; s < chain.Count && srcOffset < streamData.Length; s++)
-                {
-                    long sectorOffset = SectorMath.SectorOffset(chain[s], version);
-                    output.Position = sectorOffset;
-
-                    int bytesToWrite = Math.Min(sectorSize, streamData.Length - srcOffset);
-                    output.Write(streamData, srcOffset, bytesToWrite);
-
-                    if (bytesToWrite < sectorSize)
-                        output.Write(new byte[sectorSize - bytesToWrite], 0, sectorSize - bytesToWrite);
-
-                    srcOffset += bytesToWrite;
-                }
-            }
-
-            // Step 9: Trim or extend the output stream to match the new total sector count
-            long newLength = 512L + (long)allocator.TotalSectors * sectorSize;
-            if (newLength < originalLength)
-            {
-                // Zero-fill freed trailing space for security (optional zeroing policy)
-                output.SetLength(newLength);
-            }
-            else if (newLength > originalLength)
-            {
-                output.SetLength(newLength);
+                if (entry.ObjectType != DirectoryEntryType.Unused && entry.Name.Length > MaximumNameLength)
+                    throw new CompoundException(
+                        CompoundErrorCode.InvalidName,
+                        "The name of an entry can have 31 characters at most: '" + entry.Name + "' has " + entry.Name.Length + ".");
             }
         }
 
-        private static void WriteDirectoryEntry(Stream output, DirectoryEntryModel entry, int? overrideStartingSector = null)
+        private static void WriteChain(Stream output, CompoundVersion version, List<int> chain, byte[] data)
         {
-            byte[] data = new byte[128];
+            int sectorSize = SectorMath.GetSectorSize(version);
+            for (int i = 0; i < chain.Count; i++)
+            {
+                int offset = i * sectorSize;
+                int length = Math.Max(0, Math.Min(sectorSize, data.Length - offset));
+                WriteSector(output, version, chain[i], data, offset, length);
+            }
+        }
 
-            // Name (UTF-16LE, null-terminated)
+        /// <summary>Writes a sector: the bytes, then zeros up to the size of the sector.</summary>
+        private static void WriteSector(Stream output, CompoundVersion version, int sectorIndex, byte[] data, int offset, int length)
+        {
+            int sectorSize = SectorMath.GetSectorSize(version);
+            output.Position = SectorMath.SectorOffset(sectorIndex, version);
+            if (length > 0)
+                output.Write(data, offset, length);
+            if (length < sectorSize)
+                output.Write(new byte[sectorSize - length], 0, sectorSize - length);
+        }
+
+        private static void PutDirectoryEntry(byte[] buffer, int offset, DirectoryEntryModel entry, int startingSector, long streamSize)
+        {
+            // Name (UTF-16LE, null-terminated); the size counts the terminator
             if (!string.IsNullOrEmpty(entry.Name))
             {
-                byte[] nameBytes = Encoding.Unicode.GetBytes(entry.Name + "\0");
-                int nameLen = Math.Min(nameBytes.Length, 64);
-                Buffer.BlockCopy(nameBytes, 0, data, 0, nameLen);
-                data[64] = (byte)(nameLen & 0xFF);
-                data[65] = (byte)((nameLen >> 8) & 0xFF);
+                byte[] nameBytes = Encoding.Unicode.GetBytes(entry.Name);
+                Buffer.BlockCopy(nameBytes, 0, buffer, offset, nameBytes.Length);
+                int nameSize = nameBytes.Length + 2;
+                buffer[offset + 64] = (byte)(nameSize & 0xFF);
+                buffer[offset + 65] = (byte)((nameSize >> 8) & 0xFF);
             }
 
-            data[66] = (byte)entry.ObjectType;
-            data[67] = (byte)entry.Color;
-
-            WriteInt32Le(data, 68, entry.LeftSibling);
-            WriteInt32Le(data, 72, entry.RightSibling);
-            WriteInt32Le(data, 76, entry.Child);
-
-            // CLSID (16 bytes at offset 80)
-            byte[] clsidBytes = entry.Clsid.ToByteArray();
-            Buffer.BlockCopy(clsidBytes, 0, data, 80, 16);
-
-            WriteInt32Le(data, 96, (int)entry.StateBits);
-            WriteInt64Le(data, 100, entry.CreationTime);
-            WriteInt64Le(data, 108, entry.ModifiedTime);
-            WriteInt32Le(data, 116, overrideStartingSector ?? entry.StartingSector);
-            WriteInt64Le(data, 120, entry.StreamSize);
-
-            output.Write(data, 0, 128);
+            buffer[offset + 66] = (byte)entry.ObjectType;
+            buffer[offset + 67] = (byte)entry.Color;
+            PutInt32(buffer, offset + 68, entry.LeftSibling);
+            PutInt32(buffer, offset + 72, entry.RightSibling);
+            PutInt32(buffer, offset + 76, entry.Child);
+            Buffer.BlockCopy(entry.Clsid.ToByteArray(), 0, buffer, offset + 80, 16);
+            PutInt32(buffer, offset + 96, (int)entry.StateBits);
+            PutInt64(buffer, offset + 100, entry.CreationTime);
+            PutInt64(buffer, offset + 108, entry.ModifiedTime);
+            PutInt32(buffer, offset + 116, startingSector);
+            PutInt64(buffer, offset + 120, streamSize);
         }
 
-        private static void WriteInt32Le(byte[] data, int offset, int value)
+        private static void PutUnusedDirectoryEntry(byte[] buffer, int offset)
+        {
+            // A free entry: everything zero, but no siblings and no child (MS-CFB 2.6.3).
+            PutInt32(buffer, offset + 68, SidConstants.NOSTREAM);
+            PutInt32(buffer, offset + 72, SidConstants.NOSTREAM);
+            PutInt32(buffer, offset + 76, SidConstants.NOSTREAM);
+        }
+
+        private static void PutInt32(byte[] data, int offset, int value)
         {
             data[offset] = (byte)(value & 0xFF);
             data[offset + 1] = (byte)((value >> 8) & 0xFF);
@@ -546,10 +371,10 @@ namespace DRIT.Mail.Msg.Office.Compound.Write
             data[offset + 3] = (byte)((value >> 24) & 0xFF);
         }
 
-        private static void WriteInt64Le(byte[] data, int offset, long value)
+        private static void PutInt64(byte[] data, int offset, long value)
         {
-            WriteInt32Le(data, offset, (int)(value & 0xFFFFFFFF));
-            WriteInt32Le(data, offset + 4, (int)((value >> 32) & 0xFFFFFFFF));
+            PutInt32(data, offset, (int)(value & 0xFFFFFFFF));
+            PutInt32(data, offset + 4, (int)((value >> 32) & 0xFFFFFFFF));
         }
     }
 }

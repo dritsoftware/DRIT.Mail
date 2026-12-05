@@ -5,7 +5,7 @@ namespace DRIT.Mail.Mapi
     using DRIT.Mail.Mapi.Property;
 
     /// <summary>
-    /// Represents the MapiRecipient class.
+    /// Provides mapi recipient functionality.
     /// </summary>
     public class MapiRecipient : AbstractMapiItem, IMapiRecipient
     {
@@ -21,6 +21,7 @@ namespace DRIT.Mail.Mapi
         /// <summary>
         /// Initializes a new instance of the <see cref="MapiRecipient"/> class.
         /// </summary>
+        /// <param name="readerWriter">The reader writer used by the operation.</param>
         internal MapiRecipient(AbstractMapiPropertyReaderWriter readerWriter)
             : base(readerWriter)
         {
@@ -29,13 +30,65 @@ namespace DRIT.Mail.Mapi
         /// <summary>
         /// Copies property values from the specified source.
         /// </summary>
+        /// <param name="item">The item to process.</param>
         public void From(IMapiRecipient item)
         {
-            this.MapiPropertyWriter.From(((AbstractReadOnlyMapiItem)item).MapiPropertyReader);
+            this.MapiPropertyWriter.From(GetPropertyReader(item));
         }
 
         /// <summary>
-        /// The AddressType method.
+        ///     Returns the source of the property values of any recipient implementation.
+        /// </summary>
+        /// <remarks>
+        ///     A recipient is not always a <see cref="MapiRecipient"/>: the recipient table of a PST file hands out
+        ///     table rows, which implement the interface but are not MAPI items, and a caller can implement it too.
+        ///     Casting to the item class made every copy from such a recipient fail with an
+        ///     <see cref="InvalidCastException"/>.
+        /// </remarks>
+        internal static IMapiPropertyReader GetPropertyReader(IMapiRecipient recipient)
+        {
+            if (recipient == null)
+            {
+                throw new ArgumentNullException(nameof(recipient));
+            }
+
+            var item = recipient as AbstractReadOnlyMapiItem;
+            if (item != null)
+            {
+                return item.MapiPropertyReader;
+            }
+
+            var reader = recipient as IMapiPropertyReader;
+            if (reader != null)
+            {
+                return reader;
+            }
+
+            // An implementation from outside the library offers its values only through the interface.
+            var copy = new MapiRecipient();
+            if (recipient.AddressType != null) copy.AddressType = recipient.AddressType;
+            if (recipient.DisplayName != null) copy.DisplayName = recipient.DisplayName;
+            if (recipient.DisplayType.HasValue) copy.DisplayType = recipient.DisplayType;
+            if (recipient.EmailAddress != null) copy.EmailAddress = recipient.EmailAddress;
+            if (recipient.EntryID != null) copy.EntryID = recipient.EntryID;
+            if (recipient.ObjectType.HasValue) copy.ObjectType = recipient.ObjectType;
+            if (recipient.RecipientType.HasValue) copy.RecipientType = recipient.RecipientType;
+            if (recipient.Responsibility.HasValue) copy.Responsibility = recipient.Responsibility;
+            if (recipient.SearchKey != null) copy.SearchKey = recipient.SearchKey;
+            if (recipient.SendRichInfo.HasValue) copy.SendRichInfo = recipient.SendRichInfo;
+            if (recipient.ResponseRequested.HasValue) copy.ResponseRequested = recipient.ResponseRequested;
+            if (recipient.ResponseStatus.HasValue) copy.ResponseStatus = recipient.ResponseStatus;
+            if (recipient.RecipientFlags.HasValue) copy.RecipientFlags = recipient.RecipientFlags;
+            if (recipient.RecipientTrackStatus.HasValue) copy.RecipientTrackStatus = recipient.RecipientTrackStatus;
+            if (recipient.RecipientTrackStatusTime.HasValue) copy.RecipientTrackStatusTime = recipient.RecipientTrackStatusTime;
+            if (recipient.RecipientProposed.HasValue) copy.RecipientProposed = recipient.RecipientProposed;
+            if (recipient.RecipientProposedStartTime.HasValue) copy.RecipientProposedStartTime = recipient.RecipientProposedStartTime;
+            if (recipient.RecipientProposedEndTime.HasValue) copy.RecipientProposedEndTime = recipient.RecipientProposedEndTime;
+            return copy.MapiPropertyReader;
+        }
+
+        /// <summary>
+        /// Gets or sets the address type value.
         /// </summary>
         public string AddressType
         {
@@ -83,7 +136,7 @@ namespace DRIT.Mail.Mapi
         }
 
         /// <summary>
-        /// The EmailAddress method.
+        /// Gets or sets the email address value.
         /// </summary>
         public string EmailAddress
         {
@@ -241,7 +294,7 @@ namespace DRIT.Mail.Mapi
         }
 
         /// <summary>
-        /// The SevenBitDisplayName method.
+        /// Gets or sets the seven bit display name value.
         /// </summary>
         public string SevenBitDisplayName
         {

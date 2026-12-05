@@ -15,6 +15,8 @@ namespace DRIT.Mail.Msg.Office.Compound.Write
         /// Writes the header to the stream at the current position.
         /// For v4, pads the remaining sector space with zeros.
         /// </summary>
+        /// <param name="header">Specifies the header value.</param>
+        /// <param name="stream">The stream used to read or write the data.</param>
         internal static void Serialize(HeaderModel header, Stream stream)
         {
             if (header == null)

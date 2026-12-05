@@ -7,7 +7,7 @@ X-Unsent: 1
 Subject: Message collection example
 MIME-Version: 1.0
 
-Hi! This message was created and saved with GemBox.Email.NET component.
+Hi! This message was created and saved with Sample mail component.
 
 From sender2@example.com Thu Feb 22 17:39:32 +0000 2018
 Content-Type: multipart/alternative; boundary="ng,xMz,TNEbk3hi"
@@ -23,14 +23,14 @@ MIME-Version: 1.0
 Content-Type: text/plain
 Content-Transfer-Encoding: quoted-printable
 
-Hi! This is the second message that was created and saved with GemBox.Email =
+Hi! This is the second message that was created and saved with Sample mail =
 .NET component
 --ng,xMz,TNEbk3hi
 Content-Type: text/html; charset=utf-8
 Content-Transfer-Encoding: quoted-printable
 
 <html><body><p>Hi!<br/><br/>This is the second message that was created and =
-saved with <b>GemBox.Email .NET component</b>.<br/>More info can be found at=
- <a href=3D"http://www.gemboxsoftware.com/">GemBox Software website</a>.<br/=
-><br/>Regards,<br/>GemBox</p></body></html>
+saved with <b>Sample mail component</b>.<br/>More info can be found at=
+ <a href=3D"https://example.com/">Sample website</a>.<br/=
+><br/>Regards,<br/>Sample component</p></body></html>
 --ng,xMz,TNEbk3hi--

@@ -5,7 +5,7 @@
     using DRIT.Mail.Mapi;
 
     /// <summary>
-    /// Represents the Folder class.
+    /// Provides folder functionality.
     /// </summary>
     public class Folder
     {
@@ -14,6 +14,7 @@
         /// <summary>
         /// Initializes a new instance of the <see cref="Folder"/> class.
         /// </summary>
+        /// <param name="mapiFolder">The mapi folder used by the operation.</param>
         public Folder(MapiFolder mapiFolder)
         {
             this._mapiFolder = mapiFolder;
@@ -28,7 +29,7 @@
         private Folder parentFolder;
 
         /// <summary>
-        /// The AssociateContentCount method.
+        /// Gets or sets the associate content count value.
         /// </summary>
         public int? AssociateContentCount
         {
@@ -44,7 +45,7 @@
         }
 
         /// <summary>
-        /// The Comment method.
+        /// Gets or sets the comment value.
         /// </summary>
         public string Comment
         {
@@ -60,7 +61,7 @@
         }
 
         /// <summary>
-        /// The Hidden method.
+        /// Gets or sets the hidden value.
         /// </summary>
         public bool? Hidden
         {
@@ -76,7 +77,7 @@
         }
 
         /// <summary>
-        /// The Class method.
+        /// Gets or sets the class value.
         /// </summary>
         public Class? Class
         {
@@ -92,7 +93,7 @@
         }
 
         /// <summary>
-        /// The ContainerClass method.
+        /// Gets or sets the container class value.
         /// </summary>
         public string ContainerClass
         {
@@ -108,7 +109,7 @@
         }
 
         /// <summary>
-        /// The ContentCount method.
+        /// Gets or sets the content count value.
         /// </summary>
         public int? ContentCount
         {
@@ -124,7 +125,7 @@
         }
 
         /// <summary>
-        /// The ContentUnreadCount method.
+        /// Gets or sets the content unread count value.
         /// </summary>
         public int? ContentUnreadCount
         {
@@ -140,7 +141,7 @@
         }
 
         /// <summary>
-        /// The DeletedCountTotal method.
+        /// Gets or sets the deleted count total value.
         /// </summary>
         public int? DeletedCountTotal
         {
@@ -156,7 +157,7 @@
         }
 
         /// <summary>
-        /// The DisplayName method.
+        /// Gets or sets the display name value.
         /// </summary>
         public string DisplayName
         {
@@ -172,7 +173,7 @@
         }
 
         /// <summary>
-        /// The FolderId method.
+        /// Gets or sets the folder id value.
         /// </summary>
         public long? FolderId
         {
@@ -188,7 +189,7 @@
         }
 
         /// <summary>
-        /// The HasSubfolders method.
+        /// Gets a value indicating whether this object has subfolders.
         /// </summary>
         public bool? HasSubfolders
         {
@@ -204,7 +205,7 @@
         }
 
         /// <summary>
-        /// The Type method.
+        /// Gets or sets the type value.
         /// </summary>
         public FolderType? Type
         {
@@ -231,8 +232,9 @@
         }
 
         /// <summary>
-        /// The AddSubFolder method.
+        /// Adds the sub folder.
         /// </summary>
+        /// <param name="folder">The folder to process.</param>
         public virtual void AddSubFolder(Folder folder)
         {
             this._subFolders.Add(folder);
@@ -241,7 +243,7 @@
         }
 
         /// <summary>
-        /// The ParentFolder method.
+        /// Gets or sets the parent folder value.
         /// </summary>
         public Folder ParentFolder
         {

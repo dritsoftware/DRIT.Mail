@@ -21,6 +21,7 @@
         /// <summary>
         ///     Initializes a new instance of the <see cref="MboxWriter"/> class.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         public MboxWriter(Stream stream)
             : this(stream, false)
         {
@@ -29,6 +30,8 @@
         /// <summary>
         ///     Initializes a new instance of the <see cref="MboxWriter"/> class.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
+        /// <param name="leaveOpen">The leave open used by the operation.</param>
         public MboxWriter(Stream stream, bool leaveOpen)
         {
             this.stream = stream ?? throw new ArgumentNullException(nameof(stream));
@@ -53,7 +56,7 @@
 
             MboxFromLine effectiveFromLine = fromLine ?? DeriveFromLine(message);
 
-            byte[] fromLineBytes = Encoding.GetEncoding("ISO-8859-1").GetBytes(effectiveFromLine.ToCanonicalString());
+            byte[] fromLineBytes = TextEncodings.Get("ISO-8859-1").GetBytes(effectiveFromLine.ToCanonicalString());
             this.stream.Write(fromLineBytes, 0, fromLineBytes.Length);
             this.stream.Write(CrLf, 0, CrLf.Length);
 
@@ -92,7 +95,7 @@
         }
 
         /// <summary>
-        /// The Dispose method.
+        /// Processes the dispose data.
         /// </summary>
         public void Dispose()
         {
@@ -109,7 +112,7 @@
             return new MboxFromLine(sender, timestamp, "From " + sender);
         }
 
-        private static string DeriveEnvelopeSender(MimeMessage message)
+        internal static string DeriveEnvelopeSender(MimeMessage message)
         {
             string? returnPath = message.Headers.GetValue("Return-Path");
             if (!string.IsNullOrEmpty(returnPath))

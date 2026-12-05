@@ -86,7 +86,7 @@ namespace DRIT.Mail.Pst.Folders
         }
 
         /// <summary>
-        ///   Gets or sets the LTP Row ID.  
+        ///   Gets or sets the ltp row id value.
         /// </summary>
         public int? LtpRowId
         {
@@ -229,15 +229,48 @@ namespace DRIT.Mail.Pst.Folders
             }
         }
 
+        /// <summary>
+        ///     Sets the values of the columns the table has. Tables of files written by other versions of Outlook, or
+        ///     repaired by a tool, do not have every column.
+        /// </summary>
         public void From(MapiFolder mapiFolder)
         {
-            this.ContainerClass = mapiFolder.ContainerClass;
-            this.DisplayName = mapiFolder.DisplayName;
-            this.ContentCount = mapiFolder.ContentCount;
-            this.ContentUnreadCount = mapiFolder.ContentUnreadCount;
-            this.PstHiddenCount = mapiFolder.GetNullableInteger32((ushort)PstPropertyTag.PidTagPstHiddenCount);
-            this.PstHiddenUnread = mapiFolder.GetNullableInteger32((ushort)PstPropertyTag.PidTagPstHiddenUnread);
-            this.Subfolders = mapiFolder.Subfolders;
+            var columns = new System.Collections.Generic.HashSet<ushort>(this.GetPropertyIds());
+
+            if (columns.Contains(Constants.PidTagContainerClass))
+            {
+                this.ContainerClass = mapiFolder.ContainerClass;
+            }
+
+            if (columns.Contains(Constants.PidTagDisplayName))
+            {
+                this.DisplayName = mapiFolder.DisplayName;
+            }
+
+            if (columns.Contains(Constants.PidTagContentCount))
+            {
+                this.ContentCount = mapiFolder.ContentCount;
+            }
+
+            if (columns.Contains(Constants.PidTagContentUnreadCount))
+            {
+                this.ContentUnreadCount = mapiFolder.ContentUnreadCount;
+            }
+
+            if (columns.Contains((ushort)PstPropertyTag.PidTagPstHiddenCount))
+            {
+                this.PstHiddenCount = mapiFolder.GetNullableInteger32((ushort)PstPropertyTag.PidTagPstHiddenCount);
+            }
+
+            if (columns.Contains((ushort)PstPropertyTag.PidTagPstHiddenUnread))
+            {
+                this.PstHiddenUnread = mapiFolder.GetNullableInteger32((ushort)PstPropertyTag.PidTagPstHiddenUnread);
+            }
+
+            if (columns.Contains(Constants.PidTagSubfolders))
+            {
+                this.Subfolders = mapiFolder.Subfolders;
+            }
         }
     }
 }

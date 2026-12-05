@@ -26,7 +26,7 @@ namespace DRIT.Mail.Mapi.API.Messages
         {
             get
             {
-                return (_mapiMessage.NativeBody & (uint)BodyFormatValues.Undefined) != 0;
+                return this.Is(BodyFormatValues.Undefined);
             }
 
             internal set
@@ -42,7 +42,7 @@ namespace DRIT.Mail.Mapi.API.Messages
         {
             get
             {
-                return (_mapiMessage.NativeBody & (uint)BodyFormatValues.PlainText) != 0;
+                return this.Is(BodyFormatValues.PlainText);
             }
 
             internal set
@@ -58,7 +58,7 @@ namespace DRIT.Mail.Mapi.API.Messages
         {
             get
             {
-                return (_mapiMessage.NativeBody & (uint)BodyFormatValues.RichTextFormat) != 0;
+                return this.Is(BodyFormatValues.RichTextFormat);
             }
 
             internal set
@@ -74,7 +74,7 @@ namespace DRIT.Mail.Mapi.API.Messages
         {
             get
             {
-                return (_mapiMessage.NativeBody & (uint)BodyFormatValues.Html) != 0;
+                return this.Is(BodyFormatValues.Html);
             }
 
             internal set
@@ -90,7 +90,7 @@ namespace DRIT.Mail.Mapi.API.Messages
         {
             get
             {
-                return (_mapiMessage.NativeBody & (uint)BodyFormatValues.ClearSigned) != 0;
+                return this.Is(BodyFormatValues.ClearSigned);
             }
 
             internal set
@@ -99,15 +99,27 @@ namespace DRIT.Mail.Mapi.API.Messages
             }
         }
 
-        private void SetNativeBodyValue(bool value, BodyFormatValues flag)
+        // PidTagNativeBody is one value of an enumeration (0 undefined, 1 plain text, 2 RTF, 3 HTML, 4 clear-signed), not a set of flags.
+        private bool Is(BodyFormatValues format)
+        {
+            var value = _mapiMessage.NativeBody;
+            if (format == BodyFormatValues.Undefined)
+            {
+                return !value.HasValue || value.Value == (int)BodyFormatValues.Undefined;
+            }
+
+            return value.HasValue && value.Value == (int)format;
+        }
+
+        private void SetNativeBodyValue(bool value, BodyFormatValues format)
         {
             if (value)
             {
-                _mapiMessage.NativeBody |= (int)flag;
+                _mapiMessage.NativeBody = (int)format;
             }
-            else
+            else if (this.Is(format))
             {
-                _mapiMessage.NativeBody &= ~(int)flag;
+                _mapiMessage.NativeBody = (int)BodyFormatValues.Undefined;
             }
         }
     }

@@ -4,7 +4,7 @@ namespace DRIT.Mail.Mapi.Structures.OXOCNTC
     using System.IO;
 
     /// <summary>
-    /// Represents the BusinessCardDisplayDefinition structure.
+    /// Represents business card display definition data.
     /// </summary>
     internal struct BusinessCardDisplayDefinition
     {
@@ -97,6 +97,7 @@ namespace DRIT.Mail.Mapi.Structures.OXOCNTC
         /// <summary>
         /// Reads values from the underlying storage.
         /// </summary>
+        /// <param name="reader">Specifies the reader value.</param>
         public void Read(BinaryReader reader)
         {
             this.MajorVersion = reader.ReadByte();

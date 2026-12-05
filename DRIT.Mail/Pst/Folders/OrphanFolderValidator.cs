@@ -10,7 +10,7 @@ using DRIT.Mail.Pst.Validation;
 namespace DRIT.Mail.Pst.Folders
 {
     /// <summary>
-    /// Represents the OrphanItemValidator class.
+    /// Provides orphan item validator functionality.
     /// </summary>
     internal class OrphanItemValidator
     {
@@ -24,6 +24,7 @@ namespace DRIT.Mail.Pst.Folders
         /// <summary>
         /// Initializes a new instance of the <see cref="OrphanItemValidator"/> class.
         /// </summary>
+        /// <param name="file">The file or path to process.</param>
         public OrphanItemValidator(AbstractPstFile file)
         {
             this._file = file;
@@ -33,7 +34,7 @@ namespace DRIT.Mail.Pst.Folders
         }
 
         /// <summary>
-        /// The Validate method.
+        /// Processes the validate data.
         /// </summary>
         public void Validate()
         {

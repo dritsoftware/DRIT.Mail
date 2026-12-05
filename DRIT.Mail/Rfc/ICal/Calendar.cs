@@ -91,6 +91,7 @@ namespace DRIT.Mail.Rfc.ICal
         ///     Loads a single <see cref="Calendar"/> from the specified file. If the file
         ///     contains multiple calendars, the first is returned.
         /// </summary>
+        /// <param name="fileName">The file or path to process.</param>
         public static Calendar Load(string fileName)
         {
             if (fileName == null)
@@ -106,6 +107,7 @@ namespace DRIT.Mail.Rfc.ICal
         ///     Loads a single <see cref="Calendar"/> from the specified stream. If the stream
         ///     contains multiple calendars, the first is returned.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         public static Calendar Load(Stream stream)
         {
             if (stream == null)
@@ -120,6 +122,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Loads all calendars from the specified stream.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         public static IReadOnlyList<Calendar> LoadAll(Stream stream)
         {
             if (stream == null)
@@ -134,6 +137,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Loads all calendars from the specified file.
         /// </summary>
+        /// <param name="fileName">The file or path to process.</param>
         public static IReadOnlyList<Calendar> LoadAll(string fileName)
         {
             if (fileName == null)
@@ -148,6 +152,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Writes this calendar to the specified stream.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         public void Write(Stream stream)
         {
             if (stream == null)
@@ -162,6 +167,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Writes this calendar to the specified file.
         /// </summary>
+        /// <param name="fileName">The file or path to process.</param>
         public void Write(string fileName)
         {
             if (fileName == null)

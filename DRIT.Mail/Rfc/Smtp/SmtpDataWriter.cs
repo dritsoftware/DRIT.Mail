@@ -39,17 +39,31 @@ namespace DRIT.Mail.Rfc.Smtp
             {
                 byte b = messageBytes[i];
 
+                // A line end is CRLF (RFC 5321 §2.3.8): a bare CR or LF is made CRLF, so that no server takes
+                // "<CR>.<CR>" or "<LF>.<LF>" in the data for the end of it (SMTP smuggling).
+                if (b == '\r' || b == '\n')
+                {
+                    if (b == '\r' && i + 1 < messageBytes.Length && messageBytes[i + 1] == '\n')
+                    {
+                        i++;
+                    }
+
+                    output.Write(Crlf, 0, 2);
+                    atLineStart = true;
+                    continue;
+                }
+
                 if (atLineStart && b == '.')
                 {
                     output.WriteByte((byte)'.');
                 }
 
                 output.WriteByte(b);
-                atLineStart = b == '\n';
+                atLineStart = false;
             }
 
             // Ensure the message ends with CRLF before the terminator.
-            if (messageBytes.Length == 0 || messageBytes[messageBytes.Length - 1] != '\n')
+            if (messageBytes.Length == 0 || !atLineStart)
             {
                 output.Write(Crlf, 0, 2);
             }

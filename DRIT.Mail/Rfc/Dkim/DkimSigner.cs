@@ -27,6 +27,7 @@ namespace DRIT.Mail.Rfc.Dkim
         ///     Initializes a new instance of the <see cref="DkimSigner"/> class with the
         ///     specified options.
         /// </summary>
+        /// <param name="options">The options controlling the operation.</param>
         public DkimSigner(DkimSignerOptions options)
         {
             this.options = options ?? throw new ArgumentNullException(nameof(options));
@@ -52,6 +53,7 @@ namespace DRIT.Mail.Rfc.Dkim
         ///     This is the preferred overload because DKIM operates on the exact byte
         ///     representation of the message.
         /// </summary>
+        /// <param name="messageBytes">The message bytes used by the operation.</param>
         public byte[] Sign(byte[] messageBytes)
         {
             if (messageBytes == null)
@@ -59,6 +61,8 @@ namespace DRIT.Mail.Rfc.Dkim
                 throw new ArgumentNullException(nameof(messageBytes));
             }
 
+            // DKIM works on the message as it is transmitted, with CRLF line ends (RFC 6376 §3.4).
+            messageBytes = DkimMessageParser.NormalizeLineEndings(messageBytes);
             DkimParsedMessage message = DkimMessageParser.Parse(messageBytes);
             string dkimHeader = this.BuildDkimSignatureHeader(message);
             byte[] dkimHeaderBytes = Encoding.ASCII.GetBytes(dkimHeader);
@@ -73,6 +77,8 @@ namespace DRIT.Mail.Rfc.Dkim
         ///     Signs the message read from <paramref name="input"/> and writes the signed
         ///     message to <paramref name="output"/>.
         /// </summary>
+        /// <param name="input">Specifies the input value.</param>
+        /// <param name="output">Specifies the output value.</param>
         public void Sign(Stream input, Stream output)
         {
             if (input == null)
@@ -95,6 +101,7 @@ namespace DRIT.Mail.Rfc.Dkim
         ///     serialized bytes. The result is a new <see cref="MimeMessage"/> with the
         ///     DKIM-Signature header prepended.
         /// </summary>
+        /// <param name="message">The message to process.</param>
         public MimeMessage Sign(MimeMessage message)
         {
             if (message == null)
@@ -156,25 +163,11 @@ namespace DRIT.Mail.Rfc.Dkim
 
             byte[] signature = this.SignHash(headerHash);
 
-            var signedHeader = new DkimSignatureHeader(
-                version: header.Version,
-                algorithm: header.Algorithm,
-                signature: Convert.ToBase64String(signature),
-                bodyHash: header.BodyHash,
-                headerCanonicalization: header.HeaderCanonicalization,
-                bodyCanonicalization: header.BodyCanonicalization,
-                domain: header.Domain,
-                signedHeaders: header.SignedHeaders,
-                identity: header.Identity,
-                bodyLength: header.BodyLength,
-                queryMethod: header.QueryMethod,
-                selector: header.Selector,
-                timestamp: header.Timestamp,
-                expiration: header.Expiration,
-                copiedHeaders: header.CopiedHeaders);
-
-            string unfolded = signedHeader.ToString(includeSignature: true);
-            return DkimSignatureFormatter.Format(unfolded);
+            // The header that was hashed (b= empty, folded) is written as it is, with the
+            // signature after "b=": the receiver removes the value of b= and hashes the rest.
+            string hashed = DkimSignatureFormatter.Format(header.ToString(includeSignature: false));
+            string folded = DkimSignatureFormatter.FoldBase64(Convert.ToBase64String(signature)).Substring(2);
+            return hashed.Substring(0, hashed.Length - 2) + folded + "\r\n";
         }
 
         private byte[] SignHash(byte[] hash)

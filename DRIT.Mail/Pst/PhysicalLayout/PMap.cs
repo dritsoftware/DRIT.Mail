@@ -66,6 +66,7 @@ namespace DRIT.Mail.Pst.PhysicalLayout
         ///     Adds a PMap page filled with FF, when the position of the specified allocation (PST size)
         ///     requires the addition of a new PMap page.
         /// </summary>
+        /// <param name="definition">Specifies the definition value.</param>
         internal void AddFFPageIfNecessary(BlockAllocationDefinition definition)
         {
             long position = definition.AbsoluteOffset.Maximum;
@@ -81,7 +82,7 @@ namespace DRIT.Mail.Pst.PhysicalLayout
 
         /// <summary>
         /// </summary>
-        /// <param name="size"></param>
+        /// <param name="pageAllocation">The page allocation used by the operation.</param>
         /// <returns></returns>
         public void Allocate(PageAllocation pageAllocation)
         {
@@ -206,30 +207,32 @@ namespace DRIT.Mail.Pst.PhysicalLayout
         /// <param name="stream"></param>
         public void ReadAllPagesAfterFirst(Stream stream)
         {
-            if (_pages.Count == 1)
+            if (_pages.Count > 1)
             {
-                if (AllocatorConfiguration.FirstPMapPageAbsolutePosition + AbstractPMapPage.ByteCoverage < stream.Length)
-                {
-                    stream.Position = AllocatorConfiguration.FirstPMapPageAbsolutePosition + AbstractPMapPage.ByteCoverage;
-                }
-                else
-                {
-                    return;
-                }
-            }
-            else
-            {
-                stream.Position = AllocatorConfiguration.FirstPMapPageAbsolutePosition;
+                // Already loaded.
+                return;
             }
 
+            // One when the first page was read with the file, zero when nothing has been read yet.
+            int pageIndex = _pages.Count;
             var reader = new BinaryReader(stream);
 
-            while (stream.Position < stream.Length)
+            while (true)
             {
+                // Every page sits at a fixed distance from the first one; set the position for each page because
+                // reading a page leaves the stream inside its own coverage range.
+                long position = AllocatorConfiguration.FirstPMapPageAbsolutePosition
+                                + (long)pageIndex * AbstractPMapPage.ByteCoverage;
+                if (position >= stream.Length)
+                {
+                    break;
+                }
+
+                stream.Position = position;
                 var pMapPage = _allocatorFactory.CreatePMapPage();
                 pMapPage.Read(reader);
                 Pages.Add(pMapPage);
-                stream.Position += AbstractPMapPage.ByteCoverage;
+                pageIndex++;
             }
         }
 

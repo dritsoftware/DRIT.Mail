@@ -360,6 +360,12 @@ namespace DRIT.Mail.Pst.LTPLayer.TableContext
         public override HeapID WriteLargerThanEightBytesVariableValue(TableRow row,TCOLDESC columnDescription)
         {
             var value = row.HeapOrSubnodeValues[columnDescription.PropertyIdentifier];
+            if (value == null)
+            {
+                // An empty value is stored as a reference of 0, not as an allocation.
+                return new HeapID();
+            }
+
             var heapId = HeapOnNode.WriteData(value);
             if (columnDescription.cbData != 4)
             {

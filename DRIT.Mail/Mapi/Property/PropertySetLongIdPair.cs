@@ -3,13 +3,15 @@ namespace DRIT.Mail.Mapi.Property
     using System;
 
     /// <summary>
-    /// Represents the PropertySetLongIdPair class.
+    /// Provides property set long id pair functionality.
     /// </summary>
     internal class PropertySetLongIdPair
     {
         /// <summary>
         /// Initializes a new instance of the <see cref="PropertySetLongIdPair"/> class.
         /// </summary>
+        /// <param name="propertySetIdentifierGuid">The property set identifier guid identifier.</param>
+        /// <param name="propertyLongId">The MAPI property identifier.</param>
         public PropertySetLongIdPair(Guid propertySetIdentifierGuid, ushort propertyLongId)
         {
             this.PropertySetIdentifierGuid = propertySetIdentifierGuid;
@@ -17,18 +19,19 @@ namespace DRIT.Mail.Mapi.Property
         }
 
         /// <summary>
-        /// Gets or sets the PropertySetIdentifierGuid.
+        /// Gets or sets the property set identifier guid value.
         /// </summary>
         public Guid PropertySetIdentifierGuid { get; set; }
 
         /// <summary>
-        /// Gets or sets the PropertyLongId.
+        /// Gets or sets the property long id value.
         /// </summary>
         public ushort PropertyLongId { get; set; }
 
         /// <summary>
-        /// The Equals method.
+        /// Processes the equals data.
         /// </summary>
+        /// <param name="obj">Specifies the obj value.</param>
         public override bool Equals(object obj)
         {
             var other = obj as PropertySetLongIdPair;
@@ -48,7 +51,7 @@ namespace DRIT.Mail.Mapi.Property
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the hash code.
         /// </summary>
         public override int GetHashCode()
         {

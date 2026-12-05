@@ -19,5 +19,11 @@ namespace DRIT.Mail.Rfc.SMime
         ///     SHA-512 with RSA (sha512WithRSAEncryption).
         /// </summary>
         Sha512,
+
+        /// <summary>
+        ///     SHA-1 with RSA (sha1WithRSAEncryption). Legacy: accepted when reading and
+        ///     verifying (older clients and OpenSSL's defaults use it), not a good choice for new signatures.
+        /// </summary>
+        Sha1,
     }
 }

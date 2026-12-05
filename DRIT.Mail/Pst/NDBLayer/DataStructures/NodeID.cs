@@ -49,6 +49,8 @@
         ///     Construct a node_id (NID) from a node type and index
         ///     [MS-PST] 2.2.2.1
         /// </summary>
+        /// <param name="nidType">The nid type used by the operation.</param>
+        /// <param name="nidIndex">The nid index.</param>
         public static NodeID Create(NidType nidType, uint nidIndex)
         {
             return new NodeID(){NidType = nidType,NidIndex = nidIndex};

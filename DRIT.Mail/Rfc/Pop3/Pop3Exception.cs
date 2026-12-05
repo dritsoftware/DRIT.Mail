@@ -10,6 +10,7 @@ namespace DRIT.Mail.Rfc.Pop3
         /// <summary>
         ///     Initializes a new instance of the <see cref="Pop3Exception"/> class.
         /// </summary>
+        /// <param name="message">The message to process.</param>
         public Pop3Exception(string message)
             : base(message)
         {
@@ -18,6 +19,8 @@ namespace DRIT.Mail.Rfc.Pop3
         /// <summary>
         ///     Initializes a new instance of the <see cref="Pop3Exception"/> class.
         /// </summary>
+        /// <param name="message">The message to process.</param>
+        /// <param name="inner">Specifies the inner value.</param>
         public Pop3Exception(string message, Exception inner)
             : base(message, inner)
         {

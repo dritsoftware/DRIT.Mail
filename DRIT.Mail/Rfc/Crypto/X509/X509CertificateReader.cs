@@ -17,6 +17,7 @@ namespace DRIT.Mail.Rfc.Crypto.X509
         /// <summary>
         ///     Parses an X.509 certificate from DER-encoded bytes.
         /// </summary>
+        /// <param name="der">Specifies the der value.</param>
         public static X509CertificateInfo Read(byte[] der)
         {
             if (der == null)

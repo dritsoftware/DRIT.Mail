@@ -17,6 +17,8 @@ namespace DRIT.Mail.Rfc.Imap
         /// <summary>
         ///     Initializes a new instance of the <see cref="ImapCommand"/> class.
         /// </summary>
+        /// <param name="text">Specifies the text value.</param>
+        /// <param name="literals">Specifies the literals value.</param>
         public ImapCommand(string text, params byte[][] literals)
         {
             this.Text = text ?? string.Empty;
@@ -46,6 +48,7 @@ namespace DRIT.Mail.Rfc.Imap
         /// <summary>
         ///     Appends literal text to the command.
         /// </summary>
+        /// <param name="text">Specifies the text value.</param>
         public ImapCommandBuilder Append(string text)
         {
             this.text.Append(text);
@@ -67,6 +70,7 @@ namespace DRIT.Mail.Rfc.Imap
         ///     the value contains special characters but no NUL/CR/LF; literals
         ///     when the value contains NUL, CR, or LF.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         public ImapCommandBuilder AppendAstring(string value)
         {
             if (CanUseAtom(value))
@@ -88,9 +92,22 @@ namespace DRIT.Mail.Rfc.Imap
         }
 
         /// <summary>
+        ///     Appends text that is already formatted (it may have <c>{N}</c> markers) with the literals of its markers.
+        /// </summary>
+        /// <param name="formatted">The command text.</param>
+        /// <param name="formattedLiterals">The literals, in the order of their markers.</param>
+        internal ImapCommandBuilder AppendFormatted(string formatted, System.Collections.Generic.IEnumerable<byte[]> formattedLiterals)
+        {
+            this.text.Append(formatted);
+            this.literals.AddRange(formattedLiterals);
+            return this;
+        }
+
+        /// <summary>
         ///     Appends a mailbox name. The name is modified UTF-7 encoded
         ///     before being formatted as an astring.
         /// </summary>
+        /// <param name="mailbox">Specifies the mailbox value.</param>
         public ImapCommandBuilder AppendMailbox(string mailbox)
         {
             string encoded = Encoding.ModifiedUtf7.Encode(mailbox);
@@ -147,11 +164,26 @@ namespace DRIT.Mail.Rfc.Imap
             }
         }
 
-        private static bool CanQuote(string value)
+        internal static bool IsKeyword(string value)
         {
             foreach (char c in value)
             {
-                if (c == 0 || c == '\r' || c == '\n')
+                if (!IsAtomChar(c))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private static bool CanQuote(string value)
+        {
+            // A quoted string is printable ASCII: text with other characters (accents, CR, LF, NUL, tab) is sent
+            // as a UTF-8 literal. It was written as ASCII with a question mark for each of them.
+            foreach (char c in value)
+            {
+                if (c < 0x20 || c > 0x7E)
                 {
                     return false;
                 }
@@ -227,6 +259,8 @@ namespace DRIT.Mail.Rfc.Imap
         /// <summary>
         ///     Formats a LOGIN command (RFC 9051 §6.1.2).
         /// </summary>
+        /// <param name="userName">A value indicating whether user name.</param>
+        /// <param name="password">Specifies the password value.</param>
         public static ImapCommand Login(string userName, string password)
         {
             var b = new ImapCommandBuilder();
@@ -257,6 +291,7 @@ namespace DRIT.Mail.Rfc.Imap
         /// <summary>
         ///     Formats a SELECT command (RFC 9051 §6.3.1).
         /// </summary>
+        /// <param name="mailbox">Specifies the mailbox value.</param>
         public static ImapCommand Select(string mailbox)
         {
             var b = new ImapCommandBuilder();
@@ -267,6 +302,7 @@ namespace DRIT.Mail.Rfc.Imap
         /// <summary>
         ///     Formats an EXAMINE command (RFC 9051 §6.3.2).
         /// </summary>
+        /// <param name="mailbox">Specifies the mailbox value.</param>
         public static ImapCommand Examine(string mailbox)
         {
             var b = new ImapCommandBuilder();
@@ -291,6 +327,7 @@ namespace DRIT.Mail.Rfc.Imap
         /// <summary>
         ///     Builds the FETCH item list string from the options.
         /// </summary>
+        /// <param name="options">The options controlling the operation.</param>
         public static string BuildFetchItems(ImapFetchOptions options)
         {
             var items = new List<string>();
@@ -340,7 +377,8 @@ namespace DRIT.Mail.Rfc.Imap
                 return "UID";
             }
 
-            return string.Join(" ", items);
+            string itemList = string.Join(" ", items);
+            return items.Count == 1 ? itemList : "(" + itemList + ")";
         }
 
         /// <summary>
@@ -564,6 +602,14 @@ namespace DRIT.Mail.Rfc.Imap
                         continue;
                     }
 
+                    // a keyword is an atom: a space, a line end or a parenthesis would end the list or the command
+                    if (!ImapCommandBuilder.IsKeyword(kw))
+                    {
+                        throw new System.ArgumentException(
+                            "A keyword is a word without spaces, control characters, quotes, parentheses, braces, % * or backslash.",
+                            nameof(keywords));
+                    }
+
                     if (needSpace)
                     {
                         b.AppendSpace();
@@ -669,7 +715,13 @@ namespace DRIT.Mail.Rfc.Imap
             }
 
             var b = new ImapCommandBuilder();
-            b.Append("SEARCH").AppendSpace().Append(criteria.ToCommandString());
+            b.Append("SEARCH").AppendSpace();
+            if (criteria.NeedsUtf8Charset)
+            {
+                b.Append("CHARSET UTF-8").AppendSpace();
+            }
+
+            b.AppendFormatted(criteria.ToCommandString(), criteria.Literals);
             return b.Build();
         }
 
@@ -685,7 +737,13 @@ namespace DRIT.Mail.Rfc.Imap
             }
 
             var b = new ImapCommandBuilder();
-            b.Append("UID SEARCH").AppendSpace().Append(criteria.ToCommandString());
+            b.Append("UID SEARCH").AppendSpace();
+            if (criteria.NeedsUtf8Charset)
+            {
+                b.Append("CHARSET UTF-8").AppendSpace();
+            }
+
+            b.AppendFormatted(criteria.ToCommandString(), criteria.Literals);
             return b.Build();
         }
 

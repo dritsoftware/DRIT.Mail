@@ -1,12 +1,11 @@
 # DRIT.Mail
 
-A pure-managed .NET library for reading, writing, converting, signing, encrypting, and verifying Outlook/Exchange mail file formats — **MSG**, **PST**, **EML**, **iCalendar**, **vCard**, and **MBOX** — with a first-class, source-level RFC implementation layer (MIME, S/MIME, DKIM, CMS, ASN.1, X.509, DNS, SMTP, POP3, IMAP).
+A pure-managed .NET library for reading, writing, converting, signing, encrypting, and verifying Outlook/Exchange mail file formats — **MSG**, **PST**, **EML**, **iCalendar**, **vCard**, and **MBOX** — plus EML-in-ZIP archives, with a first-class, source-level RFC implementation layer (MIME, S/MIME, DKIM, CMS, ASN.1, X.509, DNS, SMTP, POP3, IMAP).
 
 DRIT.Mail is built around the **MAPI object model**: a "message" is a `MapiMessage` regardless of whether it lives in a `.msg` file or a `.pst` file. MSG and PST are storage backends for the same object model, and cross-format conversion is a one-liner.
 
 [![.NET](https://img.shields.io/badge/.NET-net48%20%7C%20netstandard2.0-blue.svg)](https://dotnet.microsoft.com/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-~1314%20passing-brightgreen.svg)](#testing--maturity)
 
 ---
 
@@ -28,6 +27,7 @@ DRIT.Mail is built around the **MAPI object model**: a "message" is a `MapiMessa
 - [Architecture](#architecture)
 - [The RFC Implementation Layer](#the-rfc-implementation-layer)
 - [Message Security](#message-security)
+- [Hosted Examples](#hosted-examples)
 - [Testing & Maturity](#testing--maturity)
 - [Repository Contents](#repository-contents)
 - [Building](#building)
@@ -38,7 +38,7 @@ DRIT.Mail is built around the **MAPI object model**: a "message" is a `MapiMessa
 
 ## What is DRIT.Mail?
 
-DRIT.Mail is a **pure-managed .NET mail file-format and message-security library**. It does not depend on Microsoft Outlook, on `System.Security.Cryptography.Pkcs`, or on any third-party NuGet package. The entire stack — OLE Compound File engine, PST NDB/LTP layer, MIME parser, S/MIME crypto, DKIM, DNS client, and the SMTP/POP3/IMAP clients — is implemented in source.
+DRIT.Mail is a **pure-managed .NET mail file-format and message-security library**. It does not depend on Microsoft Outlook or `System.Security.Cryptography.Pkcs`; the `netstandard2.0` target uses Microsoft's code-pages package for Windows character sets. The entire stack — OLE Compound File engine, PST NDB/LTP layer, MIME parser, S/MIME crypto, DKIM, DNS client, and the SMTP/POP3/IMAP clients — is implemented in source.
 
 Key positioning:
 
@@ -52,7 +52,8 @@ Key positioning:
 
 - **Read and write** Outlook **MSG** (OLE Compound File, [MS-OXMSG]) and **PST** ([MS-PST], ANSI/Unicode/Unicode-4k) files with full MAPI property access.
 - **Read and write** internet email **EML** (RFC 5322/MIME), **MBOX** (RFC 4155, `mboxrd`, streaming), **iCalendar** (RFC 5545), and **vCard** (RFC 6350/2426, versions 2.1/3.0/4.0).
-- **Cross-format conversion** between MSG, PST, EML, iCal, and vCard via the `MailMessageConverter` facade — 14 conversion paths.
+- **Read and write EML-in-ZIP archives** with bounded streaming readers/writers, archive limits, safe entry names, duplicate-name handling, and `MailFile.OpenEmlZip`.
+- **Cross-format conversion** between single-message formats (MSG, EML, iCal, vCard) and store/archive formats (PST, MBOX, EML-in-ZIP) through the `MailFile` and `MailMessageConverter` APIs.
 - **Full MAPI object model:** `MapiMessage`, `MapiContact`, `MapiAppointment`, `MapiTask`, `MapiJournal`, `MapiNote`, `MapiMeeting` (with Request/Response/Cancellation/Forward subtypes), `MapiRss`, `MapiReminder`.
 - **MAPI property system:** every property tag, named properties (GUID-identified and string-named), multi-value properties, RTF body (MS-OXRTFCP compressed, decompressed on read).
 - **Attachments:** file, inline (Content-ID), and embedded messages (`AttachMethod == 5`), with nested MSG support.
@@ -66,7 +67,7 @@ Key positioning:
 - **PST search folders** (SUD — Search Update Descriptors) and client-side content search across PST and MSG.
 - **File structure validation** for PST, MSG, and OLE Compound files.
 - **Message comparison** (property-level diffing) for round-trip verification.
-- **Zero external dependencies.** No NuGet packages, no native libraries, no Outlook installation required.
+- **Minimal dependencies.** The `net48` build has no package dependency; the `netstandard2.0` build uses Microsoft's `System.Text.Encoding.CodePages` package for Windows character sets. No native libraries or Outlook installation are required.
 
 ## Supported File Formats
 
@@ -76,6 +77,7 @@ Key positioning:
 | **PST** (Personal Folders) | ✅ | ✅ | [MS-PST] — ANSI / Unicode / Unicode-4k |
 | **EML** (Internet Message) | ✅ | ✅ | RFC 5322 / RFC 2045–2049 (MIME) |
 | **MBOX** (Mailbox Archive) | ✅ | ✅ | RFC 4155 (`mboxrd`, streaming) |
+| **EML-in-ZIP** (ZIP archive of EML files) | ✅ | ✅ | ZIP + RFC 5322/MIME |
 | **ICS** (iCalendar) | ✅ | ✅ | RFC 5545 |
 | **VCF** (vCard) | ✅ | ✅ | RFC 6350 / RFC 2426 (2.1 / 3.0 / 4.0) |
 | **HTML** | — | ✅ | Rendered message body |
@@ -90,13 +92,21 @@ DRIT.Mail is implemented in pure managed C# and targets **`net48`** and **`netst
 - .NET Core / .NET 5+ (via netstandard2.0)
 - Windows, Linux, and macOS
 
-It has **no external dependencies** — no NuGet packages, no native libraries, and no Microsoft Outlook installation required.
+It has **no external dependencies** beyond Microsoft's `System.Text.Encoding.CodePages` package on .NET Standard 2.0 / .NET Core and later (it provides the Windows character sets such as windows-1250; the library registers it itself) — no native libraries, and no Microsoft Outlook installation required. The .NET Framework 4.8 build has no dependencies at all.
 
 ---
 
 ## Get Started
 
-The `MailFile` static class is the high-level entry point for loading, saving, sending, and receiving messages. Format is auto-detected from the file extension.
+The `MailFile` static class is the high-level entry point for loading, saving, sending, receiving, and opening archives. Format is auto-detected from the file extension. `IMailMessage` is disposable; dispose loaded messages when finished. PST, MBOX, and EML-in-ZIP are multi-message stores and should be opened with `OpenPst`, `OpenMbox`, or `OpenEmlZip`.
+
+For the complete example catalog, see the [hosted DRIT.Mail examples](https://www.dritsoftware.com/docs/netmail/examples/).
+
+### Install from NuGet
+
+```bash
+dotnet add package DRIT.Mail
+```
 
 ### Load and Convert a Message
 
@@ -104,7 +114,7 @@ The `MailFile` static class is the high-level entry point for loading, saving, s
 using DRIT.Mail;
 
 // Auto-detect format from the extension and load.
-IMailMessage message = MailFile.Load("input.eml");
+using IMailMessage message = MailFile.Load("input.eml");
 
 // Convert to MSG — one line, regardless of source format.
 message.Save("output.msg", MailMessageFormat.Msg);
@@ -174,6 +184,16 @@ MimeMessage newMessage = new MimeMessageBuilder()
 
 messages.Add(newMessage);
 messages.Save("Modified Collection.mbox");
+```
+
+### Read an EML-in-ZIP Archive
+
+```csharp
+using DRIT.Mail;
+
+var messages = MailFile.OpenEmlZip("messages.zip");
+foreach (var message in messages)
+    Console.WriteLine(message.Subject);
 ```
 
 ### Send a Message via SMTP
@@ -332,13 +352,37 @@ foreach (SMimeSignatureInfo sig in result.Signatures)
     Console.WriteLine("  {0} ({1})", sig.Subject, sig.Status);
 ```
 
+## Hosted Examples
+
+The full, maintained examples are hosted on the DR-IT documentation site:
+
+- [Example catalog](https://www.dritsoftware.com/docs/netmail/examples/)
+- [Introduction](https://www.dritsoftware.com/docs/netmail/examples/Introduction.html)
+- **Basic:** [Load Message](https://www.dritsoftware.com/docs/netmail/examples/Basic/LoadMessage.html), [Save Message](https://www.dritsoftware.com/docs/netmail/examples/Basic/SaveMessage.html), [Detect Format](https://www.dritsoftware.com/docs/netmail/examples/Basic/DetectFormat.html)
+- **MAPI:** [Read Message](https://www.dritsoftware.com/docs/netmail/examples/Mapi/ReadMessage.html), [Read Recipients](https://www.dritsoftware.com/docs/netmail/examples/Mapi/ReadRecipients.html), [Read Attachments](https://www.dritsoftware.com/docs/netmail/examples/Mapi/ReadAttachments.html), [Read Contact](https://www.dritsoftware.com/docs/netmail/examples/Mapi/ReadContact.html), [Read Appointment](https://www.dritsoftware.com/docs/netmail/examples/Mapi/ReadAppointment.html), [Read Task](https://www.dritsoftware.com/docs/netmail/examples/Mapi/ReadTask.html)
+- **Conversion:** [Convert MSG to EML](https://www.dritsoftware.com/docs/netmail/examples/Conversion/ConvertMsgToEml.html), [Convert PST to MSG](https://www.dritsoftware.com/docs/netmail/examples/Conversion/ConvertPstToMsg.html)
+- **PST:** [Open PST](https://www.dritsoftware.com/docs/netmail/examples/Pst/OpenPst.html), [Enumerate Folders](https://www.dritsoftware.com/docs/netmail/examples/Pst/EnumerateFolders.html), [Enumerate Messages](https://www.dritsoftware.com/docs/netmail/examples/Pst/EnumerateMessages.html)
+- **MIME:** [Parse MIME](https://www.dritsoftware.com/docs/netmail/examples/Rfc/Mime/ParseMime.html), [Build MIME](https://www.dritsoftware.com/docs/netmail/examples/Rfc/Mime/BuildMime.html)
+- **SMTP:** [Send Mail](https://www.dritsoftware.com/docs/netmail/examples/Rfc/Smtp/SendMail.html)
+- **POP3:** [Receive Mail](https://www.dritsoftware.com/docs/netmail/examples/Rfc/Pop3/ReceiveMail.html)
+- **IMAP:** [Connect IMAP](https://www.dritsoftware.com/docs/netmail/examples/Rfc/Imap/ConnectImap.html), [Fetch Messages](https://www.dritsoftware.com/docs/netmail/examples/Rfc/Imap/FetchMessages.html)
+- **MBOX:** [Read MBOX](https://www.dritsoftware.com/docs/netmail/examples/Rfc/Mbox/ReadMbox.html), [Write MBOX](https://www.dritsoftware.com/docs/netmail/examples/Rfc/Mbox/WriteMbox.html)
+- **EML-in-ZIP:** [Read and Write EML-in-ZIP](https://www.dritsoftware.com/docs/netmail/examples/Rfc/EmlZip/ReadWriteEmlZip.html)
+- **iCalendar:** [Read Calendar](https://www.dritsoftware.com/docs/netmail/examples/Rfc/ICal/ReadCalendar.html), [Build Calendar](https://www.dritsoftware.com/docs/netmail/examples/Rfc/ICal/BuildCalendar.html)
+- **vCard:** [Read vCard](https://www.dritsoftware.com/docs/netmail/examples/Rfc/VCard/ReadVCard.html), [Build vCard](https://www.dritsoftware.com/docs/netmail/examples/Rfc/VCard/BuildVCard.html)
+- **DKIM:** [Sign Message](https://www.dritsoftware.com/docs/netmail/examples/Rfc/Dkim/SignMessage.html), [Verify Message](https://www.dritsoftware.com/docs/netmail/examples/Rfc/Dkim/VerifyMessage.html)
+- **S/MIME:** [Sign Message](https://www.dritsoftware.com/docs/netmail/examples/Rfc/SMime/SignMessage.html), [Encrypt Message](https://www.dritsoftware.com/docs/netmail/examples/Rfc/SMime/EncryptMessage.html), [Verify Message](https://www.dritsoftware.com/docs/netmail/examples/Rfc/SMime/VerifyMessage.html)
+- **Search:** [Search PST](https://www.dritsoftware.com/docs/netmail/examples/Search/SearchPst.html), [Search MSG](https://www.dritsoftware.com/docs/netmail/examples/Search/SearchMsg.html)
+- **Comparison:** [Compare Messages](https://www.dritsoftware.com/docs/netmail/examples/Comparison/CompareMessages.html)
+- **Validation:** [Validate PST](https://www.dritsoftware.com/docs/netmail/examples/Validation/ValidatePst.html), [Validate MSG](https://www.dritsoftware.com/docs/netmail/examples/Validation/ValidateMsg.html)
+
 ---
 
 ## Architecture
 
 ```
 DRIT.Mail/
-├── MailFile.cs              High-level facade: Load / Save / Send / Receive / OpenPst / OpenMbox
+├── MailFile.cs              High-level facade: Load / Save / Send / Receive / OpenPst / OpenMbox / OpenEmlZip
 ├── IMailMessage.cs          Message interface (MapiMessage + SourceFormat + Save)
 ├── MailMessageFormat.cs     Format enum (Msg, Pst, Eml, ICal, VCard, Mbox, Html)
 ├── Mapi/                    MAPI object model (MapiMessage, MapiContact, MapiAppointment, ...)
@@ -406,7 +450,7 @@ Digest algorithms: SHA-256, SHA-384, SHA-512. Content encryption: AES-128/192/25
 
 DRIT.Mail ships with a substantial test suite:
 
-- **`DRIT.Mail.UnitTest/`** — ~1314 passing unit tests covering MSG parsing/creation, PST NDB/LTP, MAPI property read/write, attachments, embedded messages, named properties, conversion, search, validation, and comparison. The `Rfc/` layer has dedicated suites for S/MIME (sign-then-verify round-trips, sign-then-encrypt-then-decrypt-then-verify, expired/revoked certificate handling), DKIM (simple/relaxed canonicalization, revoked/expired keys), iCalendar (RRULE evaluation with RDATE/EXDATE), vCard (2.1/3.0/4.0 round-trips), MIME, and DNS.
+- **`DRIT.Mail.UnitTest/`** — unit tests covering MSG parsing/creation, PST NDB/LTP, MAPI property read/write, attachments, embedded messages, named properties, conversion, search, validation, and comparison. The `Rfc/` layer has dedicated suites for S/MIME (sign-then-verify round-trips, sign-then-encrypt-then-decrypt-then-verify, expired/revoked certificate handling), DKIM (simple/relaxed canonicalization, revoked/expired keys), iCalendar (RRULE evaluation with RDATE/EXDATE), vCard (2.1/3.0/4.0 round-trips), MIME, and DNS.
 
 ---
 
@@ -415,8 +459,7 @@ DRIT.Mail ships with a substantial test suite:
 | Directory | Description |
 |---|---|
 | `DRIT.Mail/` | The core library (MAPI model, MSG, PST, RFC layer, conversion, security). |
-| `DRIT.Mail.UnitTest/` | Unit tests (~1314 passing). |
-| `DRIT.Mail.Examples.Mbox/` | A runnable example: load, modify, and save an MBOX file. |
+| `DRIT.Mail.UnitTest/` | Unit tests. |
 
 ## Building
 

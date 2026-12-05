@@ -29,7 +29,7 @@ namespace DRIT.Mail.Msg
 
        
         /// <summary>
-        /// The _propertyIdentifierContainerNameMap method.
+        /// Stores the property identifier container name map value used by this type.
         /// </summary>
         protected Dictionary<ushort, string> _propertyIdentifierContainerNameMap;
 
@@ -39,6 +39,7 @@ namespace DRIT.Mail.Msg
         /// <param name="compoundFile"></param>
         /// <param name="storage"></param>
         /// <param name="propertyStream"></param>
+        /// <param name="msgFile">The msg file used by the operation.</param>
         public MsgCompoundDocumentEntry(MsgFile msgFile,ICompoundFile compoundFile, ICompoundStorage storage, CachedPropertyStream propertyStream)
         {
             this._msgFile = msgFile;
@@ -58,7 +59,7 @@ namespace DRIT.Mail.Msg
         }
 
         /// <summary>
-        /// The NamePropertyLookupMap method.
+        /// Gets or sets the name property lookup map value.
         /// </summary>
         public override Mapi.NamePropertyLookup.AbstractNamePropertyLookupMap NamePropertyLookupMap
         {
@@ -107,7 +108,10 @@ namespace DRIT.Mail.Msg
                 this._storage.CreateStream(MsgConstants.PropertiesStream);
                 
             }
-            this._propertyStream.Stream = this._storage.GetStream(MsgConstants.PropertiesStream);
+            this._propertyStream.Stream = this._storage.GetStream(MsgConstants.PropertiesStream)
+                ?? throw new DRIT.Mail.Msg.Office.Compound.Core.CompoundException(
+                    DRIT.Mail.Msg.Office.Compound.Core.CompoundErrorCode.InvalidDirectoryTree,
+                    "The property stream of the message is not found: the tree of the entries of the file is damaged.");
         }
 
         internal ICompoundStorage GetPropertyStreamDirectoryEntry()
@@ -137,8 +141,65 @@ namespace DRIT.Mail.Msg
         public virtual void Save()
         {
             this.EnsurePropertyStreamEntry();
-            this._propertyStream.Save();         
+            this._propertyStream.Save();
         }
+
+        /// <summary>
+        ///     Gets the numbers that the next recipient and the next attachment get according to the header of the property stream
+        ///     (0 for a message that is new): the key is the number of the next recipient, the value the one of the next attachment.
+        /// </summary>
+        internal KeyValuePair<int, int> GetNextObjectNumbers()
+        {
+            var topLevel = this._propertyStream as TopLevelPropertyStream;
+            if (topLevel != null)
+            {
+                return new KeyValuePair<int, int>(Clamp(topLevel.Header.NextRecipientID), Clamp(topLevel.Header.NextAttachmentID));
+            }
+
+            var embedded = this._propertyStream as EmbeddedMessagePropertyStream;
+            if (embedded != null)
+            {
+                return new KeyValuePair<int, int>(Clamp(embedded.Header.NextRecipientID), Clamp(embedded.Header.NextAttachmentID));
+            }
+
+            return new KeyValuePair<int, int>(0, 0);
+        }
+
+        private static int Clamp(uint number)
+        {
+            return number > int.MaxValue ? int.MaxValue : (int)number;
+        }
+
+        /// <summary>
+        ///     Sets the numbers that the property stream of a message has in its header: how many recipients and attachments the
+        ///     message has and the numbers that the next ones get.
+        /// </summary>
+        /// <param name="recipientCount">The number of recipients.</param>
+        /// <param name="attachmentCount">The number of attachments.</param>
+        /// <param name="nextRecipientNumber">The number that the next recipient gets.</param>
+        /// <param name="nextAttachmentNumber">The number that the next attachment gets.</param>
+        internal void SetObjectCounts(int recipientCount, int attachmentCount, int nextRecipientNumber, int nextAttachmentNumber)
+        {
+            var topLevel = this._propertyStream as TopLevelPropertyStream;
+            if (topLevel != null)
+            {
+                topLevel.Header.RecipientCount = (uint)recipientCount;
+                topLevel.Header.AttachmentCount = (uint)attachmentCount;
+                topLevel.Header.NextRecipientID = (uint)nextRecipientNumber;
+                topLevel.Header.NextAttachmentID = (uint)nextAttachmentNumber;
+                return;
+            }
+
+            var embedded = this._propertyStream as EmbeddedMessagePropertyStream;
+            if (embedded != null)
+            {
+                embedded.Header.RecipientCount = (uint)recipientCount;
+                embedded.Header.AttachmentCount = (uint)attachmentCount;
+                embedded.Header.NextRecipientID = (uint)nextRecipientNumber;
+                embedded.Header.NextAttachmentID = (uint)nextAttachmentNumber;
+            }
+        }
+
 
         private void LoadPropertyStorages()
         {
@@ -250,6 +311,7 @@ namespace DRIT.Mail.Msg
         ///     
         /// </summary>
         /// <param name="containerName"></param>
+        /// <param name="propertyType">The property type used by the operation.</param>
         /// <returns></returns>
         /// <remarks>
         ///     The number of entries in the length stream MUST be equal to the number of values of the multiple-valued property. 
@@ -262,27 +324,31 @@ namespace DRIT.Mail.Msg
         /// </remarks>
         private byte[][] GetMapiVariableLengthMultipleValuedProperty(string containerName, PropertyType propertyType)
         {
-            byte[] lengthStreamValue = this.GetEntryValue(containerName);
+            byte[] lengthStreamValue = this.GetEntryValue(containerName) ?? new byte[0];
 
             var variableLengthMultiValueLengthsSubStorage = new VariableLengthMultiValueLengthsSubStorage(propertyType);
             variableLengthMultiValueLengthsSubStorage.Read(lengthStreamValue);
-           
-            var values = new List<byte[]>();
 
-            foreach (var streamName in this._storage.GetStreamNames())
+            // One value stream for each entry of the length stream, named after the position of the value.
+            var values = new byte[variableLengthMultiValueLengthsSubStorage.Count][];
+            for (int i = 0; i < values.Length; i++)
             {
-                if (streamName.StartsWith(containerName) && streamName.Length == 29)
+                string valueStreamName = string.Format("{0}-{1}", containerName, i.ToString("X8"));
+                values[i] = this.GetEntryValue(valueStreamName);
+                if (values[i] == null)
                 {
-                    values.Add(this.GetEntryValue(streamName));
+                    throw new System.IO.InvalidDataException(
+                        "The value " + i + " of a multi-valued property is missing: there is no stream " + valueStreamName + ".");
                 }
             }
 
-            return values.ToArray();
+            return values;
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the entry value.
         /// </summary>
+        /// <param name="streamName">The stream name used by the operation.</param>
         public byte[] GetEntryValue(string streamName)
         {
             var stream = this._storage.GetStream(streamName);
@@ -315,13 +381,14 @@ namespace DRIT.Mail.Msg
         /// <summary>
         /// Determines whether the specified property identifier is set.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
         public override bool IsPropertyIdSet(ushort propertyId)
         {
             return this._propertyStream.PropertyStreamEntries.ContainsKey(propertyId);
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the property ids.
         /// </summary>
         public override IEnumerable<ushort> GetPropertyIds()
         {
@@ -339,8 +406,9 @@ namespace DRIT.Mail.Msg
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the property type.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
         public override PropertyType GetPropertyType(ushort propertyId)
         {
             if (this._propertyStream.ContainsProperty(propertyId))
@@ -356,7 +424,7 @@ namespace DRIT.Mail.Msg
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the property id type pairs.
         /// </summary>
         public override IEnumerable<PropertyIdTypePair> GetPropertyIdTypePairs()
         {
@@ -380,10 +448,14 @@ namespace DRIT.Mail.Msg
             }
             var stringValues = new List<string>();
 
+            // The values of PtypMultipleString are UTF-16, the ones of PtypMultipleString8 are in the code page of the message.
+            bool string8 = this._propertyStream.ContainsProperty(propertyId)
+                           && this._propertyStream[propertyId].PropertyType == PropertyType.PtypMultipleString8;
+            var encoding = string8 ? this.DefaultStringEncoding : Encoding.Unicode;
+
             foreach (var value in values)
             {
-
-                stringValues.Add(this.DefaultStringEncoding.GetString(value).TrimEnd('\0'));
+                stringValues.Add(encoding.GetString(value).TrimEnd('\0'));
             }
 
             return stringValues.ToArray();
@@ -393,6 +465,7 @@ namespace DRIT.Mail.Msg
         /// 
         /// </summary>
         /// <param name="propertyId"></param>
+        /// <param name="encoding">The encoding to use.</param>
         /// <returns></returns>
         /// <remarks>
         ///     In case of multiple-valued properties of type PtypMultipleString and PtypMultipleString8 ([MS-OXCDATA] section 2.11.1), all values of the property MUST end with the NULL terminating character.
@@ -415,16 +488,18 @@ namespace DRIT.Mail.Msg
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the multiple binary.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
         public override byte[][] GetMultipleBinary(ushort propertyId)
         {
             return this.GetMapiVariableLengthMultipleValuedProperty(propertyId);
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the value.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
         public override byte[] GetValue(ushort propertyId)
         {
             return this.GetMapiProperty(propertyId);
@@ -433,6 +508,7 @@ namespace DRIT.Mail.Msg
         /// <summary>
         /// Determines whether the specified property identifier exists.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
         protected override bool PropertyIdExists(ushort propertyId)
         {
             if (this._propertyStream.ContainsProperty(propertyId))
@@ -451,45 +527,75 @@ namespace DRIT.Mail.Msg
         /// <summary>
         /// Removes the specified property.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
         public override void RemoveProperty(ushort propertyId)
         {
-            //TODO
-            throw new NotImplementedException();
+            this._propertyStream.RemoveEntry(propertyId);
+            this.RemoveValueStreams(propertyId);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        ///     Removes what holds the value of a property: its stream (or storage), and for a multi-valued property the streams of
+        ///     the values.
         /// </summary>
+        private void RemoveValueStreams(ushort propertyId)
+        {
+            string containerName;
+            if (!this._propertyIdentifierContainerNameMap.TryGetValue(propertyId, out containerName))
+            {
+                return;
+            }
+
+            foreach (var valueStream in this._storage.GetStreamNames().Where(x => x.StartsWith(containerName + "-")).ToList())
+            {
+                this._storage.RemoveStorage(valueStream);
+            }
+
+            this._storage.RemoveStorage(containerName);
+            this._propertyIdentifierContainerNameMap.Remove(propertyId);
+        }
+
+        /// <summary>
+        /// Sets the multiple string.
+        /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public override void SetMultipleString(ushort propertyId, string[] value)
         {
             var byteValues = new List<byte[]>();
 
+            // The values are UTF-16 and each one ends with the terminator (MS-OXMSG 2.1.3.2).
             foreach (var stringValue in value)
             {
-                byteValues.Add(this.DefaultStringEncoding.GetBytes(stringValue));
-            }
-
-            this.StoreValue(propertyId, PropertyType.PtypMultipleString,byteValues.ToArray());
-        }
-
-        /// <summary>
-        /// Sets a value for the specified property.
-        /// </summary>
-        public override void SetMultipleString8(ushort propertyId, string[] value, Encoding encoding)
-        {
-            var byteValues = new List<byte[]>();
-
-            foreach (var stringValue in value)
-            {
-                byteValues.Add(encoding.GetBytes(stringValue));
+                byteValues.Add(WithTerminator(Encoding.Unicode.GetBytes(stringValue), 2));
             }
 
             this.StoreValue(propertyId, PropertyType.PtypMultipleString, byteValues.ToArray());
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the multiple string8.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
+        /// <param name="encoding">The encoding to use.</param>
+        public override void SetMultipleString8(ushort propertyId, string[] value, Encoding encoding)
+        {
+            var byteValues = new List<byte[]>();
+
+            foreach (var stringValue in value)
+            {
+                byteValues.Add(WithTerminator(encoding.GetBytes(stringValue), 1));
+            }
+
+            this.StoreValue(propertyId, PropertyType.PtypMultipleString8, byteValues.ToArray());
+        }
+
+        /// <summary>
+        /// Sets the multiple binary.
+        /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public override void SetMultipleBinary(ushort propertyId, byte[][] value)
         {
             this.StoreValue(propertyId,PropertyType.PtypMultipleBinary,value);
@@ -501,8 +607,10 @@ namespace DRIT.Mail.Msg
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the byte array.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetByteArray(ushort propertyId, byte[] value)
         {
             this.StoreValue(propertyId, PropertyType.PtypBinary, value);
@@ -526,12 +634,16 @@ namespace DRIT.Mail.Msg
 
             if (PropertyTypeDefinitions.Get(propertyType).IsVariableSize)
             {
-                var entry = new VariableLengthOrMultipleValuedPropertyEntry(propertyId, propertyType,value.Length);
+                // The size in the property stream counts the terminator of a string, which the stream of the value does not
+                // have (2 bytes for UTF-16, 1 for 8-bit text).
+                int size = value.Length + (propertyType == PropertyType.PtypString ? 2 : propertyType == PropertyType.PtypString8 ? 1 : 0);
+                var entry = new VariableLengthOrMultipleValuedPropertyEntry(propertyId, propertyType, size);
                 this._propertyStream.StoreEntry(entry);
                 this.StoreValueToSubStorage(propertyId,propertyType,value);
             }
             else
             {
+                this.RemoveValueStreams(propertyId);
                 var entry = new FixedLengthPropertyEntry(propertyId, propertyType);
                 entry.Value = value;
                 this._propertyStream.StoreEntry(entry);
@@ -541,26 +653,17 @@ namespace DRIT.Mail.Msg
         /// <summary>
         ///     Store single value with specified property set ID, property long ID and type.
         /// </summary>
-        /// <param name="propertySetIdentifier"></param>
-        /// <param name="propertyLongIdentifier"></param>
-        /// <param name="propertyType"></param>
-        /// <param name="value"></param>
         private void StoreNamedValue(PropertySetIdentifier propertySetIdentifier,ushort propertyLongIdentifier, PropertyType propertyType, byte[] value)
         {
             var propertyIdentifier = this.NamePropertyLookupMap.CreateOrGetPropertyIdentifier(propertyLongIdentifier, propertySetIdentifier);
-            
-            var entry = new FixedLengthPropertyEntry(propertyIdentifier, propertyType);
+            this.StoreValue(propertyIdentifier, propertyType, value);
+        }
 
-            if (PropertyTypeDefinitions.Get(propertyType).IsVariableSize)
-            {
-                this._propertyStream.StoreEntry(entry);
-                this.StoreValueToSubStorage(propertyIdentifier, propertyType, value);
-            }
-            else
-            {
-                entry.Value = value;
-                this._propertyStream.StoreEntry(entry);
-            }
+        private static byte[] WithTerminator(byte[] value, int terminatorLength)
+        {
+            var result = new byte[value.Length + terminatorLength];
+            System.Buffer.BlockCopy(value, 0, result, 0, value.Length);
+            return result;
         }
 
         private void StoreValue(ushort propertyId, PropertyType propertyType, byte[][] value)
@@ -585,58 +688,44 @@ namespace DRIT.Mail.Msg
         /// </remarks>
         private void StoreValueToSubStorage(ushort propertyId, PropertyType propertyType, byte[] value)
         {
-            //Property value exists
-            if (this._propertyIdentifierContainerNameMap.ContainsKey(propertyId))
-            {
-                string containerName = this._propertyIdentifierContainerNameMap[propertyId];
-                var stream = this._storage.GetStream(containerName);
-                stream.SetData(value);
-            }
-            else
-            {
-                var streamName = new StreamName();
-                streamName.PropertyIdentifier = propertyId;
-                streamName.PropertyType = propertyType;
+            var streamName = new StreamName();
+            streamName.PropertyIdentifier = propertyId;
+            streamName.PropertyType = propertyType;
 
-                var entry = this._storage.CreateStream(streamName.Name);
-                entry.SetData(value);      
-                this._propertyIdentifierContainerNameMap.Add(propertyId,streamName.Name);
+            string containerName;
+            if (this._propertyIdentifierContainerNameMap.TryGetValue(propertyId, out containerName))
+            {
+                var existing = this._storage.GetStream(containerName);
+                if (containerName == streamName.Name && existing != null)
+                {
+                    existing.SetData(value);
+                    return;
+                }
+
+                // The property had another type (so another name), or the container is not a stream: it is replaced.
+                this.RemoveValueStreams(propertyId);
             }
+
+            var entry = this._storage.CreateStream(streamName.Name);
+            entry.SetData(value);
+            this._propertyIdentifierContainerNameMap.Add(propertyId, streamName.Name);
         }
 
         internal void StoreVariableLengthMultipleValuedPropertyToSubStorage(ushort propertyId, PropertyType propertyType, byte[][] value)
         {
             var subStorage = new VariableLengthMultiValueLengthsSubStorage(value.Select(x => x.Length), propertyType);
 
-            string lengthsStreamStorageName;
-            ICompoundStream lengthsStreamStorage = null;
-            //Property value exists
-            if (this._propertyIdentifierContainerNameMap.ContainsKey(propertyId))
-            {
-                lengthsStreamStorageName = this._propertyIdentifierContainerNameMap[propertyId];
-                lengthsStreamStorage = this._storage.GetStream(lengthsStreamStorageName);
-                lengthsStreamStorage.SetData(subStorage.ToBytes());
+            var storageName = new StreamName();
+            storageName.PropertyIdentifier = propertyId;
+            storageName.PropertyType = propertyType;
+            string lengthsStreamStorageName = storageName.Name;
 
-                var storageNamesToDelete = this._storage.GetStorageNames().Where(x => x.StartsWith(lengthsStreamStorageName));
-                //Remove sub storage entries
-                foreach (var storageToDelete in storageNamesToDelete)
-                {
-                    this._storage.RemoveStorage(storageToDelete);
-                    
-                }
-            }
-            else
-            {
-                var storageName = new StreamName();
-                storageName.PropertyIdentifier = propertyId;
-                storageName.PropertyType = propertyType;
-                lengthsStreamStorageName = storageName.Name;
-                lengthsStreamStorage = this._storage.CreateStream(storageName.Name);
-                lengthsStreamStorage.SetData(subStorage.ToBytes());
-                
-                
-                this._propertyIdentifierContainerNameMap.Add(propertyId, storageName.Name);
-            }
+            // What the property had before (the streams of the values, and the lengths stream if it has another type) goes.
+            this.RemoveValueStreams(propertyId);
+
+            var lengthsStream = this._storage.CreateStream(lengthsStreamStorageName);
+            lengthsStream.SetData(subStorage.ToBytes());
+            this._propertyIdentifierContainerNameMap.Add(propertyId, lengthsStreamStorageName);
 
             for (int i = 0; i < value.Length; i++)
             {
@@ -648,8 +737,11 @@ namespace DRIT.Mail.Msg
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the named boolean.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetNamedBoolean(PropertySetIdentifier propertySetIdentifier, ushort propertyId, bool value)
         {
             byte[] byteValue = BitConverter.GetBytes(value);
@@ -657,8 +749,11 @@ namespace DRIT.Mail.Msg
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the named date time.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetNamedDateTime(PropertySetIdentifier propertySetIdentifier, ushort propertyId, DateTime value)
         {
             byte[] byteValue = BitConverter.GetBytes(value.ToFileTimeUtc());
@@ -666,8 +761,11 @@ namespace DRIT.Mail.Msg
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the named single.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetNamedSingle(PropertySetIdentifier propertySetIdentifier, ushort propertyId, float value)
         {
             byte[] byteValue = BitConverter.GetBytes(value);
@@ -675,8 +773,11 @@ namespace DRIT.Mail.Msg
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the named double.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetNamedDouble(PropertySetIdentifier propertySetIdentifier, ushort propertyId, double value)
         {
             byte[] byteValue = BitConverter.GetBytes(value);
@@ -684,8 +785,11 @@ namespace DRIT.Mail.Msg
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the named int16.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetNamedInt16(PropertySetIdentifier propertySetIdentifier, ushort propertyId, short value)
         {
             byte[] byteValue = BitConverter.GetBytes(value);
@@ -693,8 +797,11 @@ namespace DRIT.Mail.Msg
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the named int32.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetNamedInt32(PropertySetIdentifier propertySetIdentifier, ushort propertyId, int value)
         {
             byte[] byteValue = BitConverter.GetBytes(value);
@@ -702,8 +809,11 @@ namespace DRIT.Mail.Msg
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the named int64.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetNamedInt64(PropertySetIdentifier propertySetIdentifier, ushort propertyId, long value)
         {
             byte[] byteValue = BitConverter.GetBytes(value);
@@ -711,17 +821,23 @@ namespace DRIT.Mail.Msg
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the named string.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetNamedString(PropertySetIdentifier propertySetIdentifier, ushort propertyId, string value)
         {
-            byte[] byteValue = this.DefaultStringEncoding.GetBytes(value);
+            byte[] byteValue = Encoding.Unicode.GetBytes(value);
             this.StoreNamedValue(propertySetIdentifier, propertyId, PropertyType.PtypString, byteValue);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the named byte array.
         /// </summary>
+        /// <param name="propertySetIdentifier">The property set identifier identifier.</param>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        /// <param name="value">The value to process.</param>
         public void SetNamedByteArray(PropertySetIdentifier propertySetIdentifier, ushort propertyId, byte[] value)
         {
             this.StoreNamedValue(propertySetIdentifier, propertyId, PropertyType.PtypBinary, value);

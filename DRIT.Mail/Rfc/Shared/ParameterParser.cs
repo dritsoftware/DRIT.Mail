@@ -15,6 +15,7 @@ namespace DRIT.Mail.Rfc.Shared
         ///     into a list of <see cref="RfcParameter"/> objects. Handles quoted values and
         ///     comma-separated multi-value parameters (each value becomes a separate entry).
         /// </summary>
+        /// <param name="text">Specifies the text value.</param>
         public static IReadOnlyList<RfcParameter> Parse(string text)
         {
             if (text == null)
@@ -119,6 +120,8 @@ namespace DRIT.Mail.Rfc.Shared
         /// <summary>
         ///     Initializes a new instance of the <see cref="RfcParameter"/> class.
         /// </summary>
+        /// <param name="name">Specifies the name value.</param>
+        /// <param name="value">The value to process.</param>
         public RfcParameter(string name, string value)
         {
             this.Name = name;

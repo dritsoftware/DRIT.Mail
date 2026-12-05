@@ -12,6 +12,7 @@ namespace DRIT.Mail.Rfc.Shared
         /// <summary>
         ///     Escapes special characters in text for iCal/vCard serialization.
         /// </summary>
+        /// <param name="text">Specifies the text value.</param>
         public static string Escape(string text)
         {
             if (text == null)
@@ -50,6 +51,7 @@ namespace DRIT.Mail.Rfc.Shared
         /// <summary>
         ///     Unescapes special characters in iCal/vCard text values.
         /// </summary>
+        /// <param name="text">Specifies the text value.</param>
         public static string Unescape(string text)
         {
             if (text == null)

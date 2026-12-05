@@ -8,7 +8,7 @@
         internal IntegerAttribute()
         {
 
-            this.DataType = TnefDataType.atpString;
+            this.DataType = TnefDataType.atpLong;
         }
 
         internal IntegerAttribute(int size, byte[] bytes)
@@ -21,7 +21,21 @@
 
         internal override void ReadDataAndChecksum(byte[] bytes)
         {
-            this.Value = BitConverter.ToInt32(bytes,0);
+            // attPriority is an atpShort (2 bytes); the other integer attributes are atpLong (4 bytes).
+            if (bytes == null || bytes.Length < 2)
+            {
+                this.Value = 0;
+            }
+            else if (bytes.Length < 4)
+            {
+                this.DataType = TnefDataType.atpShort;
+                this.Value = BitConverter.ToInt16(bytes, 0);
+            }
+            else
+            {
+                this.DataType = TnefDataType.atpLong;
+                this.Value = BitConverter.ToInt32(bytes, 0);
+            }
         }
     }
 }

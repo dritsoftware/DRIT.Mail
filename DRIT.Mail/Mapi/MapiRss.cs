@@ -13,7 +13,7 @@ namespace DRIT.Mail.Mapi
     public class MapiRss : MapiMessage
     {
         /// <summary>
-        /// The MessageClassName method.
+        /// Stores the message class name value used by this type.
         /// </summary>
         public const string MessageClassName = "IPM.Post.RSS";
 
@@ -27,6 +27,7 @@ namespace DRIT.Mail.Mapi
         /// <summary>
         /// Initializes a new instance of the <see cref="MapiRss"/> class.
         /// </summary>
+        /// <param name="mapiPropertyReaderWriter">The mapi property reader writer used by the operation.</param>
         internal MapiRss(AbstractMapiPropertyReaderWriter mapiPropertyReaderWriter)
             : base(mapiPropertyReaderWriter)
         {

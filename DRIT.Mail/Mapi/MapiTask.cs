@@ -21,7 +21,7 @@ namespace DRIT.Mail.Mapi
     public class MapiTask : MapiMessage
     {
         /// <summary>
-        /// The MessageClassName method.
+        /// Stores the message class name value used by this type.
         /// </summary>
         public const string MessageClassName = "IPM.Task";
 
@@ -36,6 +36,7 @@ namespace DRIT.Mail.Mapi
         /// <summary>
         /// Initializes a new instance of the <see cref="MapiTask"/> class.
         /// </summary>
+        /// <param name="mapiPropertyReaderWriter">The mapi property reader writer used by the operation.</param>
         internal MapiTask(AbstractMapiPropertyReaderWriter mapiPropertyReaderWriter)
             : this(mapiPropertyReaderWriter, mapiPropertyReaderWriter)
         {
@@ -89,12 +90,12 @@ namespace DRIT.Mail.Mapi
         {
             get
             {
-                return this.GetNullableTime(PropertySetIdentifier.Messaging, Constants.PidLidCommonStart);
+                return this.GetNullableTime(PropertySetIdentifier.Common, Constants.PidLidCommonStart);
             }
 
             set
             {
-                this.SetTime(PropertySetIdentifier.Messaging, Constants.PidLidCommonStart, value);
+                this.SetTime(PropertySetIdentifier.Common, Constants.PidLidCommonStart, value);
             }
         }
 
@@ -108,11 +109,11 @@ namespace DRIT.Mail.Mapi
         {
             get
             {
-                return this.GetNullableTime(PropertySetIdentifier.Messaging, Constants.PidLidCommonEnd);
+                return this.GetNullableTime(PropertySetIdentifier.Common, Constants.PidLidCommonEnd);
             }
             set
             {
-                this.SetTime(PropertySetIdentifier.Messaging, Constants.PidLidCommonEnd, value);
+                this.SetTime(PropertySetIdentifier.Common, Constants.PidLidCommonEnd, value);
             }
         }
 
@@ -178,12 +179,12 @@ namespace DRIT.Mail.Mapi
         {
             get
             {
-                return this.GetNullableInteger32(PropertySetIdentifier.Task, Constants.PidLidTaskMode);
+                return this.GetNullableInteger32(PropertySetIdentifier.Common, Constants.PidLidTaskMode);
             }
 
             set
             {
-                this.SetInteger32(PropertySetIdentifier.Task, Constants.PidLidTaskMode, value);
+                this.SetInteger32(PropertySetIdentifier.Common, Constants.PidLidTaskMode, value);
             }
         }
 
@@ -1080,12 +1081,12 @@ namespace DRIT.Mail.Mapi
         {
             get
             {
-                return this.GetBinary(PropertySetIdentifier.Task, Constants.PidLidTaskGlobalId);
+                return this.GetBinary(PropertySetIdentifier.Common, Constants.PidLidTaskGlobalId);
             }
 
             set
             {
-                this.SetBinary(PropertySetIdentifier.Task, Constants.PidLidTaskGlobalId, value);
+                this.SetBinary(PropertySetIdentifier.Common, Constants.PidLidTaskGlobalId, value);
             }
         }
 

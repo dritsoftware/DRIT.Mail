@@ -305,7 +305,7 @@ namespace DRIT.Mail.Rfc.Mbox.UnitTest
         }
 
         [TestMethod]
-        public void Load_GemBoxCollectionMbox_LoadsTwoMessages()
+        public void Load_SampleCollectionMbox_LoadsTwoMessages()
         {
             byte[] mbox = LoadEmbeddedResource("DRIT.Mail.Rfc.Mbox.UnitTest.TestFiles.Collection.mbox");
 
@@ -320,7 +320,7 @@ namespace DRIT.Mail.Rfc.Mbox.UnitTest
         }
 
         [TestMethod]
-        public void LoadAddSave_GemBoxCollectionMbox_RoundTripsWithAddedMessage()
+        public void LoadAddSave_SampleCollectionMbox_RoundTripsWithAddedMessage()
         {
             byte[] mbox = LoadEmbeddedResource("DRIT.Mail.Rfc.Mbox.UnitTest.TestFiles.Collection.mbox");
 

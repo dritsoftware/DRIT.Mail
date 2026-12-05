@@ -1,4 +1,4 @@
-﻿namespace DRIT.Mail.Rfc.Mime
+namespace DRIT.Mail.Rfc.Mime
 {
     using System;
     using System.Collections.Generic;
@@ -20,6 +20,7 @@
         /// <summary>
         ///     Initializes a new instance of the <see cref="MimeReader"/> class.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         public MimeReader(Stream stream)
             : this(stream, false)
         {
@@ -28,6 +29,8 @@
         /// <summary>
         ///     Initializes a new instance of the <see cref="MimeReader"/> class.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
+        /// <param name="leaveOpen">The leave open used by the operation.</param>
         public MimeReader(Stream stream, bool leaveOpen)
         {
             this.stream = stream ?? throw new ArgumentNullException(nameof(stream));
@@ -39,7 +42,33 @@
         /// </summary>
         public MimeMessage ReadMessage()
         {
-            byte[] allBytes = ReadAllBytes(this.stream);
+            return ParseMessage(ReadAllBytes(this.stream));
+        }
+
+        /// <summary>
+        /// Parses a complete MIME message from its raw bytes.
+        /// </summary>
+        /// <param name="allBytes">The complete RFC 5322 message.</param>
+        /// <returns>The parsed MIME message.</returns>
+        internal static MimeMessage ParseMessage(byte[] allBytes)
+        {
+            return ParseMessage(allBytes, 0);
+        }
+
+        /// <summary>
+        ///     The deepest level of multipart and message/rfc822 entities that is parsed. A deeper one is kept as
+        ///     it is (a <see cref="MimePart"/> with the bytes), so a message cannot make the reader work for
+        ///     a time that grows with the square of its size.
+        /// </summary>
+        internal const int MaxNestingDepth = 100;
+
+        internal static MimeMessage ParseMessage(byte[] allBytes, int depth)
+        {
+            if (allBytes == null)
+            {
+                throw new ArgumentNullException(nameof(allBytes));
+            }
+
             int separator = FindHeaderBodySeparator(allBytes);
             byte[] headerBytes;
             byte[] bodyBytes;
@@ -58,7 +87,7 @@
             }
 
             var headers = ParseHeadersFromBytes(headerBytes);
-            MimeEntity body = ParseEntity(headers, bodyBytes);
+            MimeEntity body = ParseEntity(headers, bodyBytes, depth);
 
             string? subject = headers.GetValue("Subject");
             string? messageId = ExtractMessageId(headers.GetValue("Message-ID"));
@@ -76,7 +105,7 @@
             string? textBody = null;
             string? htmlBody = null;
             var attachments = new List<MimeAttachment>();
-            ExtractBodies(body, ref textBody, ref htmlBody, attachments);
+            ExtractBodies(body, ref textBody, ref htmlBody, attachments, true);
 
             return new MimeMessage(
                 headers,
@@ -125,6 +154,11 @@
 
         internal static MimeEntity ParseEntity(MimeHeaderCollection headers, byte[] bodyBytes)
         {
+            return ParseEntity(headers, bodyBytes, 0);
+        }
+
+        internal static MimeEntity ParseEntity(MimeHeaderCollection headers, byte[] bodyBytes, int depth)
+        {
             ContentType contentType = GetContentType(headers);
             ContentDisposition? disposition = GetContentDisposition(headers);
             string? contentId = headers.GetValue("Content-ID");
@@ -132,7 +166,12 @@
 
             if (contentType.IsMultipart)
             {
-                return ParseMultipart(headers, contentType, disposition, contentId, transferEncoding, bodyBytes);
+                if (depth >= MaxNestingDepth)
+                {
+                    return ParseMimePart(headers, contentType, disposition, contentId, transferEncoding, bodyBytes);
+                }
+
+                return ParseMultipart(headers, contentType, disposition, contentId, transferEncoding, bodyBytes, depth);
             }
 
             string subtype = contentType.MediaSubtype;
@@ -144,7 +183,12 @@
             if (contentType.MediaType.Equals("message", StringComparison.OrdinalIgnoreCase) &&
                 string.Equals(subtype, "rfc822", StringComparison.OrdinalIgnoreCase))
             {
-                return ParseMessagePart(headers, contentType, disposition, contentId, transferEncoding, bodyBytes);
+                if (depth >= MaxNestingDepth)
+                {
+                    return ParseMimePart(headers, contentType, disposition, contentId, transferEncoding, bodyBytes);
+                }
+
+                return ParseMessagePart(headers, contentType, disposition, contentId, transferEncoding, bodyBytes, depth);
             }
 
             return ParseMimePart(headers, contentType, disposition, contentId, transferEncoding, bodyBytes);
@@ -156,10 +200,18 @@
             ContentDisposition? disposition,
             string? contentId,
             ContentTransferEncoding transferEncoding,
-            byte[] bodyBytes)
+            byte[] bodyBytes,
+            int depth)
         {
-            string boundary = contentType.Boundary ?? GenerateBoundary();
-            var partBytes = MultipartParser.Split(bodyBytes, boundary);
+            // A multipart without a usable boundary parameter: take the boundary from the body, and if there is
+            // none (or no part is found) keep the body as it is instead of dropping it.
+            string? boundary = string.IsNullOrWhiteSpace(contentType.Boundary) ? GuessBoundary(bodyBytes) : contentType.Boundary;
+            IReadOnlyList<byte[]> partBytes = boundary == null ? new List<byte[]>() : MultipartParser.Split(bodyBytes, boundary);
+            if (boundary == null || (partBytes.Count == 0 && HasContent(bodyBytes)))
+            {
+                return ParseMimePart(headers, contentType, disposition, contentId, transferEncoding, bodyBytes);
+            }
+
             var parts = new List<MimeEntity>(partBytes.Count);
 
             foreach (byte[] partBytes2 in partBytes)
@@ -182,10 +234,73 @@
                 }
 
                 var partHeaders = ParseHeadersFromBytes(partHeaderBytes);
-                parts.Add(ParseEntity(partHeaders, partBodyBytes));
+                MimeEntity part = ParseEntity(partHeaders, partBodyBytes, depth + 1);
+                part.RawBytes = partBytes2;
+                parts.Add(part);
             }
 
             return new Multipart(headers, contentType, disposition, contentId, transferEncoding, boundary, parts);
+        }
+
+        private static bool HasContent(byte[] bytes)
+        {
+            foreach (byte b in bytes)
+            {
+                if (b > 0x20)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        ///     Finds the boundary of a multipart whose Content-Type has none: the first line that starts with
+        ///     <c>--</c> and is repeated later in the body (the next delimiter or the closing one).
+        /// </summary>
+        private static string? GuessBoundary(byte[] body)
+        {
+            string text = Encoding.ASCII.GetString(body);
+            string[] lines = text.Split('\n');
+            int candidates = 0;
+            for (int i = 0; i < lines.Length && candidates < 50; i++)
+            {
+                string line = lines[i].TrimEnd();
+                if (line.Length <= 2 || !line.StartsWith("--", StringComparison.Ordinal) || line.IndexOf(' ') >= 0)
+                {
+                    continue;
+                }
+
+                candidates++;
+                string candidate = line.Substring(2);
+                if (candidate.EndsWith("--", StringComparison.Ordinal))
+                {
+                    candidate = candidate.Substring(0, candidate.Length - 2);
+                }
+
+                if (candidate.Length == 0)
+                {
+                    continue;
+                }
+
+                int count = 0;
+                for (int j = i; j < lines.Length; j++)
+                {
+                    string other = lines[j].TrimEnd();
+                    if (other == "--" + candidate || other == "--" + candidate + "--")
+                    {
+                        count++;
+                    }
+                }
+
+                if (count >= 2)
+                {
+                    return candidate;
+                }
+            }
+
+            return null;
         }
 
         private static TextPart ParseTextPart(
@@ -199,7 +314,7 @@
             Encoding encoding = GetEncoding(contentType.Charset);
             byte[] decoded = DecodeBody(bodyBytes, transferEncoding);
             string text = encoding.GetString(decoded);
-            return new TextPart(headers, contentType, disposition, contentId, transferEncoding, text, encoding);
+            return new TextPart(headers, contentType, disposition, contentId, transferEncoding, text, encoding) { DecodedBytes = decoded };
         }
 
         private static MimePart ParseMimePart(
@@ -220,18 +335,54 @@
             ContentDisposition? disposition,
             string? contentId,
             ContentTransferEncoding transferEncoding,
-            byte[] bodyBytes)
+            byte[] bodyBytes,
+            int depth)
         {
             byte[] decoded = DecodeBody(bodyBytes, transferEncoding);
-            using var ms = new MemoryStream(decoded);
-            var embeddedMessage = MimeMessage.Load(ms);
-            return new MessagePart(headers, contentType, disposition, contentId, transferEncoding, embeddedMessage);
+            MimeMessage embeddedMessage = ParseMessage(decoded, depth + 1);
+            return new MessagePart(headers, contentType, disposition, contentId, transferEncoding, embeddedMessage) { DecodedBytes = decoded };
         }
 
-        private static void ExtractBodies(MimeEntity entity, ref string? textBody, ref string? htmlBody, List<MimeAttachment> attachments)
+        /// <summary>
+        ///     Tells whether a text part is a file that was attached and not the body: it is declared an attachment, or
+        ///     it has a file name and is not declared inline, or it is of a text type that is not a body type
+        ///     (<c>text/calendar</c>, <c>text/csv</c>, <c>text/xml</c> and so on).
+        /// </summary>
+        private static bool IsTextAttachment(TextPart part)
+        {
+            var disposition = part.ContentDisposition;
+            if (disposition != null && disposition.IsAttachment)
+            {
+                return true;
+            }
+
+            if (!part.IsPlain && !part.IsHtml)
+            {
+                return true;
+            }
+
+            bool inline = disposition != null && disposition.IsInline;
+            string? fileName = disposition?.FileName;
+            return !inline && !string.IsNullOrEmpty(fileName);
+        }
+
+        private static void ExtractBodies(MimeEntity entity, ref string? textBody, ref string? htmlBody, List<MimeAttachment> attachments, bool topLevel = false)
         {
             if (entity is TextPart textPart)
             {
+                // a message that is one text part has that text as its body, unless it is declared an attachment
+                bool declared = textPart.ContentDisposition != null && textPart.ContentDisposition.IsAttachment;
+                if ((!topLevel || declared) && IsTextAttachment(textPart))
+                {
+                    attachments.Add(new MimeAttachment(
+                        textPart.ContentDisposition?.FileName ?? textPart.ContentType.Name,
+                        textPart.ContentId,
+                        textPart.ContentType,
+                        textPart.DecodedBytes ?? textPart.Encoding.GetBytes(textPart.Text),
+                        textPart.ContentDisposition != null && textPart.ContentDisposition.IsInline));
+                    return;
+                }
+
                 if (textPart.IsPlain && textBody == null)
                 {
                     textBody = textPart.Text;
@@ -268,7 +419,20 @@
 
             if (entity is MessagePart messagePart)
             {
-                ExtractBodies(messagePart.Message.Body, ref textBody, ref htmlBody, attachments);
+                if (topLevel)
+                {
+                    // the whole message is a message/rfc822 entity: its content is the content of the message
+                    ExtractBodies(messagePart.Message.Body, ref textBody, ref htmlBody, attachments);
+                    return;
+                }
+
+                // an attached message is an attachment (its text must not become the body of the message that holds it)
+                attachments.Add(new MimeAttachment(
+                    messagePart.ContentDisposition?.FileName ?? messagePart.ContentType.Name,
+                    messagePart.ContentId,
+                    messagePart.ContentType,
+                    messagePart.DecodedBytes ?? Array.Empty<byte>(),
+                    messagePart.ContentDisposition != null && messagePart.ContentDisposition.IsInline));
             }
         }
 
@@ -302,14 +466,8 @@
             foreach (var p in header.Parameters)
             {
                 sb.Append("; ").Append(p.Name).Append('=');
-                if (p.Value.Length > 0 && p.Value[0] != '"')
-                {
-                    sb.Append('"').Append(p.Value).Append('"');
-                }
-                else
-                {
-                    sb.Append(p.Value);
-                }
+                // the value was unquoted when it was read; quote it again (with \" and \\) for the next parser
+                sb.Append('"').Append(p.Value.Replace("\\", "\\\\").Replace("\"", "\\\"")).Append('"');
             }
 
             return sb.ToString();
@@ -376,7 +534,7 @@
 
             try
             {
-                return Encoding.GetEncoding(charset);
+                return TextEncodings.Get(charset);
             }
             catch
             {
@@ -408,8 +566,38 @@
         private static MimeHeaderCollection ParseHeadersFromBytes(byte[] headerBytes)
         {
             using var ms = new MemoryStream(headerBytes);
-            using var lineReader = new LineReader(ms, Encoding.ASCII, LineFoldingMode.Mime, true);
-            return HeaderParser.Parse(lineReader);
+            // The bytes are read one for one (ISO-8859-1) and the lines that are not ASCII are decoded afterwards:
+            // as UTF-8 when they are valid UTF-8 (RFC 6532), else with the Windows code page 1252.
+            using var lineReader = new LineReader(ms, TextEncodings.Get("ISO-8859-1"), LineFoldingMode.Mime, true);
+            return HeaderParser.Parse(lineReader, DecodeRawHeaderLine);
+        }
+
+        private static string DecodeRawHeaderLine(string line)
+        {
+            bool ascii = true;
+            foreach (char c in line)
+            {
+                if (c > 127)
+                {
+                    ascii = false;
+                    break;
+                }
+            }
+
+            if (ascii)
+            {
+                return line;
+            }
+
+            byte[] bytes = TextEncodings.Get("ISO-8859-1").GetBytes(line);
+            try
+            {
+                return new UTF8Encoding(false, true).GetString(bytes);
+            }
+            catch (ArgumentException)
+            {
+                return TextEncodings.Get("windows-1252").GetString(bytes);
+            }
         }
 
         private static byte[] ReadAllBytes(Stream stream)
@@ -521,7 +709,7 @@
         }
 
         /// <summary>
-        /// The Dispose method.
+        /// Processes the dispose data.
         /// </summary>
         public void Dispose()
         {

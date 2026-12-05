@@ -36,7 +36,8 @@ namespace DRIT.Mail.Mapi.Property
             this.Add(new PropertySetDefinition(PropertySetIdentifier.PostRss, "RSS feed", "PSETID_PostRss", new Guid("00062041-0000-0000-C000-000000000046")));
             this.Add(new PropertySetDefinition(PropertySetIdentifier.Task, "Task", "PSETID_Task", new Guid("00062003-0000-0000-C000-000000000046")));
             this.Add(new PropertySetDefinition(PropertySetIdentifier.UnifiedMessaging, "Unified Messaging", "PSETID_UnifiedMessaging", new Guid("4442858E-A9E3-4E80-B900-317A210CC15B")));
-            this.Add(new PropertySetDefinition(PropertySetIdentifier.Mapi, "Unified messaging", "PSETID_UnifiedMessaging", new Guid("4442858E-A9E3-4E80-B900-317A210CC15B")));
+            // PS_MAPI is the set of the MAPI property tags themselves; the name map stores it as wGuid 1.
+            this.Add(new PropertySetDefinition(PropertySetIdentifier.Mapi, "Common", "PS_MAPI", new Guid("00020328-0000-0000-C000-000000000046")));
             this.Add(new PropertySetDefinition(PropertySetIdentifier.AirSync, "Sync", "PSETID_AirSync", new Guid("71035549-0739-4DCB-9163-00F0580DBBDF")));
             this.Add(new PropertySetDefinition(PropertySetIdentifier.Sharing, "Sharing", "PSETID_Sharing", new Guid("00062040-0000-0000-C000-000000000046")));
             this.Add(new PropertySetDefinition(PropertySetIdentifier.ExtractedEntities, "Extracted entities", "PSETID_XmlExtractedEntities", new Guid("23239608-685D-4732-9C55-4C95CB4E8E33")));
@@ -46,6 +47,7 @@ namespace DRIT.Mail.Mapi.Property
         /// <summary>
         /// Adds the specified item.
         /// </summary>
+        /// <param name="definition">Specifies the definition value.</param>
         public void Add(PropertySetDefinition definition)
         {
             this._items.Add(definition);
@@ -53,8 +55,9 @@ namespace DRIT.Mail.Mapi.Property
         }
 
         /// <summary>
-        /// The IndexOf method.
+        /// Processes the index of data.
         /// </summary>
+        /// <param name="guid">The guid identifier.</param>
         public int IndexOf(Guid guid)
         {
             return this._guids.IndexOf(guid);
@@ -72,8 +75,9 @@ namespace DRIT.Mail.Mapi.Property
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the by guid.
         /// </summary>
+        /// <param name="guid">The guid identifier.</param>
         public PropertySetDefinition GetByGuid(Guid guid)
         {
             return this._items.FirstOrDefault(
@@ -81,8 +85,9 @@ namespace DRIT.Mail.Mapi.Property
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the by identifier.
         /// </summary>
+        /// <param name="identifier">The identifier identifier.</param>
         public PropertySetDefinition GetByIdentifier(PropertySetIdentifier identifier)
         {
             return this._items.FirstOrDefault(
@@ -90,8 +95,9 @@ namespace DRIT.Mail.Mapi.Property
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the by name.
         /// </summary>
+        /// <param name="name">Specifies the name value.</param>
         public PropertySetDefinition GetByName(string name)
         {
             return this._items.FirstOrDefault(

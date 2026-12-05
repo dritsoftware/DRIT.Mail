@@ -16,8 +16,6 @@ namespace DRIT.Mail.Rfc.SMime
     /// </summary>
     internal static class CmsEnvelopedDataBuilder
     {
-        private const int AesBlockSize = 16;
-
         /// <summary>
         ///     Creates a CMS EnvelopedData structure wrapping the given content, encrypted
         ///     for the given recipients. Returns the DER-encoded ContentInfo bytes.
@@ -42,9 +40,9 @@ namespace DRIT.Mail.Rfc.SMime
             int keySizeBytes = keySizeBits / 8;
 
             byte[] contentEncryptionKey = GenerateRandomBytes(keySizeBytes);
-            byte[] iv = GenerateRandomBytes(AesBlockSize);
+            byte[] iv = GenerateRandomBytes(SMimeAlgorithmMap.GetBlockSize(algorithm));
 
-            byte[] encryptedContent = AesCbcEncrypt(content, contentEncryptionKey, iv);
+            byte[] encryptedContent = CbcEncrypt(algorithm, content, contentEncryptionKey, iv);
 
             var recipientInfos = new List<RecipientInfo>();
             foreach (var recipientCert in recipients)
@@ -77,19 +75,12 @@ namespace DRIT.Mail.Rfc.SMime
             return CmsWriter.WriteContentInfo(CmsOids.EnvelopedData, envelopedDataDer);
         }
 
-        private static byte[] AesCbcEncrypt(byte[] content, byte[] key, byte[] iv)
+        private static byte[] CbcEncrypt(SMimeEncryptionAlgorithm algorithm, byte[] content, byte[] key, byte[] iv)
         {
-            using (var aes = Aes.Create())
+            using (SymmetricAlgorithm cipher = SMimeAlgorithmMap.CreateCipher(algorithm, key, iv))
+            using (var encryptor = cipher.CreateEncryptor())
             {
-                aes.Key = key;
-                aes.IV = iv;
-                aes.Mode = CipherMode.CBC;
-                aes.Padding = PaddingMode.PKCS7;
-
-                using (var encryptor = aes.CreateEncryptor())
-                {
-                    return encryptor.TransformFinalBlock(content, 0, content.Length);
-                }
+                return encryptor.TransformFinalBlock(content, 0, content.Length);
             }
         }
 

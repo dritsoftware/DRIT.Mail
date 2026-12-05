@@ -18,6 +18,7 @@ namespace DRIT.Mail.Msg.Office.Compound.Write
         /// from the full list of FAT sector locations.
         /// Returns a 109-element array (unused entries are FREESECT).
         /// </summary>
+        /// <param name="fatSectorLocations">The fat sector locations used by the operation.</param>
         internal static int[] ComputeHeaderDifatEntries(IReadOnlyList<int> fatSectorLocations)
         {
             var entries = new int[SectorMath.HeaderFatEntryCount];
@@ -35,11 +36,6 @@ namespace DRIT.Mail.Msg.Office.Compound.Write
         /// Each DIFAT sector contains (sectorSize/4 - 1) FAT locations, plus a
         /// next-DIFAT-sector pointer at the end.
         /// </summary>
-        /// <param name="fatSectorLocations">All FAT sector locations.</param>
-        /// <param name="headerEntryCount">How many are stored in the header (109).</param>
-        /// <param name="sectorSize">The sector size (512 or 4096).</param>
-        /// <param name="difatSectorChain">The chain of DIFAT sector indices (output).</param>
-        /// <param name="difatSectorData">The raw data for each DIFAT sector (output).</param>
         internal static void ComputeDifatSectors(
             IReadOnlyList<int> fatSectorLocations,
             int headerEntryCount,
@@ -121,6 +117,8 @@ namespace DRIT.Mail.Msg.Office.Compound.Write
         /// Calculates how many additional FAT sectors are needed to cover
         /// a given number of data sectors, and returns the new total FAT sector count.
         /// </summary>
+        /// <param name="totalDataSectors">The total data sectors used by the operation.</param>
+        /// <param name="entriesPerFatSector">The entries per fat sector used by the operation.</param>
         internal static int CalculateFatSectorCount(int totalDataSectors, int entriesPerFatSector)
         {
             // Each FAT sector covers `entriesPerFatSector` sectors.

@@ -12,20 +12,21 @@ namespace DRIT.Mail.Mapi.Structures.OXOCAL
     internal class PatternTypeSpecificWeek
     {
         /// <summary>
-        /// The _recurrencePatternStructure method.
+        /// Stores the recurrence pattern structure value used by this type.
         /// </summary>
         protected RecurrencePatternStructure _recurrencePatternStructure;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="PatternTypeSpecificWeek"/> class.
         /// </summary>
+        /// <param name="recurrencePatternStructure">The recurrence pattern structure used by the operation.</param>
         public PatternTypeSpecificWeek(RecurrencePatternStructure recurrencePatternStructure)
         {
             this._recurrencePatternStructure = recurrencePatternStructure;
         }
 
         /// <summary>
-        /// The DaysValue method.
+        /// Gets or sets the days value value.
         /// </summary>
         protected virtual uint DaysValue
         {
@@ -178,8 +179,9 @@ namespace DRIT.Mail.Mapi.Structures.OXOCAL
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the day of week.
         /// </summary>
+        /// <param name="dayOfWeek">The day of week used by the operation.</param>
         public void SetDayOfWeek(DayOfWeek dayOfWeek)
         {
             //TODO Test

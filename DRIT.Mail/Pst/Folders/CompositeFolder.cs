@@ -11,6 +11,7 @@
     using DRIT.Mail.Pst.NDBLayer;
     using DRIT.Mail.Pst.NDBLayer.DataStructures;
     using DRIT.Mail.Pst.PhysicalLayout;
+    using DRIT.Mail.Pst.Validation;
     using DRIT.Mail.Pst.LTPLayer.PropertyContext;
 
     /// <summary>
@@ -115,13 +116,14 @@
         /// 
         /// </summary>
         /// <returns></returns>
+        /// <remarks>The item is only part of the file once it is saved (<c>Save</c>): one that is never saved is dropped when the file is written.</remarks>
         public PstAppointment AddAppointment()
         {
             if (this.Class.Value != Mapi.API.Class.Appointment)
             {
                 throw new InvalidOperationException("Cannot add appointment to a non Appointment specific folder");
             }
-            var mapiAppointment = new PstMapiAppointment(this.CreatePropertyContextMapiPropertyReaderWriter());
+            var mapiAppointment = new PstMapiAppointment(this.CreatePropertyContextMapiPropertyReaderWriter(true));
             return PstAppointment.CreateNew(mapiAppointment,TimeZoneInfo.Local);
         }
 
@@ -129,9 +131,28 @@
         ///     Creates a property context for the message item.
         /// </summary>
         /// <returns></returns>
+        private readonly List<long> _itemsBuiltByCaller = new List<long>();
+
         private PropertyContextMapiPropertyReaderWriter CreatePropertyContextMapiPropertyReaderWriter()
         {
+            return this.CreatePropertyContextMapiPropertyReaderWriter(false);
+        }
+
+        /// <summary>
+        ///     Creates the message node, its row in the contents table and its property context.
+        /// </summary>
+        /// <param name="isBuiltByCaller">
+        ///     Whether the caller fills the item and saves it later (<c>AddAppointment</c> and the like): when it is never
+        ///     saved the node is dropped at the next write instead of staying behind as an empty message.
+        /// </param>
+        private PropertyContextMapiPropertyReaderWriter CreatePropertyContextMapiPropertyReaderWriter(bool isBuiltByCaller)
+        {
             var node = this.File.NodeDatabase.AddNode(NidType.NID_TYPE_NORMAL_MESSAGE);
+            if (isBuiltByCaller)
+            {
+                this._itemsBuiltByCaller.Add(node.NbtEntry.Nid);
+            }
+
             node.NbtEntry.ParentNid = this._compositeFolderNbtEntry.FolderNodeEntry.Nid;
             var row = this.ContentsTable.AddRow(node.NbtEntry.Nid);
             var folderContentsRow = new FolderContentsTableContextRow(this.ContentsTable, row);
@@ -145,8 +166,9 @@
         }
 
         /// <summary>
-        /// The AddContact method.
+        /// Adds the contact.
         /// </summary>
+        /// <remarks>The item is only part of the file once it is saved (<c>Save</c>): one that is never saved is dropped when the file is written.</remarks>
         public PstContact AddContact()
         {
             if (this.Class.Value != Mapi.API.Class.Contact)
@@ -154,13 +176,14 @@
                 throw new InvalidOperationException("Cannot add contact to a non Contact specific folder");
             }
 
-            var mapiContact = new PstMapiContact(this.CreatePropertyContextMapiPropertyReaderWriter());
+            var mapiContact = new PstMapiContact(this.CreatePropertyContextMapiPropertyReaderWriter(true));
             return new PstContact(mapiContact);
         }
 
         /// <summary>
-        /// The AddEmailMessage method.
+        /// Adds the email message.
         /// </summary>
+        /// <remarks>The item is only part of the file once it is saved (<c>Save</c>): one that is never saved is dropped when the file is written.</remarks>
         public PstEmailMessage AddEmailMessage()
         {
             if (this.Class.Value != Mapi.API.Class.Mail)
@@ -168,13 +191,14 @@
                 throw new InvalidOperationException("Cannot add contact to a non Contact specific folder");
             }
 
-            var mapiEmailMessage = new PstMapiEmailMessage(this.CreatePropertyContextMapiPropertyReaderWriter(),this);
+            var mapiEmailMessage = new PstMapiEmailMessage(this.CreatePropertyContextMapiPropertyReaderWriter(true),this);
             return new PstEmailMessage(mapiEmailMessage);
         }
 
         /// <summary>
-        /// The AddTask method.
+        /// Adds the task.
         /// </summary>
+        /// <remarks>The item is only part of the file once it is saved (<c>Save</c>): one that is never saved is dropped when the file is written.</remarks>
         public PstTask AddTask()
         {
             if (this.Class.Value != Mapi.API.Class.Task)
@@ -182,24 +206,107 @@
                 throw new InvalidOperationException("Cannot add task to a non task specific folder");
             }
 
-            var mapiTask = new PstMapiTask(this.CreatePropertyContextMapiPropertyReaderWriter());
+            var mapiTask = new PstMapiTask(this.CreatePropertyContextMapiPropertyReaderWriter(true));
 
             return PstTask.CreateNew(mapiTask);
         }
 
         /// <summary>
-        /// The AddMapiMessage method.
+        /// Adds the mapi message.
         /// </summary>
+        /// <param name="otherMapiMessage">The other mapi message used by the operation.</param>
         public void AddMapiMessage(MapiMessage otherMapiMessage)
         {
-            var mapiMessage = new PstMapiMessage(this.CreatePropertyContextMapiPropertyReaderWriter(),this);
-            mapiMessage.From(otherMapiMessage);
-            mapiMessage.Write();
+            this.AddCopyOfMessage(otherMapiMessage);
+        }
+
+        /// <summary>Adds a copy of the message and returns the new message of this folder.</summary>
+        internal PstMapiMessage AddCopy(MapiMessage source)
+        {
+            return this.AddCopyOfMessage(source);
+        }
+
+        /// <summary>The direct sub folders of this folder (<see cref="GetDepthFirstSubFolderEnumerator"/> gives all descendants).</summary>
+        internal IEnumerable<CompositeFolder> SubFolders => this._subCompositeFolders.Values;
+
+        /// <summary>
+        ///     Copies a message into a new message of this folder. When copying fails the new message is removed again, so
+        ///     the folder does not keep an empty message that every later read has to skip.
+        /// </summary>
+        private PstMapiMessage AddCopyOfMessage(MapiMessage source)
+        {
+            var mapiMessage = new PstMapiMessage(this.CreatePropertyContextMapiPropertyReaderWriter(), this);
+            try
+            {
+                mapiMessage.From(source);
+                mapiMessage.Write();
+            }
+            catch
+            {
+                this.RemoveFailedMessage(mapiMessage);
+                throw;
+            }
+
             var flags = mapiMessage.MessageFlags;
             if (flags.HasValue && (flags.Value & (uint)MessageFlagValues.mfRead) == 1)
             {
                 this.Folder.ContentUnreadCount--;
-            }     
+            }
+
+            return mapiMessage;
+        }
+
+        private void RemoveFailedMessage(PstMapiMessage mapiMessage)
+        {
+            this.RemoveMessageNode(((INdbFolderItem)mapiMessage).Node.NbtEntry.Nid);
+        }
+
+        /// <summary>
+        ///     Removes the nodes of items that <c>AddAppointment</c>, <c>AddContact</c>, <c>AddEmailMessage</c> and
+        ///     <c>AddTask</c> created and that were never saved: they have no data and would be empty messages.
+        /// </summary>
+        private void DropUnsavedItems()
+        {
+            if (this._itemsBuiltByCaller.Count == 0)
+            {
+                return;
+            }
+
+            var nids = this._itemsBuiltByCaller.ToArray();
+            this._itemsBuiltByCaller.Clear();
+            foreach (var nid in nids)
+            {
+                DRIT.Mail.Pst.NDBLayer.Pages.BTrees.INbtEntry entry;
+                if (this._file.NodeDatabase.Nodes.TryGetValue(nid, out entry) && entry.BlockIdValue == 0)
+                {
+                    this.RemoveMessageNode(nid);
+                }
+            }
+        }
+
+        private void RemoveMessageNode(long nid)
+        {
+            try
+            {
+                this._file.NodeDatabase.RemoveNode(nid);
+            }
+            catch (Exception)
+            {
+                // The message was only partly built: what cannot be released is freed when the file is written.
+                this._file.NodeDatabase.Nodes.Remove(nid);
+                this._file.NodeDatabase.InvalidateNodesByIndex();
+            }
+
+            try
+            {
+                this.ContentsTable.DeleteRow((uint)nid);
+            }
+            catch (Exception)
+            {
+            }
+
+            this.Folder.ContentCount--;
+            this.Folder.ContentUnreadCount--;
         }
 
         /// <summary>
@@ -208,14 +315,7 @@
         /// <param name="otherMapiMessage">The message to copy into this folder.</param>
         public void AddMapiMessage(PstMapiMessage otherMapiMessage)
         {
-            var mapiMessage = new PstMapiMessage(this.CreatePropertyContextMapiPropertyReaderWriter(), this);
-            mapiMessage.From(otherMapiMessage);
-            mapiMessage.Write();
-            var flags = mapiMessage.MessageFlags;
-            if (flags.HasValue && (flags.Value & (uint)MessageFlagValues.mfRead) == 1)
-            {
-                this.Folder.ContentUnreadCount--;
-            }
+            this.AddCopyOfMessage(otherMapiMessage);
         }
 
         /// <summary>
@@ -257,7 +357,7 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the depth first folder enumerator.
         /// </summary>
         public IEnumerator<CompositeFolder> GetDepthFirstFolderEnumerator()
         {
@@ -299,7 +399,7 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the depth first sub folder enumerator.
         /// </summary>
         public IEnumerator<CompositeFolder> GetDepthFirstSubFolderEnumerator()
         {
@@ -314,47 +414,101 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the mapi appointments.
         /// </summary>
         public IEnumerable<PstMapiAppointment> GetMapiAppointments()
         {
-            return this.GetMessageNodes().Select(x => PstMapiAppointment.Get(this.File, x));
+            return this.CreateMessages(x => PstMapiAppointment.Get(this.File, x));
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the mapi contacts.
         /// </summary>
         public IEnumerable<PstMapiContact> GetMapiContacts()
         {
-            return this.GetMessageNodes().Select(x => PstMapiContact.Get(this.File, x));
+            return this.CreateMessages(x => PstMapiContact.Get(this.File, x));
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the mapi email messages.
         /// </summary>
         public IEnumerable<PstMapiEmailMessage> GetMapiEmailMessages()
         {
-            return this.GetMessageNodes().Select(x => new PstMapiEmailMessage(this.File, x,this));
+            return this.CreateMessages(x => new PstMapiEmailMessage(this.File, x, this));
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the mapi messages.
         /// </summary>
         public IEnumerable<PstMapiMessage> GetMapiMessages()
         {
-            return this.GetMessageNodes().Select(x => new PstMapiMessage(this.File, x,this));
+            return this.CreateMessages(x => new PstMapiMessage(this.File, x, this));
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the mapi tasks.
         /// </summary>
         public IEnumerable<PstMapiTask> GetMapiTasks()
         {
-            return this.GetMessageNodes().Select(x => PstMapiTask.Get(this.File, x));
+            return this.CreateMessages(x => PstMapiTask.Get(this.File, x));
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        ///     Creates the message objects of the folder, one per message node.
+        /// </summary>
+        /// <remarks>
+        ///     Damage in the contents table makes the enumeration fail, which is reported as a
+        ///     <see cref="PstFormatException"/>. Damage in a single message is not allowed to hide the others: the
+        ///     message is skipped and the reason is recorded in the validation results of the file.
+        /// </remarks>
+        private IEnumerable<T> CreateMessages<T>(Func<NDBLayer.Node, T> create)
+        {
+            using (var nodes = this.GetMessageNodes().GetEnumerator())
+            {
+                while (true)
+                {
+                    NDBLayer.Node node = null;
+                    bool hasNext;
+                    try
+                    {
+                        hasNext = nodes.MoveNext();
+                        if (hasNext)
+                        {
+                            node = nodes.Current;
+                        }
+                    }
+                    catch (Exception ex) when (PstCorruption.IsCorruption(ex))
+                    {
+                        throw PstCorruption.ToFormatException(ex, "the messages of the folder could not be listed");
+                    }
+
+                    if (!hasNext)
+                    {
+                        yield break;
+                    }
+
+                    T message;
+                    try
+                    {
+                        message = create(node);
+                    }
+                    catch (Exception ex) when (PstCorruption.IsCorruption(ex))
+                    {
+                        this.File.ValidationResults.AddError(
+                            "Folders",
+                            "CompositeFolder",
+                            string.Format("The message with NID {0} is damaged and was skipped.", node.Nid),
+                            ex);
+                        continue;
+                    }
+
+                    yield return message;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Gets the tasks.
         /// </summary>
         public IEnumerable<PstTask> GetTasks()
         {
@@ -390,7 +544,22 @@
 
             foreach (uint messageNid in messageNids)
             {
-                var foundNode = this.File.NodeDatabase.GetNode(messageNid);
+                DRIT.Mail.Pst.Shared.Found<NDBLayer.Node> foundNode;
+                try
+                {
+                    foundNode = this.File.NodeDatabase.GetNode(messageNid);
+                }
+                catch (Exception ex) when (PstCorruption.IsCorruption(ex) || ex is System.IO.IOException)
+                {
+                    // The subnode blocks of this message are damaged: the other messages are still listed.
+                    this.File.ValidationResults.AddError(
+                        "Folders",
+                        "CompositeFolder",
+                        string.Format("The message with NID {0} is damaged and was skipped.", (NodeID)messageNid),
+                        ex);
+                    continue;
+                }
+
                 if (!foundNode.IsFound)
                 {
                     this.File.ValidationResults.AddError("Folders", "CompositeFolder",
@@ -403,8 +572,9 @@
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the subfolder by display name.
         /// </summary>
+        /// <param name="displayName">The display name used by the operation.</param>
         public CompositeFolder GetSubfolderByDisplayName(string displayName)
         {
             return
@@ -413,7 +583,7 @@
         }
 
         /// <summary>
-        /// The ToString method.
+        /// Processes the to string data.
         /// </summary>
         public override string ToString()
         {
@@ -428,6 +598,7 @@
         /// </remarks>
         public void Write()
         {
+            this.DropUnsavedItems();
             this.Update();
 
             this.Folder.Write();
@@ -449,27 +620,27 @@
         /// </remarks>
         private void Update()
         {
+            // One lookup for all messages instead of a pass over every row for each message.
+            var rowsByMessageNid = new Dictionary<uint, FolderContentsTableContextRow>();
+            foreach (FolderContentsTableContextRow messageRow in this.ContentsTable.GetMessages())
+            {
+                rowsByMessageNid[messageRow.TableRow.TCROWID.dwRowID] = messageRow;
+            }
+
             foreach (var message in this.GetMapiMessages())
             {
-
                 var nodeId = message.PropertyContextMapiPropertyReaderWriter.Node.Nid;
 
-                foreach (FolderContentsTableContextRow messageRow in this.ContentsTable.GetMessages())
+                FolderContentsTableContextRow messageRow;
+                if (rowsByMessageNid.TryGetValue((uint)nodeId, out messageRow))
                 {
-                    uint messageNid = messageRow.TableRow.TCROWID.dwRowID;
-                    if (messageNid == nodeId)
+                    messageRow.From(message.PropertyContextMapiPropertyReaderWriter);
+                    var conversationId = EmailMessage.CalculateConversationId(message);
+                    // Tables of files written by older versions do not have this column.
+                    if (conversationId != null && messageRow.GetPropertyIds().Contains(Constants.PidTagConversationId))
                     {
-                        messageRow.From(message.PropertyContextMapiPropertyReaderWriter);
-                        var conversationId = EmailMessage.CalculateConversationId(message);
-                        //TODO Remove for testing TestCalendar
-                        //var conversationId = new byte[]{0x70,0x65,0x9F,0x64,0xA0,0xD9, 0x27, 0x7B, 0xB3, 0xD1, 0x5F, 0x52, 0x15, 0xBA, 0x50, 0xAB};
-                        if (conversationId != null)
-                        {
-                            messageRow.SetBinary(Constants.PidTagConversationId, conversationId);
-                        }
-                        
+                        messageRow.SetBinary(Constants.PidTagConversationId, conversationId);
                     }
-                    
                 }
             }
 

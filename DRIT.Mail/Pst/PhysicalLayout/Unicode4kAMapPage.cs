@@ -14,7 +14,7 @@
 
 
         public Unicode4kAMapPage()
-            : base(new AMapPageConfiguration(4072))
+            : base(new AMapPageConfiguration(4072, 512))
         {
 
             Trailer = new Unicode4kPageTrailer();

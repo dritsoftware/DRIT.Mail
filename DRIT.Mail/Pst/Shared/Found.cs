@@ -11,11 +11,13 @@ namespace DRIT.Mail.Pst.Shared
     ///     if so, carrying the found value. Implemented as a struct so that it is
     ///     returned on the stack without heap allocation in hot NDB lookup paths.
     /// </summary>
+    /// <typeparam name="T">The T type parameter.</typeparam>
     public readonly struct Found<T>
     {
         /// <summary>
-        /// The Found method.
+        /// Processes the found data.
         /// </summary>
+        /// <param name="found">Specifies the found value.</param>
         public Found(bool found)
         {
             this.IsFound = found;
@@ -23,8 +25,10 @@ namespace DRIT.Mail.Pst.Shared
         }
 
         /// <summary>
-        /// The Found method.
+        /// Processes the found data.
         /// </summary>
+        /// <param name="found">Specifies the found value.</param>
+        /// <param name="value">The value to process.</param>
         public Found(bool found, T value)
         {
             this.IsFound = found;
@@ -32,12 +36,12 @@ namespace DRIT.Mail.Pst.Shared
         }
 
         /// <summary>
-        /// Gets or sets the IsFound.
+        /// Gets a value indicating whether this object is found.
         /// </summary>
         public bool IsFound { get; }
 
         /// <summary>
-        /// Gets or sets the Value.
+        /// Gets or sets the value value.
         /// </summary>
         public T Value { get; }
     }

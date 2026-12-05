@@ -77,6 +77,7 @@
         ///     Parses a Content-Disposition header value (e.g.
         ///     <c>attachment; filename="file.ext"</c>).
         /// </summary>
+        /// <param name="value">The value to process.</param>
         public static ContentDisposition Parse(string value)
         {
             if (value == null)
@@ -105,7 +106,7 @@
         }
 
         /// <summary>
-        /// The ToString method.
+        /// Processes the to string data.
         /// </summary>
         public override string ToString()
         {

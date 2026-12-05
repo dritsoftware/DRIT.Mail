@@ -14,37 +14,37 @@ namespace DRIT.Mail.Mapi.Structures.OXCDATA
         NoType = 0,
 
         /// <summary>
-        /// The X500DN method.
+        /// Stores the x500 dn value used by this type.
         /// </summary>
         X500DN = 1,
 
         /// <summary>
-        /// The MsMail method.
+        /// Stores the ms mail value used by this type.
         /// </summary>
         MsMail = 2,
 
         /// <summary>
-        /// The SMTP method.
+        /// Stores the smtp value used by this type.
         /// </summary>
         SMTP = 3,
 
         /// <summary>
-        /// The Fax method.
+        /// Stores the fax value used by this type.
         /// </summary>
         Fax = 4,
 
         /// <summary>
-        /// The ProfessionalOfficeSystem method.
+        /// Stores the professional office system value used by this type.
         /// </summary>
         ProfessionalOfficeSystem = 5,
 
         /// <summary>
-        /// The PersonalDistributionList1 method.
+        /// Stores the personal distribution list1 value used by this type.
         /// </summary>
         PersonalDistributionList1 = 6,
 
         /// <summary>
-        /// The PersonalDistributionList2 method.
+        /// Stores the personal distribution list2 value used by this type.
         /// </summary>
         PersonalDistributionList2 = 7
     }

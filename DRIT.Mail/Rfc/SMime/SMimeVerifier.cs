@@ -14,11 +14,23 @@ namespace DRIT.Mail.Rfc.SMime
     /// </summary>
     public sealed class SMimeVerifier
     {
+        private readonly SMimeVerifierOptions? options;
+
         /// <summary>
-        ///     Initializes a new instance of the <see cref="SMimeVerifier"/> class.
+        ///     Initializes a new instance of the <see cref="SMimeVerifier"/> class with the default checks: the signature, the
+        ///     validity period of the signer certificate and its key usage (see <see cref="SMimeVerifierOptions"/>).
         /// </summary>
         public SMimeVerifier()
         {
+        }
+
+        /// <summary>
+        ///     Initializes a new instance of the <see cref="SMimeVerifier"/> class that checks what the options ask for.
+        /// </summary>
+        /// <param name="options">The options (for example the check of the certificate chain).</param>
+        public SMimeVerifier(SMimeVerifierOptions options)
+        {
+            this.options = options ?? throw new ArgumentNullException(nameof(options));
         }
 
         /// <summary>
@@ -26,6 +38,7 @@ namespace DRIT.Mail.Rfc.SMime
         ///     message is signed, the verification status of each signature, and the
         ///     extracted content message (when available).
         /// </summary>
+        /// <param name="message">The message to process.</param>
         public SMimeVerificationResult Verify(MimeMessage message)
         {
             if (message == null)
@@ -48,7 +61,7 @@ namespace DRIT.Mail.Rfc.SMime
             return new SMimeVerificationResult(false, new List<SMimeSignatureInfo>(), null);
         }
 
-        private static SMimeVerificationResult VerifyDetached(MimeMessage message)
+        private SMimeVerificationResult VerifyDetached(MimeMessage message)
         {
             var multipart = (Multipart)message.Body;
             if (multipart.Parts.Count < 2)
@@ -71,7 +84,11 @@ namespace DRIT.Mail.Rfc.SMime
             MimeEntity contentEntity = multipart.Parts[0];
             MimeEntity signatureEntity = multipart.Parts[1];
 
-            byte[] detachedContent = SerializeEntity(contentEntity);
+            // The signature covers the first part as it was received (RFC 8551 §3.5.3), with CRLF line
+            // ends; the part is written again only when it was not read from a message.
+            byte[] detachedContent = contentEntity.RawBytes != null
+                ? Dkim.DkimMessageParser.NormalizeLineEndings(contentEntity.RawBytes)
+                : SerializeEntity(contentEntity);
 
             byte[]? signatureDer = ExtractSignatureBytes(signatureEntity);
             if (signatureDer == null)
@@ -92,13 +109,51 @@ namespace DRIT.Mail.Rfc.SMime
             }
 
             SignedData signedData = ParseSignedData(signatureDer);
-            List<SMimeSignatureInfo> signatures = CmsProcessor.VerifySignedData(signedData, detachedContent);
+            List<SMimeSignatureInfo> signatures = CmsProcessor.VerifySignedData(signedData, detachedContent, this.options);
 
             MimeMessage? content = LoadMessage(detachedContent);
-            return new SMimeVerificationResult(true, signatures, content);
+            return new SMimeVerificationResult(true, this.CheckSigners(signatures, message, content), content);
         }
 
-        private static SMimeVerificationResult VerifyOpaque(MimeMessage message)
+        /// <summary>
+        ///     Adds the addresses of each signer certificate and whether the sender is one of them (RFC 8550 §3); with
+        ///     <see cref="SMimeVerifierOptions.CheckSignerAddress"/> a valid signature of someone else fails.
+        /// </summary>
+        private List<SMimeSignatureInfo> CheckSigners(List<SMimeSignatureInfo> signatures, MimeMessage message, MimeMessage? content)
+        {
+            var result = new List<SMimeSignatureInfo>(signatures.Count);
+            foreach (SMimeSignatureInfo signature in signatures)
+            {
+                if (signature.SignerCertificate == null)
+                {
+                    result.Add(signature);
+                    continue;
+                }
+
+                IReadOnlyList<string> addresses = SignerAddressMatcher.GetAddresses(signature.SignerCertificate);
+                bool? matches = SignerAddressMatcher.Matches(addresses, message, content);
+                SMimeSignatureInfo checkedSignature = signature;
+                if (matches == false && signature.Status == SMimeSignatureStatus.Valid && this.options != null && this.options.CheckSignerAddress)
+                {
+                    string list = addresses.Count == 0 ? "none" : string.Join(", ", addresses);
+                    checkedSignature = new SMimeSignatureInfo(
+                        SMimeSignatureStatus.SignerAddressMismatch,
+                        "The sender of the message is not an address of the signer certificate (its addresses: " + list + ").",
+                        signature.SignerCertificate,
+                        signature.DigestAlgorithm,
+                        signature.SigningTime,
+                        signature.SignerSubject);
+                }
+
+                checkedSignature.SignerAddresses = addresses;
+                checkedSignature.SignerAddressMatches = matches;
+                result.Add(checkedSignature);
+            }
+
+            return result;
+        }
+
+        private SMimeVerificationResult VerifyOpaque(MimeMessage message)
         {
             byte[]? derData = ExtractSignatureBytes(message.Body);
             if (derData == null)
@@ -121,7 +176,7 @@ namespace DRIT.Mail.Rfc.SMime
             SignedData signedData = ParseSignedData(derData);
 
             byte[]? content = signedData.EncapContentInfo.Content;
-            List<SMimeSignatureInfo> signatures = CmsProcessor.VerifySignedData(signedData, null);
+            List<SMimeSignatureInfo> signatures = CmsProcessor.VerifySignedData(signedData, null, this.options);
 
             MimeMessage? contentMessage = null;
             if (content != null)
@@ -129,7 +184,7 @@ namespace DRIT.Mail.Rfc.SMime
                 contentMessage = LoadMessage(content);
             }
 
-            return new SMimeVerificationResult(true, signatures, contentMessage);
+            return new SMimeVerificationResult(true, this.CheckSigners(signatures, message, contentMessage), contentMessage);
         }
 
         private static SignedData ParseSignedData(byte[] derData)

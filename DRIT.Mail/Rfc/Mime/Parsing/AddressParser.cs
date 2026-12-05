@@ -16,6 +16,7 @@ namespace DRIT.Mail.Rfc.Mime.Parsing
         ///     Parses an address list string (e.g. the value of a To or Cc header) into an
         ///     <see cref="InternetAddressList"/>.
         /// </summary>
+        /// <param name="text">Specifies the text value.</param>
         public static InternetAddressList Parse(string text)
         {
             if (text == null)

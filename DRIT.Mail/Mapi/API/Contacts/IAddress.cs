@@ -1,7 +1,7 @@
 ﻿namespace DRIT.Mail.Mapi.API.Contacts
 {
     /// <summary>
-    /// Defines the IAddress interface.
+    /// Defines operations for iaddress.
     /// </summary>
     public interface IAddress
     {
@@ -48,8 +48,9 @@
         string Street { get; set; }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Processes the set data.
         /// </summary>
+        /// <param name="address">Specifies the address value.</param>
         void Set(IAddress address);
     }
 }

@@ -9,6 +9,8 @@
         /// <summary>
         ///     Initializes a new instance of the <see cref="MimeHeader"/> class with no parameters.
         /// </summary>
+        /// <param name="name">Specifies the name value.</param>
+        /// <param name="value">The value to process.</param>
         public MimeHeader(string name, string value)
             : this(name, value, new MimeHeaderParameterCollection())
         {
@@ -17,6 +19,9 @@
         /// <summary>
         ///     Initializes a new instance of the <see cref="MimeHeader"/> class.
         /// </summary>
+        /// <param name="name">Specifies the name value.</param>
+        /// <param name="value">The value to process.</param>
+        /// <param name="parameters">Specifies the parameters value.</param>
         public MimeHeader(string name, string value, MimeHeaderParameterCollection parameters)
         {
             this.Name = name;
@@ -42,7 +47,7 @@
         public MimeHeaderParameterCollection Parameters { get; }
 
         /// <summary>
-        /// The ToString method.
+        /// Processes the to string data.
         /// </summary>
         public override string ToString()
         {

@@ -27,7 +27,7 @@
 
             Assert.IsNotNull(block.BlockTrailer);
             block.rgbid.Add(2);
-            block.rgbid.Add(3);
+            block.rgbid.Add(4);
             Assert.AreEqual(2, block.ReferenceDataBlocks.Count());
 
             block.AddReferenceDataBlockRange(new long[]{3,4});
@@ -48,7 +48,7 @@
             
 
             block.rgbid.Add(2);
-            block.rgbid.Add(3);
+            block.rgbid.Add(4);
 
             var actual = new AnsiXXBlock();
             using (var stream = new MemoryStream())
@@ -66,7 +66,7 @@
             Assert.AreEqual(2, actual.rgbid.Count);
 
             Assert.AreEqual(2U, actual.rgbid[0]);
-            Assert.AreEqual(3U, actual.rgbid[1]);
+            Assert.AreEqual(4U, actual.rgbid[1]);
         }
     }
 }

@@ -37,6 +37,17 @@ namespace DRIT.Mail.Pst.NDBLayer
         private readonly Map<long, long> _blockIdsByCrc;
 
         /// <summary>
+        ///     The X, XX, SL and SI blocks of an opened file whose entries are not parsed yet (see
+        ///     <see cref="EnsureInternalBlocksLoaded" />).
+        /// </summary>
+        private readonly List<IBBTEntry> _pendingInternalBlocks = new List<IBBTEntry>();
+
+        /// <summary>
+        ///     The internal blocks that could not be parsed: the file is damaged there.
+        /// </summary>
+        private readonly HashSet<long> _unreadableInternalBlocks = new HashSet<long>();
+
+        /// <summary>
         ///  Stores node id references of a specific block id.
         /// </summary>
         private Dictionary<long, List<long>> _nodeReferencesByBlockId;
@@ -175,7 +186,7 @@ namespace DRIT.Mail.Pst.NDBLayer
 
             var allocation = this._allocator.Allocate(bbtEntry.UnalignedBlockSize);
 
-            bbtEntry.BlockReference.Position = Convert.ToUInt32(allocation.AbsoluteOffset.Minimum);
+            bbtEntry.BlockReference.Position = allocation.AbsoluteOffset.Minimum;
         }
 
         /// <summary>
@@ -261,6 +272,149 @@ namespace DRIT.Mail.Pst.NDBLayer
             return node;
         }
 
+        /// <summary>
+        ///     Adds a subnode with the given NID to a node or subnode, and writes its data. The block that lists the
+        ///     subnodes of the parent is written by <see cref="UpdateNodeSubNodes"/>.
+        /// </summary>
+        /// <returns>The subnode; the existing one when the parent already has a subnode with the NID.</returns>
+        internal Subnode AddSubnodeWithNid(INode parent, long nid, byte[] data)
+        {
+            Subnode subNode;
+            if (!parent.SubNodes.TryGetValue(Convert.ToUInt32(nid), out subNode))
+            {
+                var slEntry = this.CreateSLEntry();
+                slEntry.NidValue = nid;
+                subNode = new Subnode(slEntry, parent);
+                parent.SubNodes.Add(Convert.ToUInt32(nid), subNode);
+                this.SetHeaderNodeIdCounter(new NodeID { Value = Convert.ToUInt32(nid) });
+            }
+
+            if (data != null)
+            {
+                this.SetNodeData(subNode, data);
+            }
+
+            return subNode;
+        }
+
+        /// <summary>
+        ///     Copies every block of another node database of the same format into this one, to the same position, with
+        ///     the same ID and the same bytes, including the padding and the trailer.
+        /// </summary>
+        /// <param name="source">The database to copy from.</param>
+        /// <param name="registerInModel">
+        ///     Whether to enter the blocks into the model (the block index, and the subnode and large data blocks). It
+        ///     is not wanted when the B-tree pages are read afterwards: reading them does it, and only the bytes and
+        ///     the allocation are needed.
+        /// </param>
+        internal void CopyBlocksExactlyFrom(AbstractNodeDatabase source, bool registerInModel)
+        {
+            foreach (var sourceEntry in source.Blocks.Values.OrderBy(x => x.GetBlockStartPosition()).ToArray())
+            {
+                this.CopyBlockExactly(source, sourceEntry, registerInModel);
+            }
+        }
+
+        private void CopyBlockExactly(AbstractNodeDatabase source, IBBTEntry sourceEntry, bool registerInModel)
+        {
+            long blockId = sourceEntry.BlockReference.BlockIdValue;
+            if (registerInModel && this._blocks.ContainsKey(blockId))
+            {
+                return;
+            }
+
+            long position = sourceEntry.GetBlockStartPosition();
+            int alignedSize = sourceEntry.AlignedBlockSize;
+
+            var raw = new byte[alignedSize];
+            source._stream.Position = position;
+            int read = 0;
+            while (read < alignedSize)
+            {
+                int count = source._stream.Read(raw, read, alignedSize - read);
+                if (count == 0)
+                {
+                    throw new EndOfStreamException(
+                        string.Format("Block 0x{0:X} lies beyond the end of the file that is cloned.", blockId));
+                }
+
+                read += count;
+            }
+
+            this._allocator.Allocate(alignedSize, position);
+
+            var entry = this.CreateBBTEntry(blockId, position, sourceEntry.UnalignedBlockSize);
+            entry.UnalignedBlockSize = sourceEntry.UnalignedBlockSize;
+            entry.ReferenceCount = sourceEntry.ReferenceCount;
+
+            // The bytes are copied as they are, so a block that is stored compressed stays compressed.
+            var sourceEntry4k = sourceEntry as Unicode4kBBTEntry;
+            var entry4k = entry as Unicode4kBBTEntry;
+            if (sourceEntry4k != null && entry4k != null)
+            {
+                entry4k.InflatedSize = sourceEntry4k.InflatedSize;
+                entry4k.ExtraFlags = sourceEntry4k.ExtraFlags;
+            }
+
+            this._stream.Position = position;
+            this._stream.Write(raw, 0, raw.Length);
+
+            if (!registerInModel)
+            {
+                return;
+            }
+
+            this._blocks.Add(blockId, entry);
+
+            if (entry.BlockReference.IsInternal)
+            {
+                var internalBlockType = this.GetInternalBlockType(entry);
+                if (internalBlockType.btype == 1 && internalBlockType.cLevel == 1)
+                {
+                    this._largeBlocks.XBlocks.Add(blockId, this.GetXBlock(blockId));
+                }
+                else if (internalBlockType.btype == 1 && internalBlockType.cLevel == 2)
+                {
+                    this._largeBlocks.XxBlocks.Add(blockId, this.GetXXBlock(blockId));
+                }
+                else if (internalBlockType.btype == 2 && internalBlockType.cLevel == 0)
+                {
+                    this._subNodeBlocks.SlBlocks.Add(blockId, this.GetSLBlock(blockId));
+                }
+                else if (internalBlockType.btype == 2 && internalBlockType.cLevel == 1)
+                {
+                    this._subNodeBlocks.SiBlocks.Add(blockId, this.GetSIBlock(blockId));
+                }
+            }
+        }
+
+        /// <summary>
+        ///     Copies the node entries (NID, data block, subnode block and parent) of another node database of the same
+        ///     format into this one, and records the blocks nothing refers to as the source did.
+        /// </summary>
+        internal void CopyNodeEntriesExactlyFrom(AbstractNodeDatabase source)
+        {
+            foreach (var sourceEntry in source.Nodes.Values)
+            {
+                if (this.Nodes.ContainsKey(sourceEntry.Nid))
+                {
+                    continue;
+                }
+
+                var entry = this.CreateNbtEntry();
+                entry.Nid = new NodeID { Value = sourceEntry.Nid.Value };
+                entry.BlockIdValue = sourceEntry.BlockIdValue;
+                entry.SubNodeBlockIdValue = sourceEntry.SubNodeBlockIdValue;
+                entry.ParentNid = new NodeID { Value = sourceEntry.ParentNid.Value };
+
+                this.SetHeaderNodeIdCounter(entry.Nid);
+                this.Nodes.Add(entry.Nid, entry);
+            }
+
+            this.InvalidateNodesByIndex();
+            this.RecordBlocksWithUnknownReferences();
+        }
+
         internal void SetNodeData(INode node, byte[] data)
         {
             using (var stream = new MemoryStream(data))
@@ -284,29 +438,34 @@ namespace DRIT.Mail.Pst.NDBLayer
         /// </remarks>
         public void SetNodeData(INode node, IEnumerable<Stream> streams)
         {
+            this.SetNodeData(node, streams, true);
+        }
+
+        /// <param name="padBlocks">
+        ///     Whether every block is filled with zeros up to the full block size (what the heap writer wants); when false
+        ///     every block has exactly the bytes of its stream (a copy of data that is already in blocks).
+        /// </param>
+        internal void SetNodeData(INode node, IEnumerable<Stream> streams, bool padBlocks)
+        {
             bool isSubnode = node is Subnode;
 
-            var blockEntry = this.WriteBlockData(streams, isSubnode);
+            var blockEntry = this.WriteBlockData(streams, isSubnode, padBlocks);
 
             //If the node already has data and it is not the same block id
             if (node.BlockIdValue != 0 && node.BlockIdValue != blockEntry.BlockReference.BlockIdValue)
             {
-                if (this.Blocks.ContainsKey(node.BlockIdValue))
+                // The references of a subnode are counted in the block (see below); those of nodes are listed by block
+                // and added when the counts are set, so the block of a node keeps its count here.
+                if (node is Subnode && this.Blocks.ContainsKey(node.BlockIdValue))
                 {
                     var oldBlockEntry = this.Blocks[node.BlockIdValue];
 
                     oldBlockEntry.ReferenceCount--;
-                    if (oldBlockEntry.ReferenceCount < 2)
-                    {
-                        //TODO Shall we put the newly created block entry to a new page?
-                        this.BtPagesManager.RemoveBlock(oldBlockEntry);
-                    }
-                    //else
-                    //{
-                    //    this.BtPagesManager.
-                    //}
                 }
-                
+
+                // Nodes can share a block (the same empty table is stored once): the block is only released when no other
+                // node refers to it.
+                bool referencedByOtherNodes = false;
                 if (this.NodeReferencesByBlockId.ContainsKey(node.BlockIdValue))
                 {
                     var nodeReferences = this.NodeReferencesByBlockId[node.BlockIdValue];
@@ -314,20 +473,25 @@ namespace DRIT.Mail.Pst.NDBLayer
                     {
                         if (nodeReferences.Contains(((Node)node).NbtEntry.Nid))
                         {
-                            nodeReferences.Remove(((Node)node).NbtEntry.Nid);     
+                            nodeReferences.Remove(((Node)node).NbtEntry.Nid);
                         }
                     }
-                    
+
+                    referencedByOtherNodes = nodeReferences.Count > 0;
                 }
-                this.FreeBlock(node.BlockIdValue);
+
+                // In a file that was opened the blocks that nothing refers to any more are freed when it is written, with
+                // the reference counts calculated again.
+                if (!referencedByOtherNodes && !this.BtPagesManager.HasPages)
+                {
+                    this.FreeBlock(node.BlockIdValue);
+                }
             }
             node.BlockIdValue = blockEntry.BlockReference.BlockIdValue;
 
             if (node is Node)
             {
                 this.SetBlockReferenceCountForNode(node.BlockIdValue,((Node)node).NbtEntry.Nid);
-
-                this.BtPagesManager.ChangeNode(((Node)node).NbtEntry);
             }
             else if(node is Subnode)
             {
@@ -339,9 +503,18 @@ namespace DRIT.Mail.Pst.NDBLayer
 
         public void SetNodeData(INode node, byte[] data, long blockIdValue, long position)
         {
-            byte[] blockData = new byte[data.Length];
+            byte[] blockData = (byte[])data.Clone();
 
-            blockData = CompressibleEncoder.Encode(data);
+            // The data is encoded the way the header of the file says: not at all (0), permuted (1) or cyclic (2).
+            if (this._header.CryptMethod == 1)
+            {
+                blockData = CompressibleEncoder.Encode(blockData);
+            }
+            else if (this._header.CryptMethod == 2)
+            {
+                CyclicEncoder.Encode(blockData, (uint)blockIdValue);
+            }
+
             long crc = Convert.ToInt64(Crc32.Compute(blockData));
 
             var blockEntry = this.WriteSingleBlockData(blockData, blockData.Length, blockIdValue, position, crc);
@@ -388,10 +561,10 @@ namespace DRIT.Mail.Pst.NDBLayer
         /// <summary>
         ///     
         /// </summary>
-        /// <param name="node"></param>
         /// <param name="value"></param>
         /// <param name="length"></param>
         /// <param name="subNodeDataArguments"></param>
+        /// <param name="nidType">The nid type used by the operation.</param>
         /// <remarks>
         ///     Add the sub node data first, then create the SL or SI blocks.
         /// </remarks>
@@ -402,7 +575,11 @@ namespace DRIT.Mail.Pst.NDBLayer
             return parentNode;
         }
 
-        internal Subnode CreateSubnodeOnNode(Node parentNode, NidType nidType)
+        /// <summary>
+        ///     Creates a subnode of a node, or of a subnode (the attachment of a message has the embedded message as its
+        ///     subnode, and the embedded message has its own recipient table, attachment table and attachments).
+        /// </summary>
+        internal Subnode CreateSubnodeOnNode(INode parentNode, NidType nidType)
         {
             var nodeID = this.AssignSubNodeID(nidType);
             var slEntry = this.CreateSLEntry();
@@ -427,51 +604,28 @@ namespace DRIT.Mail.Pst.NDBLayer
             //Creates the new SLEntries and write the subnode data to blocks
             this.CreateSLEntriesAndWriteSubnodeBlockData(subNodeDataArguments.NidTypeDataPairs, slEntries, subNodesWithData);
 
-            var slBlock = this.CreateSLBlock();
-            int maximumNumberOfEntries = slBlock.MaximumNumberOfEntries;
-            if (slEntries.Count <= maximumNumberOfEntries)
+            // The node's existing subnodes stay; the old subnode block (SL, or SI with its SL blocks) is replaced by one that
+            // lists the old and the new entries.
+            long oldSubNodeBlockId = parentNode.NbtEntry.SubNodeBlockIdValue;
+            var allEntries = this.ReadSubNodeEntriesOfBlock(oldSubNodeBlockId);
+            allEntries.AddRange(slEntries);
+
+            var subNodeBlockEntry = this.WriteSubNodeBlocks(allEntries);
+            this.RemoveSubNodeBlocks(oldSubNodeBlockId);
+            parentNode.NbtEntry.SubNodeBlockIdValue = subNodeBlockEntry.BlockReference.BlockIdValue;
+
+            //Add the new SLEntries as subnodes to maintain consistency
+            foreach (var slEntry in slEntries)
             {
-                //The node already has a subnode with SxBlock
-                if (parentNode.NbtEntry.SubNodeBlockIdValue != 0)
-                {
-                    //TODO Ensure the consistency between the nodes subnodes the SxBlock
-                    var slBlockEntry = this.UpdateAndWriteSLBlock(slEntries, parentNode.NbtEntry.SubNodeBlockIdValue);
-                   
-                    //Set the new SxBlock as reference
-                    this._subNodeBlocks.SlBlocks.Remove(parentNode.NbtEntry.SubNodeBlockIdValue);
-                    this._blocks[parentNode.NbtEntry.SubNodeBlockIdValue].ReferenceCount--;
-                    parentNode.NbtEntry.SubNodeBlockIdValue = slBlockEntry.BlockReference.BlockIdValue;
-                    
-                }
-                else
-                {
-                    var slBlockEntry = this.CreateAndWriteSLBlock(slEntries);
+                var subNode = new Subnode(slEntry, parentNode);
+                //Update the node item
+                subNode.Block = subNodesWithData[Convert.ToUInt32(slEntry.NidValue)];
+                parentNode.SubNodes.Add(Convert.ToUInt32(slEntry.NidValue), subNode);
 
-                    parentNode.NbtEntry.SubNodeBlockIdValue = slBlockEntry.BlockReference.BlockIdValue;
-
-                    //slBlockEntry.ReferenceCount++;
-                }
-
-                //Add the new SLEntries as subnodes to maintain consistency
-                foreach (var slEntry in slEntries)
-                {
-                    var subNode = new Subnode(slEntry, parentNode);
-                    //Update the node item
-                    subNode.Block = subNodesWithData[Convert.ToUInt32(slEntry.NidValue)];
-                    parentNode.SubNodes.Add(Convert.ToUInt32(slEntry.NidValue), subNode);
-
-                    result.Add(subNode);
-                }
-
-                return result.ToArray();
+                result.Add(subNode);
             }
-            else
-            {
-                var siBlockEntry = this.CreateAndWriteSIBlock(slEntries, maximumNumberOfEntries);
-                throw new NotImplementedException();
-            }
-            
 
+            return result.ToArray();
         }
 
         internal Subnode[] AddSubnodesToSubnode(Subnode parentNode, NodeCreationArguments subNodeDataArguments)
@@ -529,6 +683,7 @@ namespace DRIT.Mail.Pst.NDBLayer
         /// <summary>
         ///     Gets a subnode ID for the specified Nid Type, and increments the internal subnode index counter.
         /// </summary>
+        /// <param name="nidType">The nid type used by the operation.</param>
         /// <returns></returns>
         internal NodeID AssignSubNodeID(NidType nidType)
         {
@@ -562,16 +717,112 @@ namespace DRIT.Mail.Pst.NDBLayer
         private IBBTEntry CreateAndWriteSIBlock(List<ISLEntry> slEntries, int maximumNumberOfEntries)
         {
             var siEntries = new List<ISIEntry>();
-            foreach (var slEntryBatch in slEntries.GroupEveryShrinkLastAsArrays(maximumNumberOfEntries))
+            foreach (var slEntryBatch in slEntries.OrderBy(x => x.NidValue).GroupEveryShrinkLastAsArrays(maximumNumberOfEntries))
             {
-                IBBTEntry slBlockBBTEntry = this.CreateAndWriteSLBlock(slEntryBatch.ToList());
+                var batch = slEntryBatch.ToList();
+                IBBTEntry slBlockBBTEntry = this.CreateAndWriteSLBlock(batch);
 
                 ISIEntry siEntry = this.CreateSIEntry();
+                // The key is the smallest NID of the SL block the entry points to.
+                siEntry.Nid = batch[0].NidValue;
                 siEntry.DataBid = slBlockBBTEntry.BlockReference.BlockIdValue;
                 siEntries.Add(siEntry);
             }
             IBBTEntry siBlockBBTEntry = this.CreateAndWriteSIBlock(siEntries);
             return siBlockBBTEntry;
+        }
+
+        /// <summary>
+        ///     Writes the blocks that list the subnodes of a node: one SL block when the entries fit into it, otherwise
+        ///     SL blocks under an SI block.
+        /// </summary>
+        /// <returns>The entry of the block the node refers to.</returns>
+        private IBBTEntry WriteSubNodeBlocks(List<ISLEntry> entries)
+        {
+            int entriesPerSlBlock = this.CreateSLBlock().MaximumNumberOfEntries;
+            if (entries.Count <= entriesPerSlBlock)
+            {
+                return this.CreateAndWriteSLBlock(entries);
+            }
+
+            int entriesPerSiBlock = this.CreateSIBlock().MaximumNumberOfEntries;
+            if (entries.Count > (long)entriesPerSlBlock * entriesPerSiBlock)
+            {
+                throw new InvalidOperationException(
+                    string.Format("A node cannot have more than {0} subnodes.", (long)entriesPerSlBlock * entriesPerSiBlock));
+            }
+
+            return this.CreateAndWriteSIBlock(entries, entriesPerSlBlock);
+        }
+
+        /// <summary>
+        ///     Gets the entries of the subnode block (SL, or SI with its SL blocks); an empty list for block 0.
+        /// </summary>
+        /// <remarks>
+        ///     The entries are the objects the node's subnodes use, so they show the current state in memory.
+        /// </remarks>
+        private List<ISLEntry> ReadSubNodeEntriesOfBlock(long subNodeBlockId)
+        {
+            var entries = new List<ISLEntry>();
+            if (subNodeBlockId != 0)
+            {
+                foreach (var slBlock in this.GetSubSLBlocks(subNodeBlockId))
+                {
+                    entries.AddRange(slBlock.Entries);
+                }
+            }
+
+            return entries;
+        }
+
+        /// <summary>
+        ///     Reads the entries of the subnode block (SL, or SI with its SL blocks) as they are stored in the file; an
+        ///     empty list for block 0.
+        /// </summary>
+        private List<ISLEntry> ReadStoredSubNodeEntries(long subNodeBlockId)
+        {
+            var entries = new List<ISLEntry>();
+            if (subNodeBlockId == 0)
+            {
+                return entries;
+            }
+
+            if (this._subNodeBlocks.SiBlocks.ContainsKey(subNodeBlockId))
+            {
+                foreach (var siEntry in this.GetSIBlock(subNodeBlockId).Entries)
+                {
+                    entries.AddRange(this.GetSLBlock(siEntry.DataBid).Entries);
+                }
+            }
+            else
+            {
+                entries.AddRange(this.GetSLBlock(subNodeBlockId).Entries);
+            }
+
+            return entries;
+        }
+
+        /// <summary>
+        ///     Frees the subnode block of a node: the SL block, or the SI block and the SL blocks it points to. The blocks
+        ///     of the subnodes themselves stay.
+        /// </summary>
+        private void RemoveSubNodeBlocks(long subNodeBlockId)
+        {
+            if (subNodeBlockId == 0)
+            {
+                return;
+            }
+
+            ISIBlock siBlock;
+            if (this._subNodeBlocks.SiBlocks.TryGetValue(subNodeBlockId, out siBlock))
+            {
+                foreach (var siEntry in siBlock.Entries.ToList())
+                {
+                    this.RemoveSingleBlock(siEntry.DataBid);
+                }
+            }
+
+            this.RemoveSingleBlock(subNodeBlockId);
         }
 
         /// <summary>
@@ -603,7 +854,7 @@ namespace DRIT.Mail.Pst.NDBLayer
 
             var allocation = this._allocator.Allocate(slBlock.TotalSize);
 
-            uint ib = Convert.ToUInt32(allocation.AbsoluteOffset.Minimum);
+            long ib = allocation.AbsoluteOffset.Minimum;
 
             var entry = this.CreateBBTEntry(blockIdValue, ib, slBlockSize);
             entry.UnalignedBlockSize = slBlockSize - slBlock.BlockTrailer.Size;
@@ -647,40 +898,47 @@ namespace DRIT.Mail.Pst.NDBLayer
                     this.UpdateNodeSubNodes(subNode);
                 }
             }
-            //TODO SIBlock
-            ISLBlock slBlock;
-            if (node.NodeEntry.SubNodeBlockIdValue == 0)
+            long subNodeBlockId = node.NodeEntry.SubNodeBlockIdValue;
+            var existingEntries = new Dictionary<long, ISLEntry>();
+            foreach (var existing in this.ReadStoredSubNodeEntries(subNodeBlockId))
             {
-                slBlock = this.CreateSLBlock();
+                existingEntries[existing.NidValue] = existing;
             }
-            else
-            {
-                slBlock = this.GetSLBlock(node.NodeEntry.SubNodeBlockIdValue);
-            }
-            
-            var entriesByNid = new Dictionary<long, ISLEntry>();
-            slBlock.Entries.ForEach(x=>entriesByNid.Add(x.NidValue,x));
-            var missingEntries = new List<ISLEntry>();
+
+            // What the node's subnodes are now, against what the subnode block lists.
+            var desiredEntries = new List<ISLEntry>();
+            bool changed = node.SubNodes.Count != existingEntries.Count;
             foreach (var subNode in node.SubNodes.Values)
             {
-                if (!entriesByNid.ContainsKey(subNode.Nid))
+                var slEntry = this.CreateSLEntry();
+                slEntry.NidValue = subNode.Nid;
+                slEntry.BlockIdValue = subNode.BlockIdValue;
+                slEntry.SubNodeBlockIdValue = subNode.SlEntry.SubNodeBlockIdValue;
+                desiredEntries.Add(slEntry);
+
+                ISLEntry listed;
+                if (!existingEntries.TryGetValue(slEntry.NidValue, out listed)
+                    || listed.BlockIdValue != slEntry.BlockIdValue
+                    || listed.SubNodeBlockIdValue != slEntry.SubNodeBlockIdValue)
                 {
-                    var slEntry = this.CreateSLEntry();
-                    slEntry.NidValue = subNode.Nid;
-                    slEntry.BlockIdValue = subNode.BlockIdValue;
-                    slEntry.SubNodeBlockIdValue = subNode.SlEntry.SubNodeBlockIdValue;
-                    missingEntries.Add(slEntry);
+                    changed = true;
                 }
             }
 
-            if (missingEntries.Count > 0)
+            if (changed && (desiredEntries.Count > 0 || subNodeBlockId != 0))
             {
-                var slBlockEntry = this.CreateAndWriteSLBlock(Enumerable.Union(slBlock.Entries,missingEntries).ToList());
-                this.RemoveSingleBlock(node.NodeEntry.SubNodeBlockIdValue);
-                node.NodeEntry.SubNodeBlockIdValue = slBlockEntry.BlockReference.BlockIdValue;
-            }
+                if (desiredEntries.Count > 0)
+                {
+                    var subNodeBlockEntry = this.WriteSubNodeBlocks(desiredEntries);
+                    node.NodeEntry.SubNodeBlockIdValue = subNodeBlockEntry.BlockReference.BlockIdValue;
+                }
+                else
+                {
+                    node.NodeEntry.SubNodeBlockIdValue = 0;
+                }
 
-            
+                this.RemoveSubNodeBlocks(subNodeBlockId);
+            }
         }
 
         /// <summary>
@@ -747,7 +1005,7 @@ namespace DRIT.Mail.Pst.NDBLayer
             var stream = this.GetSingleBlockStream(this.File.Stream,
                 this.GetBlockEntryByBID(blockIdValue).Value);
             var reader = new BinaryReader(stream);
-            xBlock.Read(reader);
+            xBlock.Read(reader, this._validator.Results);
             return xBlock;
         }
 
@@ -761,14 +1019,13 @@ namespace DRIT.Mail.Pst.NDBLayer
             var stream = this.GetSingleBlockStream(this.File.Stream,
                 this.GetBlockEntryByBID(blockIdValue).Value);
             var reader = new BinaryReader(stream);
-            xxBlock.Read(reader);
+            xxBlock.Read(reader, this._validator.Results);
             return xxBlock;
         }
 
 
         private IBBTEntry CreateAndWriteSIBlock(List<ISIEntry> siEntries)
         {
-
             var siBlock = this.CreateSIBlock();
             int maximumNumberOfEntries = siBlock.MaximumNumberOfEntries;
 
@@ -777,27 +1034,28 @@ namespace DRIT.Mail.Pst.NDBLayer
                 throw new ArgumentException("Number of SI entries exceeds maximum supported by the SI block.", nameof(siEntries));
             }
 
-            var blockIdValue = this.AllocateNextBlockId(true);
-            ushort slBlockSize = Convert.ToUInt16(siBlock.Size);
-
-            var allocation = this._allocator.Allocate(slBlockSize);
-
-            uint ib = Convert.ToUInt32(allocation.AbsoluteOffset.Minimum);
-
-            var entry = this.CreateBBTEntry(blockIdValue, ib, slBlockSize);
-            entry.ReferenceCount = 1;
-            entry.UnalignedBlockSize = slBlockSize;
             siBlock.EntryCount = siEntries.Count;
             siBlock.Entries.AddRange(siEntries);
+
+            var blockIdValue = this.AllocateNextBlockId(true);
+            int dataSize = siBlock.Size - siBlock.BlockTrailer.Size;
+
+            var allocation = this._allocator.Allocate(siBlock.Size);
+
+            long ib = allocation.AbsoluteOffset.Minimum;
+
+            var entry = this.CreateBBTEntry(blockIdValue, ib, dataSize);
+            entry.ReferenceCount = 2;
+            entry.UnalignedBlockSize = dataSize;
             siBlock.BlockTrailer.BlockId.BlockIdValue = blockIdValue;
-            siBlock.BlockTrailer.BlockDataSize = slBlockSize;
+            siBlock.BlockTrailer.BlockDataSize = dataSize;
             siBlock.BlockTrailer.BlockSignature = BlockSignature.ComputeSignature(entry.BlockReference);
 
-            using (var slblockDataStream = new MemoryStream())
+            using (var siBlockDataStream = new MemoryStream())
             {
-                siBlock.WriteData(new BinaryWriter(slblockDataStream));
-                slblockDataStream.Position = 0;
-                siBlock.BlockTrailer.Crc = Convert.ToInt64(Crc32.Compute(slblockDataStream));
+                siBlock.WriteData(new BinaryWriter(siBlockDataStream));
+                siBlockDataStream.Position = 0;
+                siBlock.BlockTrailer.Crc = Convert.ToInt64(Crc32.Compute(siBlockDataStream));
             }
 
             this._stream.Position = allocation.AbsoluteOffset.Minimum;
@@ -805,6 +1063,8 @@ namespace DRIT.Mail.Pst.NDBLayer
             siBlock.Write(new BinaryWriter(this._stream));
 
             this._blocks.Add(entry.BlockReference.BlockIdValue, entry);
+
+            this._subNodeBlocks.SiBlocks.Add(blockIdValue, siBlock);
 
             return entry;
         }
@@ -914,6 +1174,65 @@ namespace DRIT.Mail.Pst.NDBLayer
             }
         }
 
+        /// <summary>
+        ///     Sets the reference count of every block entry from the references that exist, before the B-tree pages are
+        ///     built again.
+        /// </summary>
+        /// <remarks>
+        ///     A referenced block gets the number of its references plus one, as in a file written by Outlook. A block
+        ///     nothing references is freed. The exception are the blocks that nothing referenced, as far as this model
+        ///     can tell, when the file was opened, although their stored count said they were referenced: the file
+        ///     knows something the model does not, and freeing such a block would lose data.
+        /// </remarks>
+        internal void ReconcileBlockReferenceCounts()
+        {
+            // Freeing a block that refers to others (an X block, a subnode block) takes away their references, so the
+            // counts are calculated again until no block is freed.
+            bool freedAny;
+            Dictionary<long, int> references;
+            do
+            {
+                freedAny = false;
+                references = this.GetBlockReferenceCounts();
+                foreach (var entry in this.Blocks.Values.ToArray())
+                {
+                    long blockId = entry.BlockReference.BlockIdValue;
+                    if (!references.ContainsKey(blockId) && !this._blocksWithUnknownReferences.Contains(blockId))
+                    {
+                        this.RemoveSingleBlock(blockId);
+                        freedAny = true;
+                    }
+                }
+            }
+            while (freedAny);
+
+            foreach (var entry in this.Blocks.Values)
+            {
+                int referenceCount;
+                if (references.TryGetValue(entry.BlockReference.BlockIdValue, out referenceCount))
+                {
+                    entry.ReferenceCount = Convert.ToUInt16(referenceCount + 1);
+                }
+            }
+        }
+
+        /// <summary>
+        ///     Remembers the blocks that the file says are referenced, but that this model finds no reference to.
+        /// </summary>
+        internal void RecordBlocksWithUnknownReferences()
+        {
+            var references = this.GetBlockReferenceCounts();
+            foreach (var entry in this.Blocks.Values)
+            {
+                if (entry.ReferenceCount > 1 && !references.ContainsKey(entry.BlockReference.BlockIdValue))
+                {
+                    this._blocksWithUnknownReferences.Add(entry.BlockReference.BlockIdValue);
+                }
+            }
+        }
+
+        private readonly HashSet<long> _blocksWithUnknownReferences = new HashSet<long>();
+
         internal IBlockReference CreateAndAllocatePage()
         {
             var result = this.CreateBlockReference();
@@ -1007,6 +1326,7 @@ namespace DRIT.Mail.Pst.NDBLayer
         /// <summary>
         ///     Frees the block specified by the BID.
         /// </summary>
+        /// <param name="blockId">The block id identifier.</param>
         /// <remarks>
         ///     If the block referred by the BID is a X or XX Block, then all underlying blocks are deleted.
         /// </remarks>
@@ -1040,6 +1360,7 @@ namespace DRIT.Mail.Pst.NDBLayer
         /// <summary>
         ///     Deletes a node from the node database.
         /// </summary>
+        /// <param name="nid">The nid identifier.</param>
         /// <remarks>
         ///     Enumerate all blocks of the node in case it is an X or XX block.
         ///     Reference MS-PST 2.6.1.2.7 Deleting a Node
@@ -1055,13 +1376,25 @@ namespace DRIT.Mail.Pst.NDBLayer
             var node = this.GetNode(entry);
 
             node.SubNodes.Values.ForEach(x => this.RemoveSubnode(x));
-            foreach (var blockId in this.GetDataBlockBids(node.BlockIdValue))
+
+            // Another node can share the data block (the same data is stored once): it is only released with the last node.
+            List<long> referencingNodes;
+            bool sharedWithOtherNodes = false;
+            if (node.BlockIdValue != 0 && this.NodeReferencesByBlockId.TryGetValue(node.BlockIdValue, out referencingNodes))
             {
-                var blockEntry = this.GetBlockEntryByBID(blockId).Value;
-                this.BtPagesManager.RemoveBlock(blockEntry);
-                this.RemoveSingleBlock(blockEntry.BlockReference.BlockIdValue);
+                referencingNodes.Remove(nid);
+                sharedWithOtherNodes = referencingNodes.Count > 0;
             }
-            this.BtPagesManager.RemoveNode(entry);
+
+            if (!sharedWithOtherNodes)
+            {
+                foreach (var blockId in this.GetDataBlockBids(node.BlockIdValue))
+                {
+                    var blockEntry = this.GetBlockEntryByBID(blockId).Value;
+                    this.ReleaseBlockOfRemovedItem(blockEntry);
+                }
+            }
+
             this.Nodes.Remove(nid);
             this.InvalidateNodesByIndex();
         }
@@ -1109,10 +1442,27 @@ namespace DRIT.Mail.Pst.NDBLayer
                     {
                         continue;
                     }
-                    this.BtPagesManager.RemoveBlock(blockEntry);
-                    this.RemoveSingleBlock(blockEntry.BlockReference.BlockIdValue);
+                    this.ReleaseBlockOfRemovedItem(blockEntry);
                 }
             }
+        }
+
+        /// <summary>
+        ///     Frees a block of a node or subnode that was removed.
+        /// </summary>
+        /// <remarks>
+        ///     Once the B-trees have been built, or read, the blocks that nothing refers to any more are freed when the
+        ///     file is written, from the references that exist then. Freeing the block here would also free a block
+        ///     that another node shares with the removed one: identical blocks are stored once.
+        /// </remarks>
+        private void ReleaseBlockOfRemovedItem(IBBTEntry blockEntry)
+        {
+            if (this.BtPagesManager.HasPages)
+            {
+                return;
+            }
+
+            this.RemoveSingleBlock(blockEntry.BlockReference.BlockIdValue);
         }
 
         /// <summary>
@@ -1121,7 +1471,7 @@ namespace DRIT.Mail.Pst.NDBLayer
         /// </summary>
         /// <param name="parentNode">The node that owns the subnode.</param>
         /// <param name="subnodeNid">The NID of the subnode to remove.</param>
-        internal void RemoveSubnodeFromNode(Node parentNode, uint subnodeNid)
+        internal void RemoveSubnodeFromNode(INode parentNode, uint subnodeNid)
         {
             if (!parentNode.SubNodes.ContainsKey(subnodeNid))
             {
@@ -1144,6 +1494,8 @@ namespace DRIT.Mail.Pst.NDBLayer
 
             this._subNodeBlocks.SlBlocks.Remove(blockId);
             this._subNodeBlocks.SiBlocks.Remove(blockId);
+            this._largeBlocks.XBlocks.Remove(blockId);
+            this._largeBlocks.XxBlocks.Remove(blockId);
 
             if (this._blockIdsByCrc.Reverse.ContainsKey(blockId))
             {
@@ -1169,7 +1521,7 @@ namespace DRIT.Mail.Pst.NDBLayer
 
         /// <summary>
         /// </summary>
-        /// <param name="bid"></param>
+        /// <param name="blockId">The block id identifier.</param>
         /// <returns></returns>
         public Found<IBBTEntry> GetBlockEntryByBID(long blockId)
         {
@@ -1177,6 +1529,15 @@ namespace DRIT.Mail.Pst.NDBLayer
             {
                 return new Found<IBBTEntry>(true, this.Blocks[blockId]);
             }
+
+            // Bit 0 of a BID is not part of the block's identity (see BlockIdNormalizer). References read
+            // through the SL/SI/X/XX entry classes are already normalised; this covers any other caller.
+            long normalizedBlockId = BlockIdNormalizer.ClearReservedBit(blockId);
+            if (normalizedBlockId != blockId && this._blocks.ContainsKey(normalizedBlockId))
+            {
+                return new Found<IBBTEntry>(true, this.Blocks[normalizedBlockId]);
+            }
+
             return new Found<IBBTEntry>(false);
         }
 
@@ -1239,12 +1600,21 @@ namespace DRIT.Mail.Pst.NDBLayer
                 yield break;
             }
             var blockEntry = found.Value;
+
+            // Only an internal block can be an X or XX block. The first bytes of a data block are its (encoded) content,
+            // and can look like the header of an X block by chance.
+            if (!blockEntry.BlockReference.IsInternal)
+            {
+                yield return bid;
+                yield break;
+            }
+
             long blockStartPosition = Convert.ToInt64(blockEntry.GetBlockStartPosition());
             this._stream.Position = blockStartPosition;
             var btype = (byte)this._stream.ReadByte();
             var cLevel = (byte)this._stream.ReadByte();
             this._stream.Position -= 2;
-            if (btype == 1)
+            if (btype == 1 && (cLevel == 1 || cLevel == 2))
             {
                 if (cLevel == 1) //XBLOCK
                 {
@@ -1382,20 +1752,75 @@ namespace DRIT.Mail.Pst.NDBLayer
         /// <returns></returns>
         internal Stream GetSingleBlockDataStream(Stream baseStream, IBBTEntry bbtEntry)
         {
-            if (this._header.CryptMethod == 2)
+            // NDB_CRYPT_CYCLIC encodes the data blocks only; the X, XX, SL and SI blocks are stored as they are.
+            if (this._header.CryptMethod == 2 && !bbtEntry.BlockReference.IsInternal)
             {
-                // NDB_CRYPT_CYCLIC: decode the raw block bytes using the block's BID as the key.
+                // Decode the raw block bytes using the block's BID as the key.
                 long startBoundary = Convert.ToInt64(bbtEntry.GetBlockStartPosition());
                 this._stream.Position = startBoundary;
                 byte[] rawBytes = new byte[bbtEntry.UnalignedBlockSize];
-                this._stream.Read(rawBytes, 0, rawBytes.Length);
+                int read = 0;
+                while (read < rawBytes.Length)
+                {
+                    int count = this._stream.Read(rawBytes, read, rawBytes.Length - read);
+                    if (count == 0)
+                    {
+                        throw new EndOfStreamException(string.Format("Block 0x{0:X} lies beyond the end of the file.", bbtEntry.BlockReference.BlockIdValue));
+                    }
+
+                    read += count;
+                }
+
                 CyclicEncoder.Decode(rawBytes, (uint)bbtEntry.BlockReference.BlockIdValue);
+                if (bbtEntry.IsCompressed)
+                {
+                    return InflateBlock(new MemoryStream(rawBytes, false), bbtEntry);
+                }
+
                 return new MemoryStream(rawBytes, false);
             }
 
             long start = Convert.ToInt64(bbtEntry.GetBlockStartPosition());
             long end = start + bbtEntry.UnalignedBlockSize;
+
+            if (!bbtEntry.BlockReference.IsInternal && bbtEntry.IsCompressed)
+            {
+                return InflateBlock(new BoundStream(baseStream, start, end, true), bbtEntry);
+            }
+
             return new BoundStream(baseStream, start, end, true);
+        }
+
+        /// <summary>
+        ///     Inflates the data of a block of a Unicode 4K file that is stored compressed: a zlib stream (a two byte header
+        ///     and the deflate data) whose inflated size is in the block entry.
+        /// </summary>
+        private static Stream InflateBlock(Stream compressed, IBBTEntry bbtEntry)
+        {
+            using (compressed)
+            {
+                var header = new byte[2];
+                if (compressed.Read(header, 0, 2) != 2 || (header[0] & 0x0F) != 8)
+                {
+                    throw new InvalidDataException(
+                        string.Format("Block 0x{0:X} is stored compressed, but does not start like a zlib stream.", bbtEntry.BlockReference.BlockIdValue));
+                }
+
+                var inflated = new MemoryStream(bbtEntry.InflatedBlockSize);
+                using (var deflate = new System.IO.Compression.DeflateStream(compressed, System.IO.Compression.CompressionMode.Decompress))
+                {
+                    deflate.CopyTo(inflated);
+                }
+
+                if (inflated.Length != bbtEntry.InflatedBlockSize)
+                {
+                    throw new InvalidDataException(
+                        string.Format("Block 0x{0:X} inflates to {1} bytes, its entry says {2}.", bbtEntry.BlockReference.BlockIdValue, inflated.Length, bbtEntry.InflatedBlockSize));
+                }
+
+                inflated.Position = 0;
+                return inflated;
+            }
         }
 
         /// <summary>
@@ -1601,7 +2026,7 @@ namespace DRIT.Mail.Pst.NDBLayer
         }
         /// <summary>
         /// </summary>
-        /// <param name="nid"></param>
+        /// <param name="nodeId">The node id identifier.</param>
         /// <returns></returns>
         public IEnumerable<ISLEntry> GetSubNodeEntries(NodeID nodeId)
         {
@@ -1623,53 +2048,73 @@ namespace DRIT.Mail.Pst.NDBLayer
             return this.GetBidsFromSLBlocks(this.GetSubSLBlocks(nodeId), nidType);
         }
 
-        public int GetNonBlockPageReferenceCount(long blockIdValue)
-        {
-            int count = 0;
-
-            if (this.NodeReferencesByBlockId.ContainsKey(blockIdValue))
-            {
-                count = this.NodeReferencesByBlockId[blockIdValue].Count;
-            }
-
-            if (this.SubNodeBlocks.HasNodeReferences(blockIdValue))
-            {
-                count++;
-            }
-
-            if (this.LargeBlocks.XBlockReferencesByBlockId.ContainsKey(blockIdValue))
-            {
-                count++;
-            }
-
-            return count;
-        }
         /// <summary>
-        ///     
+        ///     Counts, for every block, how many times it is referenced.
         /// </summary>
-        /// <param name="blockIdValue"></param>
-        /// <returns></returns>
-        internal bool HasNonBlockPageReference(long blockIdValue)
+        /// <returns>The number of references by block ID; blocks that nothing references are not in the result.</returns>
+        /// <remarks>
+        ///     A reference is a node's data block or subnode block, an SL entry's data block or subnode block, an SI
+        ///     entry, or an entry of an X or XX block. In files written by Outlook the reference count stored in
+        ///     every BBT entry equals this count plus one.
+        /// </remarks>
+        internal Dictionary<long, int> GetBlockReferenceCounts()
         {
-            
-
-            if (this.NodeReferencesByBlockId.ContainsKey(blockIdValue))
+            var counts = new Dictionary<long, int>();
+            Action<long> addReference = blockId =>
             {
-                return true;
+                if (blockId == 0)
+                {
+                    return;
+                }
+
+                blockId = BlockIdNormalizer.ClearReservedBit(blockId);
+                int current;
+                counts.TryGetValue(blockId, out current);
+                counts[blockId] = current + 1;
+            };
+
+            foreach (var node in this._nodes.Values)
+            {
+                addReference(node.BlockIdValue);
+                addReference(node.SubNodeBlockIdValue);
             }
 
-            if (this.SubNodeBlocks.HasNodeReferences(blockIdValue))
+            foreach (var slBlock in this.SubNodeBlocks.SlBlocks.Values)
             {
-                return true;
+                foreach (var slEntry in slBlock.Entries)
+                {
+                    addReference(slEntry.BlockIdValue);
+                    addReference(slEntry.SubNodeBlockIdValue);
+                }
             }
 
-            if (this.LargeBlocks.HasNodeReferences(blockIdValue))
+            foreach (var siBlock in this.SubNodeBlocks.SiBlocks.Values)
             {
-                return true;
+                foreach (var siEntry in siBlock.Entries)
+                {
+                    addReference(siEntry.DataBid);
+                }
             }
 
-            return false;
+            foreach (var xBlock in this.LargeBlocks.XBlocks.Values)
+            {
+                foreach (var referencedBlockId in xBlock.ReferenceDataBlocks)
+                {
+                    addReference(referencedBlockId);
+                }
+            }
+
+            foreach (var xxBlock in this.LargeBlocks.XxBlocks.Values)
+            {
+                foreach (var referencedBlockId in xxBlock.ReferenceDataBlocks)
+                {
+                    addReference(referencedBlockId);
+                }
+            }
+
+            return counts;
         }
+
         /// <summary>
         ///     Gets the next available Block ID without using it.
         /// </summary>
@@ -1739,12 +2184,91 @@ namespace DRIT.Mail.Pst.NDBLayer
 
         public SubNodeBlocks SubNodeBlocks
         {
-            get { return _subNodeBlocks; }
+            get
+            {
+                this.EnsureInternalBlocksLoaded();
+                return _subNodeBlocks;
+            }
         }
 
         public LargeBlocks LargeBlocks
         {
-            get { return _largeBlocks; }
+            get
+            {
+                this.EnsureInternalBlocksLoaded();
+                return _largeBlocks;
+            }
+        }
+
+        /// <summary>
+        ///     Gets the identifiers of the internal blocks (X, XX, SL, SI) that could not be parsed.
+        /// </summary>
+        internal IEnumerable<long> UnreadableInternalBlocks
+        {
+            get
+            {
+                this.EnsureInternalBlocksLoaded();
+                return this._unreadableInternalBlocks;
+            }
+        }
+
+        /// <summary>
+        ///     Notes an internal block of the block B-tree that is parsed when the lists of blocks are first needed.
+        /// </summary>
+        /// <remarks>
+        ///     A file that is only read is not parsed at all up front: an item reads the blocks it needs from the stream.
+        ///     Parsing every internal block at open made a single damaged one fail the whole file.
+        /// </remarks>
+        internal void RegisterInternalBlockForLoading(IBBTEntry entry)
+        {
+            this._pendingInternalBlocks.Add(entry);
+        }
+
+        /// <summary>
+        ///     Parses the internal blocks that were noted at open. A block that cannot be parsed is recorded as an error and
+        ///     left out, so it fails the items that use it and nothing else.
+        /// </summary>
+        internal void EnsureInternalBlocksLoaded()
+        {
+            if (this._pendingInternalBlocks.Count == 0)
+            {
+                return;
+            }
+
+            var pending = this._pendingInternalBlocks.ToArray();
+            this._pendingInternalBlocks.Clear();
+            foreach (var entry in pending)
+            {
+                long blockId = entry.BlockReference.BlockIdValue;
+                try
+                {
+                    var internalBlockType = this.GetInternalBlockType(entry);
+                    if (internalBlockType.btype == 1 && internalBlockType.cLevel == 1)
+                    {
+                        this._largeBlocks.XBlocks[blockId] = this.GetXBlock(blockId);
+                    }
+                    else if (internalBlockType.btype == 1 && internalBlockType.cLevel == 2)
+                    {
+                        this._largeBlocks.XxBlocks[blockId] = this.GetXXBlock(blockId);
+                    }
+                    else if (internalBlockType.btype == 2 && internalBlockType.cLevel == 0)
+                    {
+                        this._subNodeBlocks.SlBlocks[blockId] = this.GetSLBlock(blockId);
+                    }
+                    else if (internalBlockType.btype == 2 && internalBlockType.cLevel == 1)
+                    {
+                        this._subNodeBlocks.SiBlocks[blockId] = this.GetSIBlock(blockId);
+                    }
+                }
+                catch (Exception ex) when (PstCorruption.IsCorruption(ex) || ex is IOException)
+                {
+                    this._unreadableInternalBlocks.Add(blockId);
+                    this._validator.Results.AddError(
+                        "NDB",
+                        "AbstractNodeDatabase",
+                        string.Format("The internal block 0x{0:X} cannot be read: {1}: {2}", blockId, ex.GetType().Name, ex.Message));
+                }
+            }
         }
 
         /// <summary>
@@ -1759,23 +2283,58 @@ namespace DRIT.Mail.Pst.NDBLayer
         {
             this.BtPagesManager.Read();
 
+            // A file that can only be read needs neither the map of checksums (it is for sharing blocks when writing) nor
+            // the parsed internal blocks up front: they are read when an item needs them.
+            if (!this._file.Stream.CanWrite)
+            {
+                return;
+            }
+
+            this.EnsureInternalBlocksLoaded();
+
             foreach (var entry in this.Blocks.Values)
             {
                 if (!entry.BlockReference.IsInternal)
                 {
-                    var trailer = this.GetBlockTrailer(entry);
-                    long crc = trailer.Crc;
+                    long crc;
+                    try
+                    {
+                        crc = this.GetBlockTrailer(entry).Crc;
+                    }
+                    catch (Exception ex) when (PstCorruption.IsCorruption(ex) || ex is IOException)
+                    {
+                        // The block is not offered for sharing; reading it fails for the item that uses it.
+                        this._validator.Results.AddError(
+                            "NDB",
+                            "AbstractNodeDatabase",
+                            string.Format("The trailer of block 0x{0:X} cannot be read: {1}: {2}", entry.BlockReference.BlockIdValue, ex.GetType().Name, ex.Message));
+                        continue;
+                    }
+
                     if (!this._blockIdsByCrc.Forward.ContainsKey(crc))
                     {
                         this._blockIdsByCrc.Add(crc,entry.BlockReference.BlockIdValue);
                     }
                 }
-                
+
             }
+
+            this.RecordBlocksWithUnknownReferences();
         }
 
         public void Write()
         {
+            this.EnsureInternalBlocksLoaded();
+            if (this._unreadableInternalBlocks.Count > 0)
+            {
+                // The blocks that an unreadable block refers to would look unused and be freed.
+                throw new InvalidOperationException(
+                    string.Format(
+                        "The file cannot be changed: {0} of its internal blocks are damaged (first: 0x{1:X}).",
+                        this._unreadableInternalBlocks.Count,
+                        this._unreadableInternalBlocks.First()));
+            }
+
             this.BtPagesManager.Write();
         }
 
@@ -1803,6 +2362,15 @@ namespace DRIT.Mail.Pst.NDBLayer
             byte[] blockData = new byte[length];
             stream.Read(blockData, 0, Convert.ToInt32(length));
 
+            // A block of a Unicode 4K file is stored compressed when that saves at least one allocation unit (Outlook does
+            // the same). Only files without encoding are compressed: that is what the files of Outlook that were seen have,
+            // and libpff does not read a compressed block that is also encoded (in whichever order it is done here).
+            int inflatedLength = blockData.Length;
+            if (this._compressDataBlocks && this._header.CryptMethod == 0)
+            {
+                blockData = this.CompressIfItSavesSpace(blockData);
+            }
+
             if (this._header.CryptMethod == 2)
             {
                 // NDB_CRYPT_CYCLIC: the BID must be allocated first because it is the encoding key.
@@ -1810,34 +2378,110 @@ namespace DRIT.Mail.Pst.NDBLayer
                 CyclicEncoder.Encode(blockData, (uint)cyclicBlockIdValue);
                 long cyclicCrc = Convert.ToInt64(Crc32.Compute(blockData));
                 stream.Position = 0;
-                return this.WriteSingleBlockData(blockData, length, cyclicBlockIdValue, cyclicCrc, useDifferentBlockForSameContent);
+                return this.WriteSingleBlockDataCore(blockData, inflatedLength, cyclicBlockIdValue, cyclicCrc, useDifferentBlockForSameContent);
             }
 
-            blockData = CompressibleEncoder.Encode(blockData);
+            // A file with a bCryptMethod of 0 stores the data as it is.
+            if (this._header.CryptMethod == 1)
+            {
+                blockData = CompressibleEncoder.Encode(blockData);
+            }
+
             long crc = Convert.ToInt64(Crc32.Compute(blockData));
             stream.Position = 0;
 
             long blockIdValue;
             if (!useDifferentBlockForSameContent && this._blockIdsByCrc.Forward.ContainsKey(crc))
             {
-                blockIdValue = this._blockIdsByCrc.Forward[crc];
-                IBBTEntry existingEntry = this.Blocks[blockIdValue];
-                return existingEntry;
+                // The same CRC does not mean the same content (a 32 bit CRC repeats for different data about once in four
+                // billion blocks): the block is only shared when its bytes are the same.
+                IBBTEntry existingEntry;
+                if (this.Blocks.TryGetValue(this._blockIdsByCrc.Forward[crc], out existingEntry)
+                    && this.IsStoredAs(existingEntry, blockData))
+                {
+                    return existingEntry;
+                }
             }
 
             blockIdValue = this.AllocateNextBlockId();
 
-            return this.WriteSingleBlockData(blockData, length, blockIdValue, crc, useDifferentBlockForSameContent);
+            return this.WriteSingleBlockDataCore(blockData, inflatedLength, blockIdValue, crc, useDifferentBlockForSameContent);
+        }
+
+        /// <summary>
+        ///     Gets whether the bytes stored for the block are exactly these bytes.
+        /// </summary>
+        private bool IsStoredAs(IBBTEntry entry, byte[] storedBytes)
+        {
+            if (entry.UnalignedBlockSize != storedBytes.Length)
+            {
+                return false;
+            }
+
+            var existing = new byte[storedBytes.Length];
+            this._stream.Position = entry.GetBlockStartPosition();
+            int read = 0;
+            while (read < existing.Length)
+            {
+                int count = this._stream.Read(existing, read, existing.Length - read);
+                if (count == 0)
+                {
+                    return false;
+                }
+
+                read += count;
+            }
+
+            for (int i = 0; i < existing.Length; i++)
+            {
+                if (existing[i] != storedBytes[i])
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        ///     Gets whether the data blocks of this format are compressed when that saves space (Unicode 4K).
+        /// </summary>
+        protected bool _compressDataBlocks;
+
+        /// <summary>
+        ///     Returns the zlib compressed form of the data when it needs at least one allocation unit less than the data
+        ///     (the rule Outlook follows: in its files every block that is stored compressed saves a unit or more, and no
+        ///     block that is stored as it is would); otherwise the data itself.
+        /// </summary>
+        private byte[] CompressIfItSavesSpace(byte[] data)
+        {
+            int unit = this._allocator.AllocationUnitSize;
+            var compressed = ZlibCodec.Compress(data);
+            if (BlockAllocationDefinition.CalculateBlockSize(compressed.Length + this._blockTrailerSize, unit)
+                < BlockAllocationDefinition.CalculateBlockSize(data.Length + this._blockTrailerSize, unit))
+            {
+                return compressed;
+            }
+
+            return data;
         }
 
         internal IBBTEntry WriteSingleBlockData(byte[] blockData, long length, long blockIdValue, long crc, bool useDifferentBlockForSameContent)
         {
+            return this.WriteSingleBlockDataCore(blockData, Convert.ToInt32(length), blockIdValue, crc, useDifferentBlockForSameContent);
+        }
+
+        /// <param name="blockData">The bytes as they are stored (compressed and encoded).</param>
+        /// <param name="inflatedLength">The size of the data before it was compressed; the length of the bytes when it is not compressed.</param>
+        private IBBTEntry WriteSingleBlockDataCore(byte[] blockData, int inflatedLength, long blockIdValue, long crc, bool useDifferentBlockForSameContent)
+        {
             IBBTEntry entry = null;
+            long length = blockData.Length;
 
             var allocation = this._allocator.Allocate(Convert.ToInt32(length + this._blockTrailerSize));
 
 
-            uint ib = Convert.ToUInt32(allocation.AbsoluteOffset.Minimum);
+            long ib = allocation.AbsoluteOffset.Minimum;
 
             ushort size = Convert.ToUInt16(length);
             entry = this.CreateBBTEntry(blockIdValue, ib, size);
@@ -1849,10 +2493,21 @@ namespace DRIT.Mail.Pst.NDBLayer
             trailer.BlockDataSize = size;
             trailer.BlockSignature = BlockSignature.ComputeSignature(entry.BlockReference);
             trailer.Crc = crc;
-            
+
+            if (inflatedLength != length)
+            {
+                var entry4k = entry as Unicode4kBBTEntry;
+                var trailer4k = trailer as Unicode4kBlockTrailer;
+                entry4k.InflatedSize = Convert.ToUInt16(inflatedLength);
+                trailer4k.UncompressedBlockDataSize = Convert.ToUInt16(inflatedLength);
+            }
+
 
             this.Blocks.Add(blockIdValue, entry);
-            if (!useDifferentBlockForSameContent)
+
+            // The first block with a CRC is the one that is looked up; another block with the same CRC (and other bytes)
+            // is not shared.
+            if (!useDifferentBlockForSameContent && !this._blockIdsByCrc.Forward.ContainsKey(crc))
             {
                 this._blockIdsByCrc.Add(crc, blockIdValue);
             }
@@ -1877,7 +2532,7 @@ namespace DRIT.Mail.Pst.NDBLayer
             var allocation = this._allocator.Allocate(Convert.ToInt32(length + this._blockTrailerSize),position);
 
 
-            uint ib = Convert.ToUInt32(allocation.AbsoluteOffset.Minimum);
+            long ib = allocation.AbsoluteOffset.Minimum;
 
             ushort size = Convert.ToUInt16(length);
             entry = this.CreateBBTEntry(blockIdValue, ib, size);
@@ -1896,11 +2551,7 @@ namespace DRIT.Mail.Pst.NDBLayer
                 
             }
 
-            if (this._blockIdsByCrc.Reverse.ContainsKey(crc))
-            {
-                this._blockIdsByCrc.RemoveByReverseKey(crc);
-                this._blockIdsByCrc.Add(crc, blockIdValue);
-            }
+            // A block written to a given position (a copy of another file) is not used for sharing.
             
 
             var writer = new BinaryWriter(this._stream);
@@ -2009,6 +2660,11 @@ namespace DRIT.Mail.Pst.NDBLayer
 
         internal IBBTEntry WriteBlockData(IEnumerable<Stream> streams, bool useDifferentBlockForSameContent)
         {
+            return this.WriteBlockData(streams, useDifferentBlockForSameContent, true);
+        }
+
+        internal IBBTEntry WriteBlockData(IEnumerable<Stream> streams, bool useDifferentBlockForSameContent, bool padBlocks)
+        {
             int count = streams.Count();
 
             if (count == 1)
@@ -2019,10 +2675,11 @@ namespace DRIT.Mail.Pst.NDBLayer
 
             if (count <= this.NdbConfiguration.MaximumNumberOfXBlockEntries)
             {
-                return this.WriteXBlockData(streams);
+                long xBlockLength;
+                return this.WriteXBlockData(streams, out xBlockLength, padBlocks);
             }
 
-            return this.WriteXXBlockData(streams);
+            return this.WriteXXBlockData(streams, padBlocks);
         }
 
         /// <summary>
@@ -2037,7 +2694,17 @@ namespace DRIT.Mail.Pst.NDBLayer
         /// </remarks>
         internal IBBTEntry WriteXBlockData(IEnumerable<Stream> streams)
         {
-            long length = 0;
+            long length;
+            return this.WriteXBlockData(streams, out length);
+        }
+
+        /// <summary>
+        ///     Writes an XBlock from the streams and returns the number of bytes it covers (including the zero padding
+        ///     of streams shorter than a block), which an XXBlock above it needs for its own total.
+        /// </summary>
+        private IBBTEntry WriteXBlockData(IEnumerable<Stream> streams, out long length, bool padBlocks = true)
+        {
+            length = 0;
             var entries = new List<IBBTEntry>();
 
             foreach (Stream stream in streams)
@@ -2045,7 +2712,7 @@ namespace DRIT.Mail.Pst.NDBLayer
 
                 length += stream.Length;
                 int singleBlockLength = NdbConfiguration.MaximumBlockSize - _blockTrailerSize;
-                if (stream.Length != singleBlockLength)
+                if (padBlocks && stream.Length != singleBlockLength)
                 {
                     var emptyStream = new MemoryStream();
 
@@ -2092,7 +2759,7 @@ namespace DRIT.Mail.Pst.NDBLayer
             //Allocation should use TotalSize
             var allocation = this._allocator.Allocate(xBlock.TotalSize);
 
-            uint ib = Convert.ToUInt32(allocation.AbsoluteOffset.Minimum);
+            long ib = allocation.AbsoluteOffset.Minimum;
 
             var entry = this.CreateBBTEntry(blockIdValue, ib, xBlockSize);
             entry.ReferenceCount = 1;
@@ -2115,6 +2782,7 @@ namespace DRIT.Mail.Pst.NDBLayer
             xBlock.Write(new BinaryWriter(this._stream));
 
             this.Blocks.Add(blockIdValue, entry);
+            this._largeBlocks.XBlocks[blockIdValue] = xBlock;
             return entry;
         }
 
@@ -2129,13 +2797,19 @@ namespace DRIT.Mail.Pst.NDBLayer
         /// </remarks>
         internal IBBTEntry WriteXXBlockData(IEnumerable<Stream> streams)
         {
+            return this.WriteXXBlockData(streams, true);
+        }
+
+        internal IBBTEntry WriteXXBlockData(IEnumerable<Stream> streams, bool padBlocks)
+        {
             long length = 0;
             var entries = new List<IBBTEntry>();
 
             foreach (var xBlockStreamBatch in streams.GroupEveryShrinkLast(this.NdbConfiguration.MaximumNumberOfXBlockEntries))
             {
-                
-                entries.Add(this.WriteXBlockData(xBlockStreamBatch));
+                long xBlockLength;
+                entries.Add(this.WriteXBlockData(xBlockStreamBatch, out xBlockLength, padBlocks));
+                length += xBlockLength;
             }
 
             return this.CreateWriteXXBlock(entries, length);
@@ -2155,12 +2829,15 @@ namespace DRIT.Mail.Pst.NDBLayer
             var entries = new List<IBBTEntry>();
             for (int i = 0; i < requiredXBlockCount; i++)
             {
-                long startBoundary = i * this._xBlockMaximumCapacityInBytes;
-                long endBoundary = startBoundary + this._xBlockMaximumCapacityInBytes;
+                // The last X block covers only the bytes that are left. Giving it the full capacity pads the item with
+                // zeros up to a multiple of the capacity and records a wrong total.
+                long startBoundary = i * (long)this._xBlockMaximumCapacityInBytes;
+                long xBlockLength = Math.Min(this._xBlockMaximumCapacityInBytes, length - startBoundary);
+                long endBoundary = startBoundary + xBlockLength;
                 entries.Add(
                     this.WriteXBlockData(
                         new BoundStream(stream, startBoundary, endBoundary, true),
-                        this._xBlockMaximumCapacityInBytes));
+                        xBlockLength));
             }
 
             return this.CreateWriteXXBlock(entries, length);
@@ -2176,13 +2853,24 @@ namespace DRIT.Mail.Pst.NDBLayer
             xxBlock.TotalBytes = Convert.ToUInt32(length);
             xxBlock.AddReferenceDataBlockRange(entries.Select(x => x.BlockReference.BlockIdValue));
 
+            // The XX block references each child X block, exactly as an X block references each of its data blocks:
+            // without this the children keep a reference count of one, which marks them as unreferenced, and they
+            // are dropped from the block B-tree when the file is written.
+            foreach (var childEntry in entries)
+            {
+                childEntry.ReferenceCount++;
+            }
+
             var blockIdValue = this.AllocateNextBlockId(true);
             ushort xxBlockSize = Convert.ToUInt16(xxBlock.DataSize);
-            var allocation = this._allocator.Allocate(xxBlockSize);
 
-            uint ib = Convert.ToUInt32(allocation.AbsoluteOffset.Minimum);
+            // Allocate the whole block (data, padding and trailer), as the X block does.
+            var allocation = this._allocator.Allocate(xxBlock.TotalSize);
+
+            long ib = allocation.AbsoluteOffset.Minimum;
 
             var xxBlockEntry = this.CreateBBTEntry(blockIdValue, ib, xxBlockSize);
+            xxBlockEntry.ReferenceCount = 1;
             xxBlockEntry.UnalignedBlockSize = xxBlockSize;
 
             xxBlock.BlockTrailer.BlockId.BlockIdValue = blockIdValue;
@@ -2201,6 +2889,7 @@ namespace DRIT.Mail.Pst.NDBLayer
             xxBlock.Write(new BinaryWriter(this._stream));
 
             this.Blocks.Add(blockIdValue, xxBlockEntry);
+            this._largeBlocks.XxBlocks[blockIdValue] = xxBlock;
             return xxBlockEntry;
         }
     }

@@ -307,6 +307,23 @@ namespace DRIT.Mail.Pst.LTPLayer.PropertyContext
 
         }
 
+        /// <summary>
+        ///     Sets an object property (PtypObject) that refers to a subnode that exists already, as the
+        ///     PidTagAttachDataObject property of an attachment does for the embedded message below it.
+        /// </summary>
+        /// <param name="propertyId">The property identifier.</param>
+        /// <param name="nid">The identifier of the subnode that holds the object.</param>
+        /// <param name="size">The size of the object in bytes.</param>
+        public void SetObjectReference(ushort propertyId, uint nid, uint size)
+        {
+            var record = new PCBTHRecord();
+            record.wPropId = propertyId;
+            record.PropTypeValue = PropertyType.PtypObject;
+            record.dwValueHnid = new byte[4];
+            PropertyContextStorage.SetPtypObjectReference(propertyId, nid, size);
+            PropertyContextStorage.SetRecord(record);
+        }
+
         private void SetFitsInFourBytesValueOnRecord(byte[] value, PCBTHRecord record)
         {
             if (value.Length == 1)

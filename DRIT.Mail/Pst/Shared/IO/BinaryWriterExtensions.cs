@@ -8,14 +8,17 @@ using System.Threading.Tasks;
 namespace DRIT.Mail.Pst.Shared.IO
 {
     /// <summary>
-    /// Represents the BinaryWriterExtensions class.
+    /// Provides binary writer extensions functionality.
     /// </summary>
     internal static class BinaryWriterExtensions
     {
        
         /// <summary>
-        /// The WriteNullTerminatedString method.
+        /// Writes the null terminated string.
         /// </summary>
+        /// <param name="writer">Specifies the writer value.</param>
+        /// <param name="value">The value to process.</param>
+        /// <param name="encoding">The encoding to use.</param>
         public static void WriteNullTerminatedString(this BinaryWriter writer, string value, Encoding encoding)
         {
             writer.Write(encoding.GetBytes(value));
@@ -35,8 +38,10 @@ namespace DRIT.Mail.Pst.Shared.IO
         }
 
         /// <summary>
-        /// The WriteNullTerminatedASCIIString method.
+        /// Writes the null terminated asciistring.
         /// </summary>
+        /// <param name="writer">Specifies the writer value.</param>
+        /// <param name="value">The value to process.</param>
         public static void WriteNullTerminatedASCIIString(this BinaryWriter writer, string value)
         {
             writer.Write(Encoding.ASCII.GetBytes(value));

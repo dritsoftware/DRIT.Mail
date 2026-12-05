@@ -25,12 +25,19 @@
     <EmbeddedResource Include="Pst\TestFiles\*.txt">
       <LogicalName>DRIT.Mail.Pst.UnitTest.TestFiles.%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>
+    <EmbeddedResource Include="Rfc\SMime\TestFiles\*.*">
+      <LogicalName>DRIT.Mail.Rfc.SMime.UnitTest.TestFiles.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
     <EmbeddedResource Include="Rfc\Mbox\TestFiles\*.mbox">
       <LogicalName>DRIT.Mail.Rfc.Mbox.UnitTest.TestFiles.%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="DRIT.Mail.StressTest" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.Security" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\DRIT.Mail\DRIT.Mail.csproj" />

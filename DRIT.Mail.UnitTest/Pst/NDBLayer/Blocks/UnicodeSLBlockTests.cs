@@ -29,7 +29,7 @@
             block.rgentries.Add(new UnicodeSLEntry());
             block.rgentries[0].NidValue = 1;
             block.rgentries[0].BlockIdValue = 2;
-            block.rgentries[0].SubNodeBlockIdValue = 3;
+            block.rgentries[0].SubNodeBlockIdValue = 4;
 
             Assert.AreEqual(48, block.TotalSize);
             Assert.AreEqual(1, block.Entries.ToList().Count);
@@ -62,11 +62,11 @@
             block.rgentries.Add(new UnicodeSLEntry());
             block.rgentries[0].NidValue = 1;
             block.rgentries[0].BlockIdValue = 2;
-            block.rgentries[0].SubNodeBlockIdValue = 3;
+            block.rgentries[0].SubNodeBlockIdValue = 4;
 
             block.rgentries.Add(new UnicodeSLEntry());
             block.rgentries[1].NidValue = 4;
-            block.rgentries[1].BlockIdValue = 5;
+            block.rgentries[1].BlockIdValue = 8;
             block.rgentries[1].SubNodeBlockIdValue = 6;
 
             var actual = new UnicodeSLBlock();
@@ -85,9 +85,9 @@
             Assert.AreEqual(2, actual.rgentries.Count);
             Assert.AreEqual(1U, actual.rgentries[0].NidValue);
             Assert.AreEqual(2U, actual.rgentries[0].BlockIdValue);
-            Assert.AreEqual(3U, actual.rgentries[0].SubNodeBlockIdValue);
+            Assert.AreEqual(4U, actual.rgentries[0].SubNodeBlockIdValue);
             Assert.AreEqual(4U, actual.rgentries[1].NidValue);
-            Assert.AreEqual(5U, actual.rgentries[1].BlockIdValue);
+            Assert.AreEqual(8U, actual.rgentries[1].BlockIdValue);
             Assert.AreEqual(6U, actual.rgentries[1].SubNodeBlockIdValue);
         }
     }

@@ -62,13 +62,6 @@ namespace DRIT.Mail.Rfc.Imap
         /// <summary>
         ///     Initializes a new instance of the <see cref="ImapResponse"/> class.
         /// </summary>
-        /// <param name="kind">The response kind.</param>
-        /// <param name="tag">The tag, or null for untagged/continuation.</param>
-        /// <param name="status">The status for tagged responses.</param>
-        /// <param name="responseCode">The bracketed response code, or null.</param>
-        /// <param name="text">The response text.</param>
-        /// <param name="rawLine">The full response text with literal markers.</param>
-        /// <param name="literals">The literal byte arrays extracted from the response.</param>
         public ImapResponse(
             ImapResponseKind kind,
             string? tag,

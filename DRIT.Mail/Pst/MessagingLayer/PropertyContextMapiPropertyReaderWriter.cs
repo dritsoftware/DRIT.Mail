@@ -63,6 +63,31 @@
             }
         }
 
+        /// <summary>
+        ///     Gets the subnode that holds the property context, or <c>null</c> when it is the node itself.
+        /// </summary>
+        public Subnode SubNode
+        {
+            get
+            {
+                return this._subNode ?? this._propertyContext.SubNode;
+            }
+        }
+
+        /// <summary>
+        ///     Gets the node or subnode whose subnodes belong to the item of this property context: the tables and the
+        ///     attachments of a message are subnodes of the message node, those of an embedded message are subnodes of the
+        ///     subnode that holds it.
+        /// </summary>
+        internal INode SubNodeOwner
+        {
+            get
+            {
+                var subNode = this.SubNode;
+                return subNode != null ? (INode)subNode : this._node;
+            }
+        }
+
         public AbstractPstFile File
         {
             get

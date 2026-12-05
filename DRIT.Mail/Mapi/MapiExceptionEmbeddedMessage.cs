@@ -6,7 +6,7 @@ namespace DRIT.Mail.Mapi
     using DRIT.Mail.Mapi.Property;
 
     /// <summary>
-    /// Represents the MapiExceptionEmbeddedMessage class.
+    /// Provides mapi exception embedded message functionality.
     /// </summary>
     public class MapiExceptionEmbeddedMessage : MapiMessage
     {
@@ -21,6 +21,7 @@ namespace DRIT.Mail.Mapi
         /// <summary>
         /// Initializes a new instance of the <see cref="MapiExceptionEmbeddedMessage"/> class.
         /// </summary>
+        /// <param name="mapiPropertyReaderWriter">The mapi property reader writer used by the operation.</param>
         internal MapiExceptionEmbeddedMessage(AbstractMapiPropertyReaderWriter mapiPropertyReaderWriter)
             : base(mapiPropertyReaderWriter)
         {
@@ -65,12 +66,12 @@ namespace DRIT.Mail.Mapi
         {
             get
             {
-                return this.GetNullableTime(PropertySetIdentifier.Meeting, Constants.PidLidAppointmentStartWhole);
+                return this.GetNullableTime(PropertySetIdentifier.Appointment, Constants.PidLidAppointmentStartWhole);
             }
 
             set
             {
-                this.SetTime(PropertySetIdentifier.Meeting, Constants.PidLidAppointmentStartWhole, value);
+                this.SetTime(PropertySetIdentifier.Appointment, Constants.PidLidAppointmentStartWhole, value);
             }
         }
 
@@ -89,12 +90,12 @@ namespace DRIT.Mail.Mapi
         {
             get
             {
-                return this.GetNullableTime(PropertySetIdentifier.Meeting, Constants.PidLidAppointmentEndWhole);
+                return this.GetNullableTime(PropertySetIdentifier.Appointment, Constants.PidLidAppointmentEndWhole);
             }
 
             set
             {
-                this.SetTime(PropertySetIdentifier.Meeting, Constants.PidLidAppointmentEndWhole, value);
+                this.SetTime(PropertySetIdentifier.Appointment, Constants.PidLidAppointmentEndWhole, value);
             }
         }
 
@@ -113,12 +114,12 @@ namespace DRIT.Mail.Mapi
         {
             get
             {
-                return this.GetNullableTime(PropertySetIdentifier.Meeting, Constants.PidLidExceptionReplaceTime);
+                return this.GetNullableTime(PropertySetIdentifier.Appointment, Constants.PidLidExceptionReplaceTime);
             }
 
             set
             {
-                this.SetTime(PropertySetIdentifier.Meeting, Constants.PidLidExceptionReplaceTime, value);
+                this.SetTime(PropertySetIdentifier.Appointment, Constants.PidLidExceptionReplaceTime, value);
             }
         }
 
@@ -138,12 +139,12 @@ namespace DRIT.Mail.Mapi
         {
             get
             {
-                return this.GetNullableBoolean(PropertySetIdentifier.Meeting, Constants.PidLidFExceptionalBody);
+                return this.GetNullableBoolean(PropertySetIdentifier.Appointment, Constants.PidLidFExceptionalBody);
             }
 
             set
             {
-                this.SetBoolean(PropertySetIdentifier.Meeting, Constants.PidLidFExceptionalBody, value);
+                this.SetBoolean(PropertySetIdentifier.Appointment, Constants.PidLidFExceptionalBody, value);
             }
         }
 
@@ -162,12 +163,12 @@ namespace DRIT.Mail.Mapi
         {
             get
             {
-                return this.GetNullableBoolean(PropertySetIdentifier.Meeting, Constants.PidLidFInvited);
+                return this.GetNullableBoolean(PropertySetIdentifier.Appointment, Constants.PidLidFInvited);
             }
 
             set
             {
-                this.SetBoolean(PropertySetIdentifier.Meeting, Constants.PidLidFInvited,value);
+                this.SetBoolean(PropertySetIdentifier.Appointment, Constants.PidLidFInvited,value);
             }
         }
     }

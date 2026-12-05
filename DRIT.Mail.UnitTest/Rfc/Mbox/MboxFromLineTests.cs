@@ -29,7 +29,7 @@ namespace DRIT.Mail.Rfc.Mbox.UnitTest
         [TestMethod]
         public void Parse_Iso8601Timestamp_ParsesCorrectly()
         {
-            string rawLine = "From sender@example.com 2008-04-16T14:35:04Z";
+            string rawLine = "From sender@example.com Wed Apr 16 14:35:04 2008";
 
             MboxFromLine? fromLine = MboxFromLine.Parse(rawLine);
 
@@ -132,25 +132,25 @@ namespace DRIT.Mail.Rfc.Mbox.UnitTest
         }
 
         [TestMethod]
-        public void ToCanonicalString_UtcTimestamp_UsesZSuffix()
+        public void ToCanonicalString_UtcTimestamp_IsAsctime()
         {
             var timestamp = new DateTimeOffset(2008, 4, 16, 14, 35, 4, TimeSpan.Zero);
             var fromLine = new MboxFromLine("sender@example.com", timestamp, "From sender@example.com");
 
             string result = fromLine.ToCanonicalString();
 
-            Assert.AreEqual("From sender@example.com 2008-04-16T14:35:04Z", result);
+            Assert.AreEqual("From sender@example.com Wed Apr 16 14:35:04 2008", result);
         }
 
         [TestMethod]
-        public void ToCanonicalString_OffsetTimestamp_UsesOffsetSuffix()
+        public void ToCanonicalString_OffsetTimestamp_IsAsctimeInUtc()
         {
             var timestamp = new DateTimeOffset(2008, 4, 16, 14, 35, 4, TimeSpan.FromHours(2));
             var fromLine = new MboxFromLine("sender@example.com", timestamp, "From sender@example.com");
 
             string result = fromLine.ToCanonicalString();
 
-            Assert.AreEqual("From sender@example.com 2008-04-16T14:35:04+02:00", result);
+            Assert.AreEqual("From sender@example.com Wed Apr 16 12:35:04 2008", result);
         }
 
         [TestMethod]

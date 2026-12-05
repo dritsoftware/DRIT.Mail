@@ -3,7 +3,7 @@
     using System;
 
     /// <summary>
-    /// Defines the MessageFlagValues enumeration.
+    /// Defines the available message flag values values.
     /// </summary>
     [Flags]
     public enum MessageFlagValues

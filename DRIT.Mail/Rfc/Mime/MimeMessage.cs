@@ -127,6 +127,7 @@ namespace DRIT.Mail.Rfc.Mime
         /// <summary>
         ///     Loads a <see cref="MimeMessage"/> from the specified file.
         /// </summary>
+        /// <param name="fileName">The file or path to process.</param>
         public static MimeMessage Load(string fileName)
         {
             if (fileName == null)
@@ -141,6 +142,7 @@ namespace DRIT.Mail.Rfc.Mime
         /// <summary>
         ///     Loads a <see cref="MimeMessage"/> from the specified stream.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         public static MimeMessage Load(Stream stream)
         {
             if (stream == null)
@@ -155,6 +157,7 @@ namespace DRIT.Mail.Rfc.Mime
         /// <summary>
         ///     Writes this message to the specified stream.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         public void Write(Stream stream)
         {
             if (stream == null)
@@ -169,6 +172,7 @@ namespace DRIT.Mail.Rfc.Mime
         /// <summary>
         ///     Writes this message to the specified file.
         /// </summary>
+        /// <param name="fileName">The file or path to process.</param>
         public void Write(string fileName)
         {
             if (fileName == null)

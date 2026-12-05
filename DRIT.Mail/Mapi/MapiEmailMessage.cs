@@ -23,6 +23,7 @@ namespace DRIT.Mail.Mapi
         /// <summary>
         /// Initializes a new instance of the <see cref="MapiEmailMessage"/> class.
         /// </summary>
+        /// <param name="mapiPropertyReaderWriter">The mapi property reader writer used by the operation.</param>
         internal MapiEmailMessage(AbstractMapiPropertyReaderWriter mapiPropertyReaderWriter)
             : this(mapiPropertyReaderWriter, mapiPropertyReaderWriter)
         {
@@ -32,6 +33,8 @@ namespace DRIT.Mail.Mapi
         /// <summary>
         /// Initializes a new instance of the <see cref="MapiEmailMessage"/> class.
         /// </summary>
+        /// <param name="mapiPropertyReader">The mapi property reader used by the operation.</param>
+        /// <param name="mapiPropertyWriter">The mapi property writer used by the operation.</param>
         internal MapiEmailMessage(IMapiPropertyReader mapiPropertyReader, IMapiPropertyWriter mapiPropertyWriter)
             : base(mapiPropertyReader, mapiPropertyWriter)
         {

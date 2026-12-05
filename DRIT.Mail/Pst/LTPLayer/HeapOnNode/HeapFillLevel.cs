@@ -82,7 +82,7 @@
         HeapFill14,
 
         /// <summary>
-        /// < 8 bytes free
+        /// &lt; 8 bytes free
         /// </summary>
         HeapFillFull
     }

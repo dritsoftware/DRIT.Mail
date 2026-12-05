@@ -1,4 +1,4 @@
-﻿namespace DRIT.Mail.Rfc.Mime
+namespace DRIT.Mail.Rfc.Mime
 {
     using System;
 
@@ -10,6 +10,9 @@
         /// <summary>
         ///     Initializes a new instance of the <see cref="ContentType"/> class.
         /// </summary>
+        /// <param name="mediaType">The media type used by the operation.</param>
+        /// <param name="mediaSubtype">The media subtype used by the operation.</param>
+        /// <param name="parameters">Specifies the parameters value.</param>
         public ContentType(string mediaType, string mediaSubtype, MimeHeaderParameterCollection parameters)
         {
             this.MediaType = mediaType;
@@ -76,6 +79,7 @@
         /// <summary>
         ///     Parses a Content-Type header value (e.g. <c>text/plain; charset=utf-8</c>).
         /// </summary>
+        /// <param name="value">The value to process.</param>
         public static ContentType Parse(string value)
         {
             if (value == null)
@@ -144,13 +148,21 @@
                     if (i < paramSection.Length && paramSection[i] == '"')
                     {
                         i++;
-                        int valStart = i;
+                        // quoted-string: \" and \\ stand for the character after the backslash (RFC 2045 §5.1)
+                        var quoted = new System.Text.StringBuilder();
                         while (i < paramSection.Length && paramSection[i] != '"')
                         {
+                            if (paramSection[i] == '\\' && i + 1 < paramSection.Length &&
+                                (paramSection[i + 1] == '"' || paramSection[i + 1] == '\\'))
+                            {
+                                i++;
+                            }
+
+                            quoted.Append(paramSection[i]);
                             i++;
                         }
 
-                        val = paramSection.Substring(valStart, i - valStart);
+                        val = quoted.ToString();
                         if (i < paramSection.Length && paramSection[i] == '"')
                         {
                             i++;
@@ -194,7 +206,7 @@
         }
 
         /// <summary>
-        /// The ToString method.
+        /// Processes the to string data.
         /// </summary>
         public override string ToString()
         {

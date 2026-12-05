@@ -31,6 +31,9 @@ namespace DRIT.Mail.Rfc.Mime
         /// </summary>
         public string Text { get; }
 
+        /// <summary>The bytes of the part after the transfer decoding (what an attachment has to keep).</summary>
+        internal byte[]? DecodedBytes { get; set; }
+
         /// <summary>
         ///     Gets the charset encoding used to decode the text.
         /// </summary>

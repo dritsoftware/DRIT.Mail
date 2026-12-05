@@ -19,6 +19,7 @@ namespace DRIT.Mail.Mapi
         /// <summary>
         /// Initializes a new instance of the <see cref="MapiDelegateInformation"/> class.
         /// </summary>
+        /// <param name="readerWriter">The reader writer used by the operation.</param>
         internal MapiDelegateInformation(AbstractMapiPropertyReaderWriter readerWriter)
             : base(readerWriter)
         {

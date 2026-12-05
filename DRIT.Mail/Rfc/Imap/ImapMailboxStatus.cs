@@ -9,11 +9,6 @@ namespace DRIT.Mail.Rfc.Imap
         /// <summary>
         ///     Initializes a new instance of the <see cref="ImapMailboxStatus"/> class.
         /// </summary>
-        /// <param name="messages">The number of messages, or null if not requested.</param>
-        /// <param name="recent">The number of recent messages, or null if not requested.</param>
-        /// <param name="unseen">The first unseen sequence number, or null if not requested.</param>
-        /// <param name="uidNext">The UIDNEXT value, or null if not requested.</param>
-        /// <param name="uidValidity">The UIDVALIDITY value, or null if not requested.</param>
         public ImapMailboxStatus(
             int? messages,
             int? recent,

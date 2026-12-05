@@ -17,6 +17,7 @@ namespace DRIT.Mail.Rfc.Crypto
         ///     Reads an RSA private key from PEM text. Supports both <c>RSA PRIVATE KEY</c>
         ///     (PKCS#1) and <c>PRIVATE KEY</c> (PKCS#8) labels.
         /// </summary>
+        /// <param name="pemText">The pem text used by the operation.</param>
         public static RSAParameters ReadPrivateKeyFromPem(string pemText)
         {
             if (pemText == null)
@@ -44,6 +45,7 @@ namespace DRIT.Mail.Rfc.Crypto
         ///     Reads an RSA public key from PEM text. Supports both <c>RSA PUBLIC KEY</c>
         ///     (PKCS#1) and <c>PUBLIC KEY</c> (SubjectPublicKeyInfo) labels.
         /// </summary>
+        /// <param name="pemText">The pem text used by the operation.</param>
         public static RSAParameters ReadPublicKeyFromPem(string pemText)
         {
             if (pemText == null)
@@ -70,6 +72,7 @@ namespace DRIT.Mail.Rfc.Crypto
         /// <summary>
         ///     Reads a PKCS#1 RSAPrivateKey from DER bytes.
         /// </summary>
+        /// <param name="der">Specifies the der value.</param>
         public static RSAParameters ReadPkcs1PrivateKey(byte[] der)
         {
             if (der == null)
@@ -111,6 +114,7 @@ namespace DRIT.Mail.Rfc.Crypto
         /// <summary>
         ///     Reads a PKCS#1 RSAPublicKey from DER bytes.
         /// </summary>
+        /// <param name="der">Specifies the der value.</param>
         public static RSAParameters ReadPkcs1PublicKey(byte[] der)
         {
             if (der == null)
@@ -134,6 +138,7 @@ namespace DRIT.Mail.Rfc.Crypto
         /// <summary>
         ///     Reads a PKCS#8 PrivateKeyInfo containing an RSA private key.
         /// </summary>
+        /// <param name="der">Specifies the der value.</param>
         public static RSAParameters ReadPkcs8PrivateKey(byte[] der)
         {
             if (der == null)
@@ -164,6 +169,7 @@ namespace DRIT.Mail.Rfc.Crypto
         /// <summary>
         ///     Reads a SubjectPublicKeyInfo containing an RSA public key.
         /// </summary>
+        /// <param name="der">Specifies the der value.</param>
         public static RSAParameters ReadSubjectPublicKeyInfo(byte[] der)
         {
             if (der == null)
@@ -188,6 +194,7 @@ namespace DRIT.Mail.Rfc.Crypto
         /// <summary>
         ///     Creates an <see cref="RSA"/> instance from a PEM-encoded RSA private key.
         /// </summary>
+        /// <param name="pemText">The pem text used by the operation.</param>
         public static RSA CreateFromPrivateKeyPem(string pemText)
         {
             RSAParameters parameters = ReadPrivateKeyFromPem(pemText);
@@ -199,6 +206,7 @@ namespace DRIT.Mail.Rfc.Crypto
         /// <summary>
         ///     Creates an <see cref="RSA"/> instance from a PEM-encoded RSA public key.
         /// </summary>
+        /// <param name="pemText">The pem text used by the operation.</param>
         public static RSA CreateFromPublicKeyPem(string pemText)
         {
             RSAParameters parameters = ReadPublicKeyFromPem(pemText);
@@ -213,6 +221,7 @@ namespace DRIT.Mail.Rfc.Crypto
         ///     0x00 padding byte that DER adds for positive integers with the high bit set,
         ///     while keeping at least one byte.
         /// </summary>
+        /// <param name="derInteger">The der integer used by the operation.</param>
         private static byte[] ToMinimalInteger(byte[] derInteger)
         {
             if (derInteger == null || derInteger.Length <= 1)

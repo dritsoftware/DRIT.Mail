@@ -105,6 +105,9 @@
         /// <summary>
         /// 
         /// </summary>
+        /// <param name="blockIndex">The block index.</param>
+        /// <param name="validator">Specifies the validator value.</param>
+        /// <param name="ndbConfiguration">The ndb configuration used by the operation.</param>
         /// <returns></returns>
         /// <remarks>
         ///     If there are no allocations the page map is right after the header.
@@ -140,6 +143,7 @@
         /// 
         /// </summary>
         /// <param name="size"></param>
+        /// <param name="heapId">The heap id identifier.</param>
         /// <remarks>
         ///     Increase cAlloc.
         ///     Set the page map offset (ibHnpm). ibHnpm cannot be an odd number, so if the end of allocations is an odd number,
@@ -256,6 +260,23 @@
         }
 
         /// <summary>
+        ///     The largest number of allocations a block can have: the heap index of a heap ID has 11 bits and starts at 1.
+        /// </summary>
+        public const int MaximumNumberOfAllocations = 2047;
+
+        /// <summary>
+        ///     Gets whether the block can hold another allocation. A block of a Unicode 4K file is big enough for more small
+        ///     allocations than the heap index of a heap ID can address.
+        /// </summary>
+        public bool CanAllocateAnother
+        {
+            get
+            {
+                return PageMap.cAlloc < MaximumNumberOfAllocations;
+            }
+        }
+
+        /// <summary>
         ///     Gets the free bytes available for heap items.
         /// </summary>
         /// <remarks>
@@ -292,7 +313,7 @@
         /// <summary>
         ///     Gets the heap fill level based on the allocated bytes and the table in the Reference.
         /// </summary>
-        /// <param name="allocatedBytes"></param>
+        /// <param name="freeBytes">The free bytes used by the operation.</param>
         /// <returns></returns>
         /// <remarks>
         ///     Reference: MS-PST 2.3.1.2 HNHDR rgbFillLevel Table

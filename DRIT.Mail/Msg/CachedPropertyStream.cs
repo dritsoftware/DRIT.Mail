@@ -17,6 +17,9 @@ namespace DRIT.Mail.Msg
         private Dictionary<ushort, FixedLengthPropertyEntry> _fixedLengthPropertyStreamEntries;
         private Dictionary<ushort, VariableLengthOrMultipleValuedPropertyEntry> _variableLengthPropertyStreamEntries;
 
+        // Entries that are not kept by number: see ReadEntries.
+        private readonly List<PropertyEntry> _keptEntries = new List<PropertyEntry>();
+
         /// <summary>
         /// Initializes a new instance of the <see cref="CachedPropertyStream"/> class.
         /// </summary>
@@ -30,6 +33,7 @@ namespace DRIT.Mail.Msg
         /// <summary>
         /// Initializes a new instance of the <see cref="CachedPropertyStream"/> class.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         protected CachedPropertyStream(ICompoundStream stream)
             : this()
         {
@@ -37,7 +41,7 @@ namespace DRIT.Mail.Msg
         }
 
         /// <summary>
-        /// The EntryCount method.
+        /// Gets or sets the entry count value.
         /// </summary>
         public int EntryCount
         {
@@ -53,12 +57,12 @@ namespace DRIT.Mail.Msg
         public int HeaderSize { get; set; }
 
         /// <summary>
-        /// Gets or sets the Stream.
+        /// Gets or sets the stream value.
         /// </summary>
         public ICompoundStream Stream { get; set; }
 
         /// <summary>
-        /// The PropertyStreamEntries method.
+        /// Gets or sets the property stream entries value.
         /// </summary>
         public Dictionary<ushort, PropertyEntry> PropertyStreamEntries
         {
@@ -69,8 +73,9 @@ namespace DRIT.Mail.Msg
         }
 
         /// <summary>
-        /// The ContainsProperty method.
+        /// Processes the contains property data.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
         public bool ContainsProperty(ushort propertyId)
         {
             return this._propertyStreamEntries.ContainsKey(propertyId);
@@ -108,68 +113,69 @@ namespace DRIT.Mail.Msg
         }
 
         /// <summary>
-        /// The StoreEntry method.
+        /// Processes the store entry data.
         /// </summary>
+        /// <param name="entry">The entry to process.</param>
         public void StoreEntry(FixedLengthPropertyEntry entry)
         {
-            if (this._fixedLengthPropertyStreamEntries.ContainsKey(entry.PropertyIdentifier))
-            {
-                this._fixedLengthPropertyStreamEntries[entry.PropertyIdentifier].Value = entry.Value;
-            }
-            else
-            {
-                this._fixedLengthPropertyStreamEntries.Add(entry.PropertyIdentifier, entry);
-            }
-
-            if (this.ContainsProperty(entry.PropertyIdentifier))
-            {
-                this._propertyStreamEntries[entry.PropertyIdentifier].Value = entry.Value;
-            }
-            else
-            {
-                this._propertyStreamEntries.Add(entry.PropertyIdentifier, entry);
-            }
+            this.ReplaceEntry(entry);
+            this._fixedLengthPropertyStreamEntries.Add(entry.PropertyIdentifier, entry);
+            this._propertyStreamEntries.Add(entry.PropertyIdentifier, entry);
         }
 
         /// <summary>
-        /// The StoreEntry method.
+        /// Processes the store entry data.
         /// </summary>
+        /// <param name="entry">The entry to process.</param>
         public void StoreEntry(VariableLengthOrMultipleValuedPropertyEntry entry)
         {
-            if (this._variableLengthPropertyStreamEntries.ContainsKey(entry.PropertyIdentifier))
-            {
-                this._variableLengthPropertyStreamEntries[entry.PropertyIdentifier].Value = entry.Value;
-            }
-            else
-            {
-                this._variableLengthPropertyStreamEntries.Add(entry.PropertyIdentifier, entry);
-            }
-
-            if (this.ContainsProperty(entry.PropertyIdentifier))
-            {
-                this._propertyStreamEntries[entry.PropertyIdentifier].Value = entry.Value;
-            }
-            else
-            {
-                this._propertyStreamEntries.Add(entry.PropertyIdentifier, entry);
-            }
+            this.ReplaceEntry(entry);
+            this._variableLengthPropertyStreamEntries.Add(entry.PropertyIdentifier, entry);
+            this._propertyStreamEntries.Add(entry.PropertyIdentifier, entry);
         }
 
+        /// <summary>
+        ///     Takes the entry of a property out of the stream, if it has one; the new entry takes its flags. A property that is
+        ///     stored again with another type has the new type: the entry is replaced, not just its value.
+        /// </summary>
+        private void ReplaceEntry(PropertyEntry entry)
+        {
+            PropertyEntry old;
+            if (this._propertyStreamEntries.TryGetValue(entry.PropertyIdentifier, out old))
+            {
+                entry.Flags = old.Flags;
+            }
 
+            this.RemoveEntry(entry.PropertyIdentifier);
+        }
 
         /// <summary>
-        /// The ReadHeader method.
+        ///     Removes the entry of a property. The entries that are kept as they are (see <see cref="ReadEntries"/>) stay.
         /// </summary>
+        /// <param name="propertyId">The MAPI property identifier.</param>
+        public void RemoveEntry(ushort propertyId)
+        {
+            this._propertyStreamEntries.Remove(propertyId);
+            this._fixedLengthPropertyStreamEntries.Remove(propertyId);
+            this._variableLengthPropertyStreamEntries.Remove(propertyId);
+        }
+
+        /// <summary>
+        /// Reads the header.
+        /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         protected abstract void ReadHeader(Stream stream);
 
         /// <summary>
-        /// The WriteHeader method.
+        /// Writes the header.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         protected abstract void WriteHeader(Stream stream);
 
         /// <summary>
-        /// The ReadEntries method.
+        /// Reads the entries.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         protected void ReadEntries(Stream stream)
         {
             for (int i = 0; i < this.EntryCount; i++)
@@ -182,13 +188,21 @@ namespace DRIT.Mail.Msg
                     continue;
                 }
 
-                PropertyTypeDefinition propertyTypeDefinition;
+                // The entries are kept by the number of the property. An entry that the stream has for a number that an earlier
+                // entry has (the same number with another type), and an entry of a type that is not known, are kept as they are
+                // and written as they are: their streams stay in the file untouched.
+                PropertyTypeDefinition propertyTypeDefinition = null;
                 try
                 {
                     propertyTypeDefinition = PropertyTypeDefinitions.Get(entry.PropertyType);
                 }
                 catch (KeyNotFoundException)
                 {
+                }
+
+                if (propertyTypeDefinition == null || this._propertyStreamEntries.ContainsKey(entry.PropertyIdentifier))
+                {
+                    this._keptEntries.Add(entry);
                     continue;
                 }
 
@@ -218,6 +232,11 @@ namespace DRIT.Mail.Msg
             }
 
             foreach (var entry in this._variableLengthPropertyStreamEntries.Values)
+            {
+                entry.Write(new BinaryWriter(stream));
+            }
+
+            foreach (var entry in this._keptEntries)
             {
                 entry.Write(new BinaryWriter(stream));
             }

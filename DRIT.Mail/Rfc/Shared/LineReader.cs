@@ -1,4 +1,4 @@
-﻿namespace DRIT.Mail.Rfc.Shared
+namespace DRIT.Mail.Rfc.Shared
 {
     using System;
     using System.Collections.Generic;
@@ -19,7 +19,8 @@
         private int bufferPos;
         private int bufferCount;
         private int pushback;
-        private string? pendingLine;
+        private byte[]? pendingLineBytes;
+        private bool firstLine = true;
 
         /// <summary>
         ///     Initializes a new instance of the <see cref="LineReader"/> class.
@@ -64,54 +65,63 @@
         /// </summary>
         public string? ReadLine()
         {
-            string? line;
-            if (this.pendingLine != null)
-            {
-                line = this.pendingLine;
-                this.pendingLine = null;
-            }
-            else
-            {
-                line = this.ReadLineRaw();
-            }
-
+            byte[]? line = this.pendingLineBytes ?? this.ReadLineBytes();
+            this.pendingLineBytes = null;
             if (line == null)
             {
                 return null;
             }
 
-            if (this.foldingMode == LineFoldingMode.None)
+            // A UTF-8 byte order mark at the start of the data is not part of the first line.
+            if (this.firstLine)
             {
-                return line;
+                this.firstLine = false;
+                if (line.Length >= 3 && line[0] == 0xEF && line[1] == 0xBB && line[2] == 0xBF)
+                {
+                    var rest = new byte[line.Length - 3];
+                    Array.Copy(line, 3, rest, 0, rest.Length);
+                    line = rest;
+                }
             }
 
-            while (true)
+            if (this.foldingMode != LineFoldingMode.None)
             {
-                string? next = this.ReadLineRaw();
-                if (next == null)
+                // The lines are joined as bytes and decoded afterwards: a fold may be in the middle of a
+                // multi-byte character (RFC 5545 §3.1).
+                MemoryStream? joined = null;
+                while (true)
                 {
-                    break;
-                }
-
-                if (next.Length > 0 && (next[0] == ' ' || next[0] == '\t'))
-                {
-                    if (this.foldingMode == LineFoldingMode.TextLine)
+                    byte[]? next = this.ReadLineBytes();
+                    if (next == null)
                     {
-                        line += next.Substring(1);
+                        break;
+                    }
+
+                    if (next.Length > 0 && (next[0] == (byte)' ' || next[0] == (byte)'\t'))
+                    {
+                        if (joined == null)
+                        {
+                            joined = new MemoryStream();
+                            joined.Write(line, 0, line.Length);
+                        }
+
+                        int skip = this.foldingMode == LineFoldingMode.TextLine ? 1 : 0;
+                        joined.Write(next, skip, next.Length - skip);
                     }
                     else
                     {
-                        line += next;
+                        this.pendingLineBytes = next;
+                        break;
                     }
                 }
-                else
+
+                if (joined != null)
                 {
-                    this.pendingLine = next;
-                    break;
+                    line = joined.ToArray();
                 }
             }
 
-            return line;
+            return this.encoding.GetString(line);
         }
 
         /// <summary>
@@ -220,7 +230,7 @@
         }
 
         /// <summary>
-        /// The Dispose method.
+        /// Processes the dispose data.
         /// </summary>
         public void Dispose()
         {

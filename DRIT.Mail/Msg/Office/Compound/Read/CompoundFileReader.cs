@@ -37,6 +37,11 @@ namespace DRIT.Mail.Msg.Office.Compound.Read
             var dirReader = new DirectoryEntryReader(_stream, header, fat);
             System.Collections.Generic.List<DirectoryEntryModel> directoryEntries = dirReader.ReadDirectoryEntries();
 
+            if (directoryEntries.Count == 0)
+                throw new CompoundException(
+                    CompoundErrorCode.InvalidDirectoryEntry,
+                    "The directory of the file has no entries, not even the root entry.");
+
             // B06 - Load MiniFAT
             var miniFatReader = new MiniFatReader(_stream, header, fat);
             int[]? miniFat = miniFatReader.ReadMiniFat();

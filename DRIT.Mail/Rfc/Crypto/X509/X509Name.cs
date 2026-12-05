@@ -30,6 +30,9 @@ namespace DRIT.Mail.Rfc.Crypto.X509
         /// <summary>
         ///     Initializes a new instance of the <see cref="X509Name"/> class.
         /// </summary>
+        /// <param name="rawData">The raw data used by the operation.</param>
+        /// <param name="rdns">Specifies the rdns value.</param>
+        /// <param name="rfc4514String">The rfc4514 string used by the operation.</param>
         public X509Name(byte[] rawData, IReadOnlyList<X509Rdn> rdns, string rfc4514String)
         {
             this.RawData = rawData ?? throw new ArgumentNullException(nameof(rawData));

@@ -110,7 +110,7 @@ namespace DRIT.Mail.Pst.MessagingLayer
         /// <summary>
         ///     Gets the recipients in the table context.
         /// </summary>
-        /// <returns>An IEnumerable<RecipientTableContextRow> whose elements are the rows of the table context.</returns>
+        /// <returns>An IEnumerable&lt;RecipientTableContextRow&gt; whose elements are the rows of the table context.</returns>
         public IEnumerable<RecipientTableContextRow> GetRecipients()
         {
             foreach (TableRow row in this.Rows)

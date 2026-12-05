@@ -12,6 +12,7 @@ namespace DRIT.Mail.Rfc.Mime.Parsing
         /// <summary>
         ///     Parses an RFC 5322 date-time string. Returns null if parsing fails.
         /// </summary>
+        /// <param name="text">Specifies the text value.</param>
         public static DateTimeOffset? Parse(string text)
         {
             if (string.IsNullOrWhiteSpace(text))

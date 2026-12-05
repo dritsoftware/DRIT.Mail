@@ -3,12 +3,12 @@ using System;
 namespace DRIT.Mail.Msg.Office.Compound
 {
     /// <summary>
-    /// Defines the ICompoundFile interface.
+    /// Defines operations for icompound file.
     /// </summary>
     internal interface ICompoundFile : IDisposable
     {
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the root storage.
         /// </summary>
         ICompoundStorage GetRootStorage();
 

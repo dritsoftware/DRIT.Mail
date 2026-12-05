@@ -4,7 +4,7 @@ namespace DRIT.Mail.Rfc.Smtp
     using System.Collections.Generic;
 
     /// <summary>
-    ///     The result of a batch <see cref="SmtpClient.Send(IEnumerable{MimeMessage})"/>
+    ///     The result of a batch <c>Send(IEnumerable{MimeMessage})</c>
     ///     operation. Immutable.
     /// </summary>
     public sealed class SmtpBatchResult
@@ -12,14 +12,14 @@ namespace DRIT.Mail.Rfc.Smtp
         /// <summary>
         ///     Initializes a new instance of the <see cref="SmtpBatchResult"/> class.
         /// </summary>
-        /// <param name="total">The total number of messages in the batch.</param>
-        /// <param name="succeeded">The number of messages successfully accepted.</param>
-        /// <param name="failed">The number of messages that failed.</param>
-        /// <param name="results">Per-message delivery results, in order.</param>
         /// <param name="aborted">
         ///     Whether the batch was aborted early due to a fatal transport
         ///     error or a 421 (service not available) response.
         /// </param>
+        /// <param name="total">Specifies the total value.</param>
+        /// <param name="succeeded">Specifies the succeeded value.</param>
+        /// <param name="failed">Specifies the failed value.</param>
+        /// <param name="results">Specifies the results value.</param>
         public SmtpBatchResult(
             int total,
             int succeeded,

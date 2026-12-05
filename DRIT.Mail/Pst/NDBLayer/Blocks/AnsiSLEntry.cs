@@ -3,6 +3,8 @@
     using System;
     using System.IO;
 
+    using DRIT.Mail.Pst.NDBLayer.DataStructures;
+
     /// <summary>
     ///     2.2.2.8.3.3.1.1 SLENTRY (Leaf Block Entry)
     ///     SLENTRY are records that refer to internal subnodes of a node.
@@ -29,8 +31,8 @@
         public void Read(BinaryReader reader)
         {
             this._nid = reader.ReadUInt32();
-            this.data = reader.ReadUInt32();
-            this.sub = reader.ReadUInt32();
+            this.data = BlockIdNormalizer.ClearReservedBit(reader.ReadUInt32());
+            this.sub = BlockIdNormalizer.ClearReservedBit(reader.ReadUInt32());
         }
 
         public void Write(BinaryWriter writer)

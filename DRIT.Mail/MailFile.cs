@@ -8,6 +8,7 @@ namespace DRIT.Mail
     using DRIT.Mail.Msg;
     using DRIT.Mail.Pst.PhysicalLayout;
     using DRIT.Mail.Rfc.Dkim;
+    using DRIT.Mail.Rfc.EmlZip;
     using DRIT.Mail.Rfc.Imap;
     using DRIT.Mail.Rfc.Mbox;
     using DRIT.Mail.Rfc.Mime;
@@ -35,7 +36,9 @@ namespace DRIT.Mail
         }
 
         /// <summary>
-        /// Loads a mail message from a file in the specified format.
+        /// Loads a mail message from a file in the specified format. An iCalendar file with one event is loaded as an
+        /// appointment and a vCard file with one card as a contact; a PST or MBOX file holds many messages and is opened
+        /// with <see cref="OpenPst(string)"/> or <see cref="OpenMbox(string)"/>.
         /// </summary>
         /// <param name="fileName">The path of the file to load.</param>
         /// <param name="format">The format of the file.</param>
@@ -45,16 +48,16 @@ namespace DRIT.Mail
         {
             if (fileName == null) throw new ArgumentNullException(nameof(fileName));
 
-            byte[] fileData;
-            using (var fileStream = File.OpenRead(fileName))
-            using (var memoryStream = new MemoryStream())
+            if (format == MailMessageFormat.Msg)
             {
-                fileStream.CopyTo(memoryStream);
-                fileData = memoryStream.ToArray();
+                // Reads the file into memory and closes it; the message does not depend on a stream of this method.
+                return new MailMessageAdapter(MsgMapiMessage.Load(fileName), MailMessageFormat.Msg);
             }
 
-            using var stream = new MemoryStream(fileData);
-            return Load(stream, format);
+            using (var fileStream = File.OpenRead(fileName))
+            {
+                return Load(fileStream, format);
+            }
         }
 
         /// <summary>
@@ -71,12 +74,52 @@ namespace DRIT.Mail
             switch (format)
             {
                 case MailMessageFormat.Msg:
-                    return new MailMessageAdapter(MsgMapiMessage.Load(stream), MailMessageFormat.Msg);
+                    // The message reads the streams of its properties when they are asked for, so it gets a copy of the
+                    // data that it owns: the caller may dispose the stream that was passed.
+                    var copy = new MemoryStream();
+                    stream.CopyTo(copy);
+                    copy.Position = 0;
+                    return new MailMessageAdapter(MsgMapiMessage.Load(copy), MailMessageFormat.Msg);
                 case MailMessageFormat.Eml:
                     var mapiFromEml = MailMessageConverter.EmlToMapiMessage(stream, MailMessageFormat.Msg);
                     return new MailMessageAdapter(mapiFromEml, MailMessageFormat.Eml);
+                case MailMessageFormat.ICal:
+                    var calendar = Rfc.ICal.Calendar.Load(stream);
+                    var events = calendar.Events;
+                    if (events.Count == 0)
+                    {
+                        throw new InvalidDataException("The iCalendar data has no event.");
+                    }
+
+                    if (events.Count > 1)
+                    {
+                        throw new NotSupportedException(
+                            "The iCalendar data has " + events.Count + " events and a message is one item: read it with Calendar.Load, "
+                            + "or import the events with PstImporter.ImportIcsFiles.");
+                    }
+
+                    return new MailMessageAdapter(CalendarContactConverter.EventToAppointment(events[0], calendar, null, null), MailMessageFormat.ICal);
+                case MailMessageFormat.VCard:
+                    var cards = Rfc.VCard.VCard.LoadAll(stream);
+                    if (cards.Count == 0)
+                    {
+                        throw new InvalidDataException("The vCard data has no card.");
+                    }
+
+                    if (cards.Count > 1)
+                    {
+                        throw new NotSupportedException(
+                            "The vCard data has " + cards.Count + " cards and a message is one item: read it with VCard.LoadAll, "
+                            + "or import the cards with PstImporter.ImportVcfFiles.");
+                    }
+
+                    return new MailMessageAdapter(CalendarContactConverter.VCardToContact(cards[0]), MailMessageFormat.VCard);
+                case MailMessageFormat.Pst:
+                    throw new NotSupportedException("A PST file is a store of folders, not one message: open it with MailFile.OpenPst.");
+                case MailMessageFormat.Mbox:
+                    throw new NotSupportedException("An MBOX file holds many messages: open it with MailFile.OpenMbox.");
                 default:
-                    throw new NotSupportedException($"Loading format '{format}' from a stream is not supported.");
+                    throw new NotSupportedException($"Loading format '{format}' is not supported (the formats are Msg, Eml, ICal and VCard).");
             }
         }
 
@@ -92,8 +135,12 @@ namespace DRIT.Mail
             if (message == null) throw new ArgumentNullException(nameof(message));
             if (fileName == null) throw new ArgumentNullException(nameof(fileName));
 
-            using var stream = File.Create(fileName);
-            message.Save(stream, format);
+            // The file is written when the conversion has succeeded: a failure leaves no empty file.
+            using (var memory = new MemoryStream())
+            {
+                message.Save(memory, format);
+                File.WriteAllBytes(fileName, memory.ToArray());
+            }
         }
 
         /// <summary>
@@ -218,10 +265,9 @@ namespace DRIT.Mail
             var result = new System.Collections.Generic.List<MapiMessage>(messages.Count);
             foreach (var mime in messages)
             {
-                using var stream = new MemoryStream();
-                mime.Write(stream);
-                stream.Position = 0;
-                result.Add(MailMessageConverter.EmlToMapiMessage(stream, MailMessageFormat.Msg));
+                // the messages are already parsed: converting them directly keeps what was fetched (writing them out
+                // and reading them again would change it)
+                result.Add(MailMessageConverter.MimeMessageToMapi(mime));
             }
 
             return result;
@@ -233,11 +279,16 @@ namespace DRIT.Mail
         /// <param name="fileName">The path of the PST file.</param>
         /// <returns>A <see cref="PstFile"/> representing the opened file.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="fileName"/> is <c>null</c>.</exception>
-        /// <remarks>Specification: [MS-PST] — Outlook Personal Folders (.pst) File Format.</remarks>
+        /// <exception cref="System.IO.FileNotFoundException">Thrown when the file does not exist (no file is created).</exception>
+        /// <exception cref="System.IO.InvalidDataException">Thrown when the file is empty.</exception>
+        /// <remarks>
+        ///     The file is opened read-only, so a read-only file, or one another program has open for reading, can be
+        ///     read. Specification: [MS-PST] — Outlook Personal Folders (.pst) File Format.
+        /// </remarks>
         public static PstFile OpenPst(string fileName)
         {
             if (fileName == null) throw new ArgumentNullException(nameof(fileName));
-            return new PstFile(fileName);
+            return PstFile.OpenRead(fileName);
         }
 
         /// <summary>
@@ -250,6 +301,12 @@ namespace DRIT.Mail
         public static PstFile OpenPst(Stream stream)
         {
             if (stream == null) throw new ArgumentNullException(nameof(stream));
+            if (stream.CanSeek && stream.Length == 0)
+            {
+                // The PstFile constructor would create a new PST in an empty stream; opening for reading must not.
+                throw new System.IO.InvalidDataException("The stream is empty, so it does not contain a PST file.");
+            }
+
             return new PstFile(stream);
         }
 
@@ -276,6 +333,30 @@ namespace DRIT.Mail
         {
             if (stream == null) throw new ArgumentNullException(nameof(stream));
             return MboxMessageCollection.Load(stream);
+        }
+
+        /// <summary>
+        /// Opens a ZIP archive containing EML files and loads its messages.
+        /// For streaming access to large archives, use <see cref="EmlZipReader"/>
+        /// directly.
+        /// </summary>
+        /// <param name="fileName">The path to the ZIP archive.</param>
+        /// <returns>A collection of the archive's EML messages.</returns>
+        public static EmlZipMessageCollection OpenEmlZip(string fileName)
+        {
+            if (fileName == null) throw new ArgumentNullException(nameof(fileName));
+            return EmlZipMessageCollection.Load(fileName);
+        }
+
+        /// <summary>
+        /// Opens a ZIP stream containing EML files and loads its messages.
+        /// </summary>
+        /// <param name="stream">The ZIP stream to read.</param>
+        /// <returns>A collection of the archive's EML messages.</returns>
+        public static EmlZipMessageCollection OpenEmlZip(Stream stream)
+        {
+            if (stream == null) throw new ArgumentNullException(nameof(stream));
+            return EmlZipMessageCollection.Load(stream);
         }
 
         /// <summary>
@@ -334,43 +415,19 @@ namespace DRIT.Mail
             public MapiMessage MapiMessage => this.mapiMessage;
             public MailMessageFormat SourceFormat => this.sourceFormat;
 
+            public void Dispose()
+            {
+                (this.mapiMessage as IDisposable)?.Dispose();
+            }
+
             public void Save(string fileName, MailMessageFormat format)
             {
-                if (fileName == null) throw new ArgumentNullException(nameof(fileName));
-                using var stream = File.Create(fileName);
-                this.Save(stream, format);
+                MailMessageSaver.Save(this.mapiMessage, fileName, format);
             }
 
             public void Save(Stream stream, MailMessageFormat format)
             {
-                switch (format)
-                {
-                    case MailMessageFormat.Msg:
-                        var msg = this.mapiMessage as MsgMapiMessage;
-                        if (msg != null)
-                        {
-                            msg.Save();
-                        }
-                        else
-                        {
-                            using var msgStream = new MemoryStream();
-                            var newMsg = MsgMapiMessage.Create(msgStream);
-                            newMsg.From(this.mapiMessage);
-                            newMsg.Save();
-                            msgStream.Position = 0;
-                            msgStream.CopyTo(stream);
-                        }
-
-                        break;
-                    case MailMessageFormat.Eml:
-                        MailMessageConverter.MapiMessageToEml(this.mapiMessage, stream);
-                        break;
-                    case MailMessageFormat.Html:
-                        MailMessageConverter.MapiMessageToHtml(this.mapiMessage, stream);
-                        break;
-                    default:
-                        throw new NotSupportedException($"Saving to format '{format}' is not supported.");
-                }
+                MailMessageSaver.Save(this.mapiMessage, stream, format);
             }
         }
     }

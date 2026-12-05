@@ -23,6 +23,7 @@ namespace DRIT.Mail.Rfc.Pop3.UnitTest
                 AutoConnect = false,
                 AutoAuthenticate = false,
                 Credentials = new SaslCredentials("user", "pass"),
+                AllowInsecureAuthentication = true,
                 PreferredAuth = SaslAuthenticationMechanism.Plain,
                 UseApop = false,
             };
@@ -54,6 +55,7 @@ namespace DRIT.Mail.Rfc.Pop3.UnitTest
                 AutoConnect = false,
                 AutoAuthenticate = false,
                 Credentials = new SaslCredentials("user", "pass"),
+                AllowInsecureAuthentication = true,
                 PreferredAuth = SaslAuthenticationMechanism.Plain,
                 UseApop = false,
             };
@@ -78,6 +80,7 @@ namespace DRIT.Mail.Rfc.Pop3.UnitTest
                 AutoConnect = false,
                 AutoAuthenticate = false,
                 Credentials = new SaslCredentials("user", "pass"),
+                AllowInsecureAuthentication = true,
                 PreferredAuth = SaslAuthenticationMechanism.Login,
                 UseApop = false,
             };
@@ -109,6 +112,7 @@ namespace DRIT.Mail.Rfc.Pop3.UnitTest
                 AutoConnect = false,
                 AutoAuthenticate = false,
                 Credentials = new SaslCredentials("user", "pass"),
+                AllowInsecureAuthentication = true,
                 PreferredAuth = SaslAuthenticationMechanism.Login,
                 UseApop = false,
             };
@@ -133,6 +137,7 @@ namespace DRIT.Mail.Rfc.Pop3.UnitTest
                 AutoConnect = false,
                 AutoAuthenticate = false,
                 Credentials = new SaslCredentials("user", "pass"),
+                AllowInsecureAuthentication = true,
                 PreferredAuth = SaslAuthenticationMechanism.CramMd5,
                 UseApop = false,
             };
@@ -166,6 +171,7 @@ namespace DRIT.Mail.Rfc.Pop3.UnitTest
                 AutoConnect = false,
                 AutoAuthenticate = false,
                 Credentials = new SaslCredentials("user", "pass"),
+                AllowInsecureAuthentication = true,
                 PreferredAuth = SaslAuthenticationMechanism.CramMd5,
                 UseApop = false,
             };
@@ -189,6 +195,7 @@ namespace DRIT.Mail.Rfc.Pop3.UnitTest
                 AutoConnect = false,
                 AutoAuthenticate = false,
                 Credentials = new SaslCredentials("user", "pass"),
+                AllowInsecureAuthentication = true,
                 PreferredAuth = SaslAuthenticationMechanism.CramMd5,
                 UseApop = false,
             };
@@ -211,6 +218,7 @@ namespace DRIT.Mail.Rfc.Pop3.UnitTest
                 AutoConnect = false,
                 AutoAuthenticate = false,
                 OAuth2Token = new SaslOAuth2Token("user@gmail.com", "ya29.test-token"),
+                AllowInsecureAuthentication = true,
             };
             using var client = new Pop3Client(options, transport);
 
@@ -241,6 +249,7 @@ namespace DRIT.Mail.Rfc.Pop3.UnitTest
                 AutoConnect = false,
                 AutoAuthenticate = false,
                 OAuth2Token = new SaslOAuth2Token("user@gmail.com", "ya29.bad-token"),
+                AllowInsecureAuthentication = true,
             };
             using var client = new Pop3Client(options, transport);
 
@@ -263,6 +272,7 @@ namespace DRIT.Mail.Rfc.Pop3.UnitTest
                 AutoConnect = false,
                 AutoAuthenticate = false,
                 OAuth2Token = new SaslOAuth2Token("user@gmail.com", "ya29.expired"),
+                AllowInsecureAuthentication = true,
             };
             using var client = new Pop3Client(options, transport);
 
@@ -286,6 +296,7 @@ namespace DRIT.Mail.Rfc.Pop3.UnitTest
                 AutoConnect = false,
                 AutoAuthenticate = false,
                 OAuth2Token = new SaslOAuth2Token("user@gmail.com", "ya29.test-token"),
+                AllowInsecureAuthentication = true,
             };
             using var client = new Pop3Client(options, transport);
 
@@ -307,6 +318,7 @@ namespace DRIT.Mail.Rfc.Pop3.UnitTest
                 AutoConnect = false,
                 AutoAuthenticate = false,
                 Credentials = new SaslCredentials("user", "pass"),
+                AllowInsecureAuthentication = true,
                 UseApop = false,
             };
             using var client = new Pop3Client(options, transport);
@@ -335,6 +347,7 @@ namespace DRIT.Mail.Rfc.Pop3.UnitTest
                 AutoConnect = false,
                 AutoAuthenticate = false,
                 Credentials = new SaslCredentials("user", "pass"),
+                AllowInsecureAuthentication = true,
                 UseApop = false,
             };
             using var client = new Pop3Client(options, transport);
@@ -368,6 +381,7 @@ namespace DRIT.Mail.Rfc.Pop3.UnitTest
                 AutoConnect = false,
                 AutoAuthenticate = false,
                 Credentials = new SaslCredentials("user", "pass"),
+                AllowInsecureAuthentication = true,
                 UseApop = false,
             };
             using var client = new Pop3Client(options, transport);
@@ -398,6 +412,7 @@ namespace DRIT.Mail.Rfc.Pop3.UnitTest
                 AutoConnect = false,
                 AutoAuthenticate = false,
                 Credentials = new SaslCredentials("user", "pass"),
+                AllowInsecureAuthentication = true,
                 UseApop = true,
             };
             using var client = new Pop3Client(options, transport);
@@ -429,6 +444,7 @@ namespace DRIT.Mail.Rfc.Pop3.UnitTest
                 AutoConnect = false,
                 AutoAuthenticate = false,
                 Credentials = new SaslCredentials("user", "pass"),
+                AllowInsecureAuthentication = true,
                 UseApop = true,
             };
             using var client = new Pop3Client(options, transport);
@@ -456,6 +472,7 @@ namespace DRIT.Mail.Rfc.Pop3.UnitTest
                 AutoConnect = false,
                 AutoAuthenticate = false,
                 Credentials = new SaslCredentials("user", "pass"),
+                AllowInsecureAuthentication = true,
                 PreferredAuth = SaslAuthenticationMechanism.Plain,
                 RequireEncryption = true,
                 UseApop = false,
@@ -522,6 +539,7 @@ namespace DRIT.Mail.Rfc.Pop3.UnitTest
                 AutoConnect = false,
                 AutoAuthenticate = false,
                 Credentials = new SaslCredentials("user", "pass"),
+                AllowInsecureAuthentication = true,
                 PreferredAuth = SaslAuthenticationMechanism.Plain,
                 RequireEncryption = true,
                 UseApop = false,
@@ -548,6 +566,7 @@ namespace DRIT.Mail.Rfc.Pop3.UnitTest
                 AutoConnect = false,
                 AutoAuthenticate = false,
                 Credentials = new SaslCredentials("user", "pass"),
+                AllowInsecureAuthentication = true,
                 PreferredAuth = SaslAuthenticationMechanism.CramMd5,
                 UseApop = false,
             };
@@ -586,6 +605,7 @@ namespace DRIT.Mail.Rfc.Pop3.UnitTest
             var options = new Pop3ClientOptions("test.local", 110)
             {
                 AutoConnect = false,
+                AllowInsecureAuthentication = true,
                 AutoAuthenticate = false,
             };
             using var client = new Pop3Client(options, transport);

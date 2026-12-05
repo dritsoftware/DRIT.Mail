@@ -77,8 +77,8 @@ namespace DRIT.Mail.Pst.LTPLayer.TableContext
 
         internal void Initialize()
         {
-            _ibdataOrderedColumns = _tcinfo.rgTCOLDESC.Values.OrderBy(x => x.ibData).ToList();
-            _ibitOrderedColumns = _tcinfo.rgTCOLDESC.Values.OrderBy(x => x.iBit).ToList();
+            _ibdataOrderedColumns = _tcinfo.Columns.OrderBy(x => x.ibData).ToList();
+            _ibitOrderedColumns = _tcinfo.Columns.OrderBy(x => x.iBit).ToList();
             foreach (TCOLDESC column in IbitOrderedColumns)
             {
                 AddToSizeSpecificGroup(column);
@@ -110,7 +110,6 @@ namespace DRIT.Mail.Pst.LTPLayer.TableContext
         /// </summary>
         /// <param name="propertyIdentifier"></param>
         /// <param name="propertyType"></param>
-        /// <param name="size"></param>
         public void AddColumn(ushort propertyIdentifier, PropertyType propertyType)
         {
             var propertyDefinition = PropertyTypeDefinitions.Get(propertyType);
@@ -130,14 +129,14 @@ namespace DRIT.Mail.Pst.LTPLayer.TableContext
             var tableColumn = new TCOLDESC() { PropertyIdentifier = propertyIdentifier, PropertyType = propertyType };
             tableColumn.cbData = size;
 
-            if (_tcinfo.rgTCOLDESC.Count == 0)
+            if (_tcinfo.Columns.Count == 0)
             {
                 tableColumn.iBit = 0;
                 
             }
             else
             {
-                byte maximumibit = _tcinfo.rgTCOLDESC.Values.Select(x => x.iBit).Max();
+                byte maximumibit = _tcinfo.Columns.Select(x => x.iBit).Max();
                 
                 tableColumn.iBit = Convert.ToByte(maximumibit + 1);
             }
@@ -146,7 +145,8 @@ namespace DRIT.Mail.Pst.LTPLayer.TableContext
             IbitOrderedColumns.Add(tableColumn);
             _propertyIdColumnMap.Add(propertyIdentifier,tableColumn);
             _tcinfo.rgTCOLDESC.Add(propertyIdentifier, tableColumn);
-            _tcinfo.cCols = Convert.ToByte(_tcinfo.rgTCOLDESC.Count);
+            _tcinfo.Columns.Add(tableColumn);
+            _tcinfo.cCols = Convert.ToByte(_tcinfo.Columns.Count);
             UpdateIbdata();
         }
 

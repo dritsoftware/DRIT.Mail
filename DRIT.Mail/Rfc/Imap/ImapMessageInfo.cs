@@ -15,13 +15,6 @@ namespace DRIT.Mail.Rfc.Imap
         /// <summary>
         ///     Initializes a new instance of the <see cref="ImapMessageInfo"/> class.
         /// </summary>
-        /// <param name="sequenceNumber">The 1-based sequence number.</param>
-        /// <param name="uid">The unique identifier, or 0 if not fetched.</param>
-        /// <param name="flags">The message flags.</param>
-        /// <param name="internalDate">The internal date, or null if not fetched.</param>
-        /// <param name="size">The message size in bytes, or 0 if not fetched.</param>
-        /// <param name="envelope">The parsed envelope, or null if not fetched.</param>
-        /// <param name="headers">The parsed headers, or null if not fetched.</param>
         public ImapMessageInfo(
             long sequenceNumber,
             long uid,

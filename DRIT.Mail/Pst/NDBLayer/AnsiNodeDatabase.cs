@@ -23,6 +23,9 @@
         ///     Initializes a new instance of the NodeDatabase class based on the specified file.
         /// </summary>
         /// <param name="file"></param>
+        /// <param name="stream">The stream used to read or write the data.</param>
+        /// <param name="header">Specifies the header value.</param>
+        /// <param name="allocator">Specifies the allocator value.</param>
         public AnsiNodeDatabase(AbstractPstFile file, Stream stream, IHeader header, IAllocator allocator)
             : base(file,stream,header,allocator)
         {

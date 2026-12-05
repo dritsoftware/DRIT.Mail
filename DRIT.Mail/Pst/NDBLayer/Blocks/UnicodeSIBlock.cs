@@ -13,10 +13,23 @@
     /// </summary>
     internal class UnicodeSIBlock : ISIBlock
     {
+        private readonly int _blockSizeIncrement;
+
+        private readonly int _maximumBlockSize;
+
         public UnicodeSIBlock()
+            : this(new UnicodeBlockTrailer(), NdbConfiguration.AnsiUnicodeBlockSizeIncrement, NdbConfiguration.AnsiUnicodeMaximumBlockSize)
         {
-            this.blockTrailer = new UnicodeBlockTrailer();
+        }
+
+        protected UnicodeSIBlock(IBlockTrailer trailer, int blockSizeIncrement, int maximumBlockSize)
+        {
+            this.blockTrailer = trailer;
+            this._blockSizeIncrement = blockSizeIncrement;
+            this._maximumBlockSize = maximumBlockSize;
             this.rgentries = new List<ISIEntry>();
+            this.btype = 0x02;
+            this.cLevel = 0x01;
         }
         /// <summary>
         ///     Block type; MUST be set to 0x02.
@@ -98,7 +111,7 @@
             }
         }
 
-        public UnicodeBlockTrailer blockTrailer;
+        public IBlockTrailer blockTrailer;
 
         public int Size
         {
@@ -112,7 +125,7 @@
         {
             get
             {
-                return 1 + 1 + 2 + 4 + UnicodeBlockTrailer.UnicodeBlockTrailerSize;
+                return 1 + 1 + 2 + 4 + this.blockTrailer.Size;
             }
         }
 
@@ -120,7 +133,24 @@
         {
             get
             {
-                return (NdbConfiguration.AnsiUnicodeMaximumBlockSize - this.SizeWithoutEntries) / UnicodeSIEntry.UnicodeSIEntrySize;
+                return (this._maximumBlockSize - this.SizeWithoutEntries) / UnicodeSIEntry.UnicodeSIEntrySize;
+            }
+        }
+
+        /// <summary>
+        ///     Gets the number of padding bytes between the last entry and the block trailer.
+        /// </summary>
+        /// <remarks>
+        ///     <see cref="Size"/> already includes the block trailer, and the whole block (entries, padding and
+        ///     trailer) must be a multiple of 64 bytes, so the padding is the distance from <see cref="Size"/>
+        ///     up to the next multiple of 64 (zero when it already is one).
+        ///     Reference: MS-PST 2.2.2.8.3.3.2 SIBLOCKs (rgbPadding).
+        /// </remarks>
+        public int PaddingSize
+        {
+            get
+            {
+                return (this._blockSizeIncrement - (this.Size % this._blockSizeIncrement)) % this._blockSizeIncrement;
             }
         }
 
@@ -145,8 +175,7 @@
                 entry.Read(reader);
                 this.rgentries.Add(entry);
             }
-            int rgbPaddingSize = this.Size % 64;
-            reader.BaseStream.Seek(rgbPaddingSize, SeekOrigin.Current);
+            reader.BaseStream.Seek(this.PaddingSize, SeekOrigin.Current);
             this.blockTrailer.Read(reader);
         }
 
@@ -166,8 +195,7 @@
             {
                 this.rgentries[i].Write(writer);
             }
-            int rgbPaddingSize = this.Size % 64;
-            writer.BaseStream.Seek(rgbPaddingSize, SeekOrigin.Current);
+            writer.BaseStream.Seek(this.PaddingSize, SeekOrigin.Current);
         }
 
         internal void WriteTrailer(BinaryWriter writer)

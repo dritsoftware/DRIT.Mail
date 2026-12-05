@@ -6,9 +6,20 @@
 
     internal class UnicodeSLBlock : ISLBlock
     {
+        private readonly int _blockSizeIncrement;
+
+        private readonly int _maximumBlockSize;
+
         public UnicodeSLBlock()
+            : this(new UnicodeBlockTrailer(), NdbConfiguration.AnsiUnicodeBlockSizeIncrement, NdbConfiguration.AnsiUnicodeMaximumBlockSize)
         {
-            this.blockTrailer = new UnicodeBlockTrailer();
+        }
+
+        protected UnicodeSLBlock(IBlockTrailer trailer, int blockSizeIncrement, int maximumBlockSize)
+        {
+            this.blockTrailer = trailer;
+            this._blockSizeIncrement = blockSizeIncrement;
+            this._maximumBlockSize = maximumBlockSize;
             this.rgentries = new List<ISLEntry>();
 
             this.btype = 0x02;
@@ -102,7 +113,7 @@
         {
             get
             {
-                return CalculatePaddingSize(this.TotalSize);
+                return (this._blockSizeIncrement - (this.TotalSize % this._blockSizeIncrement)) % this._blockSizeIncrement;
             }
         }
 
@@ -148,7 +159,7 @@
         {
             get
             {
-                return 1 + 1 + 2 + 4 + UnicodeBlockTrailer.UnicodeBlockTrailerSize;
+                return 1 + 1 + 2 + 4 + this.blockTrailer.Size;
             }
         }
 
@@ -164,7 +175,7 @@
         {
             get
             {
-                return (NdbConfiguration.AnsiUnicodeMaximumBlockSize - this.TotalSizeWithoutEntries) / UnicodeSLEntry.UnicodeSLEntrySize;
+                return (this._maximumBlockSize - this.TotalSizeWithoutEntries) / UnicodeSLEntry.UnicodeSLEntrySize;
             }
         }
 
@@ -176,7 +187,7 @@
             }
         }
 
-        public UnicodeBlockTrailer blockTrailer;
+        public IBlockTrailer blockTrailer;
 
         public void Read(BinaryReader reader)
         {

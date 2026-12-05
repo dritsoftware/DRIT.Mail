@@ -29,12 +29,12 @@ namespace DRIT.Mail.Mapi.Structures.OXCDATA
         }
 
         /// <summary>
-        /// Gets or sets the RecipientFlags.
+        /// Gets or sets the recipient flags value.
         /// </summary>
         public RecipientFlags RecipientFlags { get; private set; }
 
         /// <summary>
-        /// The Encoding method.
+        /// Gets or sets the encoding value.
         /// </summary>
         public Encoding Encoding
         {
@@ -53,7 +53,7 @@ namespace DRIT.Mail.Mapi.Structures.OXCDATA
         public byte? AddressPrefixUsed;
 
         /// <summary>
-        /// The DisplayType method.
+        /// Stores the display type value used by this type.
         /// </summary>
         public RecipientRowDisplayType? DisplayType;
 
@@ -175,6 +175,7 @@ namespace DRIT.Mail.Mapi.Structures.OXCDATA
         /// <summary>
         /// Reads values from the underlying storage.
         /// </summary>
+        /// <param name="reader">Specifies the reader value.</param>
         public void Read(BinaryReader reader)
         {
             this.RecipientFlags = new RecipientFlags(reader.ReadUInt16());
@@ -190,9 +191,9 @@ namespace DRIT.Mail.Mapi.Structures.OXCDATA
             {
                 this.EntryIdSize = reader.ReadUInt16();
                 this.EntryID = new AddressBookEntryId();
-                this.EntryID.Read(reader.ReadBytes(this.EntryIdSize));
+                this.EntryID.Read(DRIT.Mail.Mapi.Structures.SafeRead.Bytes(reader, this.EntryIdSize));
                 this.SearchKeySize = reader.ReadUInt16();
-                this.SearchKey = reader.ReadBytes(this.SearchKeySize);
+                this.SearchKey = DRIT.Mail.Mapi.Structures.SafeRead.Bytes(reader, this.SearchKeySize);
             }
 
             if (this.RecipientFlags.AddressType == RecipientFlagAddressType.NoType && this.RecipientFlags.IsAddressTypeIncluded)
@@ -254,6 +255,7 @@ namespace DRIT.Mail.Mapi.Structures.OXCDATA
         /// <summary>
         /// Writes values to the underlying storage.
         /// </summary>
+        /// <param name="writer">Specifies the writer value.</param>
         public void Write(BinaryWriter writer)
         {
             writer.Write(this.RecipientFlags.Value);

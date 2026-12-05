@@ -13,6 +13,9 @@ namespace DRIT.Mail.Rfc.Smtp
     /// </summary>
     internal static class SmtpReplyReader
     {
+        /// <summary>The most lines of one reply (EHLO replies have a few dozen).</summary>
+        internal const int MaxReplyLines = 1000;
+
         /// <summary>
         ///     Reads a complete SMTP reply (which may span multiple lines) from
         ///     the transport.
@@ -69,6 +72,10 @@ namespace DRIT.Mail.Rfc.Smtp
                 }
 
                 lines.Add(text);
+                if (lines.Count > MaxReplyLines)
+                {
+                    throw new SmtpProtocolException("The reply has more than " + MaxReplyLines + " lines.");
+                }
 
                 if (separator == ' ')
                 {

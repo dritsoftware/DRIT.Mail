@@ -11,6 +11,7 @@ namespace DRIT.Mail.Rfc.SMime
         /// <summary>
         ///     Initializes a new instance of the <see cref="SMimeException"/> class.
         /// </summary>
+        /// <param name="message">The message to process.</param>
         public SMimeException(string message)
             : base(message)
         {
@@ -19,6 +20,8 @@ namespace DRIT.Mail.Rfc.SMime
         /// <summary>
         ///     Initializes a new instance of the <see cref="SMimeException"/> class.
         /// </summary>
+        /// <param name="message">The message to process.</param>
+        /// <param name="inner">Specifies the inner value.</param>
         public SMimeException(string message, Exception inner)
             : base(message, inner)
         {

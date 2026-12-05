@@ -6,8 +6,8 @@ namespace DRIT.Mail.Rfc.SMime
     public enum SMimeSignatureStatus
     {
         /// <summary>
-        ///     The signature is valid: the cryptographic check passed and the signer
-        ///     certificate is within its validity period.
+        ///     The signature is valid: the cryptographic check passed, the signer certificate is within its validity period
+        ///     and may sign mail, and (when it is asked for) its chain leads to a trusted root.
         /// </summary>
         Valid,
 
@@ -40,5 +40,29 @@ namespace DRIT.Mail.Rfc.SMime
         ///     The CMS structure or signed attributes are malformed.
         /// </summary>
         Malformed,
+
+        /// <summary>
+        ///     The certificate of the signer does not lead to a trusted root (only with
+        ///     <see cref="SMimeVerifierOptions.CheckCertificateChain"/>).
+        /// </summary>
+        UntrustedCertificate,
+
+        /// <summary>A certificate of the chain of the signer is revoked (only with a revocation check).</summary>
+        CertificateRevoked,
+
+        /// <summary>
+        ///     The signer certificate may not sign mail: its key usage does not allow <c>digitalSignature</c> or
+        ///     <c>nonRepudiation</c>, or its extended key usage (or, with
+        ///     <see cref="SMimeVerifierOptions.CheckCertificateChain"/>, that of a certificate of its chain) does not contain
+        ///     email protection (only with <see cref="SMimeVerifierOptions.CheckCertificateUsage"/>).
+        /// </summary>
+        CertificateUsageNotAllowed,
+
+        /// <summary>
+        ///     The signature is valid, but the sender of the message (<c>From</c> or <c>Sender</c>) is not an address of the
+        ///     signer certificate (RFC 8550 §3): someone signed a message that claims to come from someone else (only with
+        ///     <see cref="SMimeVerifierOptions.CheckSignerAddress"/>).
+        /// </summary>
+        SignerAddressMismatch,
     }
 }

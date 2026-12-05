@@ -1,32 +1,32 @@
 ﻿namespace DRIT.Mail.Mapi.API.Messages
 {
     /// <summary>
-    /// Defines the FlagString enumeration.
+    /// Defines the available flag string values.
     /// </summary>
     public enum FlagString
     {
         /// <summary>
-        /// The Call method.
+        /// Stores the call value used by this type.
         /// </summary>
         Call = 0x00000001,
         /// <summary>
-        /// The DoNotForward method.
+        /// Stores the do not forward value used by this type.
         /// </summary>
         DoNotForward = 0x00000002,
         /// <summary>
-        /// The FollowUp method.
+        /// Stores the follow up value used by this type.
         /// </summary>
         FollowUp = 0x00000003,
         /// <summary>
-        /// The ForYourInformation method.
+        /// Stores the for your information value used by this type.
         /// </summary>
         ForYourInformation = 0x00000004,
         /// <summary>
-        /// The Forward method.
+        /// Stores the forward value used by this type.
         /// </summary>
         Forward = 0x00000005,
         /// <summary>
-        /// The NoResponseNecessary method.
+        /// Stores the no response necessary value used by this type.
         /// </summary>
         NoResponseNecessary = 0x00000006,
         /// <summary>
@@ -34,15 +34,15 @@
         /// </summary>
         Read = 0x00000007,
         /// <summary>
-        /// The Reply method.
+        /// Stores the reply value used by this type.
         /// </summary>
         Reply = 0x00000008,
         /// <summary>
-        /// The ReplyToAll method.
+        /// Stores the reply to all value used by this type.
         /// </summary>
         ReplyToAll = 0x00000009,
         /// <summary>
-        /// The Review method.
+        /// Stores the review value used by this type.
         /// </summary>
         Review = 0x0000000A
     }

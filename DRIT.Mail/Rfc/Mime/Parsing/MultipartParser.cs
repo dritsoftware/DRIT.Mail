@@ -17,6 +17,8 @@ namespace DRIT.Mail.Rfc.Mime.Parsing
         ///     boundary string. The preamble (before the first boundary) and epilogue (after the
         ///     closing boundary) are discarded.
         /// </summary>
+        /// <param name="body">Specifies the body value.</param>
+        /// <param name="boundary">Specifies the boundary value.</param>
         public static IReadOnlyList<byte[]> Split(byte[] body, string boundary)
         {
             if (body == null)

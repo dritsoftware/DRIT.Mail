@@ -13,6 +13,7 @@ namespace DRIT.Mail.Rfc.Crypto.Asn1
         /// <summary>
         ///     Encodes a dotted-decimal OID string to its DER content bytes.
         /// </summary>
+        /// <param name="oid">The oid identifier.</param>
         public static byte[] Encode(string oid)
         {
             if (oid == null)
@@ -57,6 +58,7 @@ namespace DRIT.Mail.Rfc.Crypto.Asn1
         /// <summary>
         ///     Decodes DER content bytes of an OBJECT IDENTIFIER to a dotted-decimal string.
         /// </summary>
+        /// <param name="content">Specifies the content value.</param>
         public static string Decode(byte[] content)
         {
             if (content == null)

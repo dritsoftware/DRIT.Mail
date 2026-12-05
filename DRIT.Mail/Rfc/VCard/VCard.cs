@@ -13,30 +13,6 @@ namespace DRIT.Mail.Rfc.VCard
         /// <summary>
         ///     Initializes a new instance of the <see cref="VCard"/> class.
         /// </summary>
-        /// <param name="version">The vCard version.</param>
-        /// <param name="formattedName">The formatted display name (FN), or null.</param>
-        /// <param name="name">The structured name (N), or null.</param>
-        /// <param name="nicknames">The nicknames (NICKNAME).</param>
-        /// <param name="photo">The photo data (PHOTO), or null.</param>
-        /// <param name="photoMediaType">The photo media type (e.g. <c>image/jpeg</c>), or null.</param>
-        /// <param name="birthday">The birthday (BDAY), or null.</param>
-        /// <param name="addresses">The delivery addresses (ADR).</param>
-        /// <param name="phoneNumbers">The telephone numbers (TEL).</param>
-        /// <param name="emails">The email addresses (EMAIL).</param>
-        /// <param name="timeZone">The timezone (TZ), or null.</param>
-        /// <param name="geo">The geographic position (GEO), or null.</param>
-        /// <param name="title">The job title (TITLE), or null.</param>
-        /// <param name="role">The business role (ROLE), or null.</param>
-        /// <param name="organization">The organization (ORG), or null.</param>
-        /// <param name="categories">The categories (CATEGORIES).</param>
-        /// <param name="note">The note (NOTE), or null.</param>
-        /// <param name="productId">The product identifier (PRODID), or null.</param>
-        /// <param name="revision">The last revision timestamp (REV), or null.</param>
-        /// <param name="uid">The unique identifier (UID), or null.</param>
-        /// <param name="url">The URL (URL), or null.</param>
-        /// <param name="classification">The classification (CLASS), or null.</param>
-        /// <param name="extendedProperties">The X-* extension properties.</param>
-        /// <param name="allProperties">All raw properties in source order.</param>
         public VCard(
             VCardVersion version,
             string? formattedName,
@@ -165,6 +141,11 @@ namespace DRIT.Mail.Rfc.VCard
         public string? Organization { get; }
 
         /// <summary>
+        ///     Gets the organizational units (the components of ORG after the organization name). May be empty.
+        /// </summary>
+        public IReadOnlyList<string> OrganizationalUnits { get; internal set; } = System.Array.Empty<string>();
+
+        /// <summary>
         ///     Gets the categories (CATEGORIES). May be empty.
         /// </summary>
         public IReadOnlyList<string> Categories { get; }
@@ -214,6 +195,7 @@ namespace DRIT.Mail.Rfc.VCard
         ///     Loads a single <see cref="VCard"/> from the specified file. If the file contains
         ///     multiple vCards, the first is returned.
         /// </summary>
+        /// <param name="fileName">The file or path to process.</param>
         public static VCard Load(string fileName)
         {
             if (fileName == null)
@@ -229,6 +211,7 @@ namespace DRIT.Mail.Rfc.VCard
         ///     Loads a single <see cref="VCard"/> from the specified stream. If the stream
         ///     contains multiple vCards, the first is returned.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         public static VCard Load(Stream stream)
         {
             if (stream == null)
@@ -243,6 +226,7 @@ namespace DRIT.Mail.Rfc.VCard
         /// <summary>
         ///     Loads all vCards from the specified stream.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         public static IReadOnlyList<VCard> LoadAll(Stream stream)
         {
             if (stream == null)
@@ -257,6 +241,7 @@ namespace DRIT.Mail.Rfc.VCard
         /// <summary>
         ///     Loads all vCards from the specified file.
         /// </summary>
+        /// <param name="fileName">The file or path to process.</param>
         public static IReadOnlyList<VCard> LoadAll(string fileName)
         {
             if (fileName == null)

@@ -9,6 +9,8 @@ namespace DRIT.Mail.Rfc.Crypto.X509
         /// <summary>
         ///     Initializes a new instance of the <see cref="X509Rdn"/> class.
         /// </summary>
+        /// <param name="oid">The oid identifier.</param>
+        /// <param name="value">The value to process.</param>
         public X509Rdn(string oid, string value)
         {
             this.Oid = oid ?? throw new System.ArgumentNullException(nameof(oid));

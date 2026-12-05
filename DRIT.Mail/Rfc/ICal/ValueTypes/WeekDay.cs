@@ -35,6 +35,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Parses a <c>BYDAY</c> weekday token such as <c>MO</c>, <c>1MO</c>, or <c>-1FR</c>.
         /// </summary>
+        /// <param name="text">Specifies the text value.</param>
         public static WeekDay Parse(string text)
         {
             if (text == null)
@@ -108,6 +109,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Parses a two-letter day-of-week abbreviation (MO, TU, WE, TH, FR, SA, SU).
         /// </summary>
+        /// <param name="name">Specifies the name value.</param>
         public static DayOfWeek ParseDayName(string name)
         {
             switch (name.ToUpperInvariant())
@@ -134,6 +136,7 @@ namespace DRIT.Mail.Rfc.ICal
         /// <summary>
         ///     Formats a <see cref="DayOfWeek"/> as a two-letter abbreviation.
         /// </summary>
+        /// <param name="day">Specifies the day value.</param>
         public static string FormatDayName(DayOfWeek day)
         {
             switch (day)

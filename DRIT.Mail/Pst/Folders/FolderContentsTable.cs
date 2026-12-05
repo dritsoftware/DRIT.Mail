@@ -167,7 +167,11 @@ namespace DRIT.Mail.Pst.Folders
 
         public void DeleteRow(uint dwRowID)
         {
-            this.Rows.Remove(this.Rows.Find(x => x.TCROWID.dwRowID == dwRowID));
+            // The rows after the deleted one move up, so the row index has to be built again.
+            if (this.Rows.Exists(x => x.TCROWID.dwRowID == dwRowID))
+            {
+                this.DeleteRowById(dwRowID);
+            }
         }
         internal static void Create(TableContextReaderWriter tableContext, AbstractNamePropertyLookupMap namePropertyLookupMap, Class? contentClass)
         {

@@ -8,12 +8,13 @@ using System.Threading.Tasks;
 namespace DRIT.Mail.Pst.Shared.Collections.Tree
 {
     /// <summary>
-    /// Represents the Tree<T> class.
+    /// Represents the Tree&lt;T&gt; class.
     /// </summary>
+    /// <typeparam name="T">The T type parameter.</typeparam>
     internal class Tree<T>
     {
         /// <summary>
-        /// The Tree method.
+        /// Processes the tree data.
         /// </summary>
         public Tree()
         {
@@ -21,8 +22,9 @@ namespace DRIT.Mail.Pst.Shared.Collections.Tree
         }
 
         /// <summary>
-        /// The Tree method.
+        /// Processes the tree data.
         /// </summary>
+        /// <param name="nodes">Specifies the nodes value.</param>
         public Tree(IEnumerable<TreeNode<T>> nodes)
         {
             this.nodes = new List<TreeNode<T>>(nodes);
@@ -31,7 +33,7 @@ namespace DRIT.Mail.Pst.Shared.Collections.Tree
         private readonly List<TreeNode<T>> nodes;
 
         /// <summary>
-        /// The Nodes method.
+        /// Gets or sets the nodes value.
         /// </summary>
         public IEnumerable<TreeNode<T>> Nodes
         {
@@ -41,13 +43,14 @@ namespace DRIT.Mail.Pst.Shared.Collections.Tree
         /// <summary>
         /// Adds the specified item.
         /// </summary>
+        /// <param name="treeNode">The tree node used by the operation.</param>
         public void Add(TreeNode<T> treeNode)
         {
             this.nodes.Add(treeNode);
         }
 
         /// <summary>
-        /// The Clear method.
+        /// Processes the clear data.
         /// </summary>
         public void Clear()
         {
@@ -56,7 +59,7 @@ namespace DRIT.Mail.Pst.Shared.Collections.Tree
 
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the nodes.
         /// </summary>
         public IEnumerable<TreeNode<T>> GetNodes()
         {
@@ -71,16 +74,18 @@ namespace DRIT.Mail.Pst.Shared.Collections.Tree
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the nodes exclude branch.
         /// </summary>
+        /// <param name="treeNode">The tree node used by the operation.</param>
         public IEnumerable<TreeNode<T>> GetNodesExcludeBranch(TreeNode<T> treeNode)
         {
             return this.GetNodes().Except(treeNode.GetNodesOnBranch());
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the nodes by value.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         public IEnumerable<TreeNode<T>> GetNodesByValue(T value)
         {
             foreach (var node in this.nodes)

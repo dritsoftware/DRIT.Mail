@@ -9,13 +9,14 @@ using System.Threading.Tasks;
 namespace DRIT.Mail.Pst.Shared.Reflection
 {
     /// <summary>
-    /// Represents the ResourceHelper class.
+    /// Provides resource helper functionality.
     /// </summary>
     internal static class ResourceHelper
     {
         /// <summary>
-        /// The ReadString method.
+        /// Reads the string.
         /// </summary>
+        /// <param name="resourceName">The resource name used by the operation.</param>
         public static string ReadString(string resourceName)
         {
             Assembly assembly = Assembly.GetExecutingAssembly();
@@ -28,8 +29,10 @@ namespace DRIT.Mail.Pst.Shared.Reflection
         }
 
         /// <summary>
-        /// The ReadStringLines method.
+        /// Reads the string lines.
         /// </summary>
+        /// <param name="resourceName">The resource name used by the operation.</param>
+        /// <param name="assembly">Specifies the assembly value.</param>
         public static IEnumerable<string> ReadStringLines(string resourceName, Assembly assembly)
         {
             using (Stream stream = assembly.GetManifestResourceStream(resourceName))

@@ -6,7 +6,7 @@ namespace DRIT.Mail.Mapi.API
     using DRIT.Mail.Pst.Shared.Date;
 
     /// <summary>
-    /// Represents the RecurrencePatternStructureAdapter class.
+    /// Provides recurrence pattern structure adapter functionality.
     /// </summary>
     public class RecurrencePatternStructureAdapter
     {
@@ -15,6 +15,7 @@ namespace DRIT.Mail.Mapi.API
         /// <summary>
         /// Initializes a new instance of the <see cref="RecurrencePatternStructureAdapter"/> class.
         /// </summary>
+        /// <param name="recurrencePatternStructure">The recurrence pattern structure used by the operation.</param>
         internal RecurrencePatternStructureAdapter(RecurrencePatternStructure recurrencePatternStructure)
         {
             this._recurrencePatternStructure = recurrencePatternStructure;
@@ -25,7 +26,7 @@ namespace DRIT.Mail.Mapi.API
         }
 
         /// <summary>
-        /// The StartDate method.
+        /// Gets or sets the start date value.
         /// </summary>
         public DateTime StartDate
         {
@@ -41,7 +42,7 @@ namespace DRIT.Mail.Mapi.API
         }
 
         /// <summary>
-        /// The EndDate method.
+        /// Gets or sets the end date value.
         /// </summary>
         public DateTime EndDate
         {
@@ -59,7 +60,7 @@ namespace DRIT.Mail.Mapi.API
         private UIntDateTimeListAdapter _deletedDateTimes;
 
         /// <summary>
-        /// The DeletedDateTimes method.
+        /// Gets or sets the deleted date times value.
         /// </summary>
         public IList<DateTime> DeletedDateTimes
         {
@@ -77,7 +78,7 @@ namespace DRIT.Mail.Mapi.API
         private UIntDateTimeListAdapter _modifiedDateTimes;
 
         /// <summary>
-        /// The ModifiedDateTimes method.
+        /// Gets or sets the modified date times value.
         /// </summary>
         public IList<DateTime> ModifiedDateTimes
         {

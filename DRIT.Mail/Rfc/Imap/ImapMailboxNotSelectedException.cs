@@ -12,6 +12,7 @@ namespace DRIT.Mail.Rfc.Imap
         /// <summary>
         ///     Initializes a new instance of the <see cref="ImapMailboxNotSelectedException"/> class.
         /// </summary>
+        /// <param name="message">The message to process.</param>
         public ImapMailboxNotSelectedException(string message)
             : base(message)
         {

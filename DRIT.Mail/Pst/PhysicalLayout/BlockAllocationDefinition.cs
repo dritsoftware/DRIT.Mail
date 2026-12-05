@@ -8,11 +8,16 @@
     {
         public const int BlockAllocationBytes = 64;
 
-        private BlockAllocationDefinition()
+        private BlockAllocationDefinition(int unitSize, bool initialize)
         {
             AMapPageBlockIndexMap = new Dictionary<int, Range<int>>();
             AbsoluteOffset = new Range<long>();
-            StartPositionDivideable = BlockAllocationBytes;
+            UnitSize = unitSize;
+            StartPositionDivideable = unitSize;
+        }
+
+        private BlockAllocationDefinition():this(BlockAllocationBytes, true)
+        {
         }
 
         public BlockAllocationDefinition(int size):this()
@@ -21,10 +26,27 @@
             Size = size;
         }
 
+        /// <param name="size">The number of bytes.</param>
+        /// <param name="unitSize">The number of bytes one bit of the allocation map stands for (64, or 512 in Unicode 4K files).</param>
+        public BlockAllocationDefinition(int size, int unitSize):this(unitSize, true)
+        {
+            Size = size;
+        }
+
         public BlockAllocationDefinition(int size, long position):this(size)
         {
             AbsoluteOffset = new Range<long>(position,position + CalculateBlockSize(size)-1);
         }
+
+        public BlockAllocationDefinition(int size, long position, int unitSize):this(size, unitSize)
+        {
+            AbsoluteOffset = new Range<long>(position,position + CalculateBlockSize(size, unitSize)-1);
+        }
+
+        /// <summary>
+        ///     Gets the number of bytes one bit of the allocation map stands for.
+        /// </summary>
+        public int UnitSize { get; private set; }
 
         public BlockAllocationDefinition(bool allocated):this()
         {
@@ -81,7 +103,7 @@
         {
             get
             {
-                return BlockSize / BlockAllocationBytes;
+                return BlockSize / UnitSize;
             }
         }
 
@@ -89,17 +111,22 @@
         {
             get
             {
-                return Convert.ToInt32(CalculateBlockSize(Size));
+                return Convert.ToInt32(CalculateBlockSize(Size, UnitSize));
             }
         }
 
         public static int CalculateBlockSize(int size)
         {
-            if (size % BlockAllocationBytes == 0)
+            return CalculateBlockSize(size, BlockAllocationBytes);
+        }
+
+        public static int CalculateBlockSize(int size, int unitSize)
+        {
+            if (size % unitSize == 0)
             {
                 return size;
             }
-            return (size / BlockAllocationBytes + 1) * BlockAllocationBytes;
+            return (size / unitSize + 1) * unitSize;
         }
 
         /// <summary>

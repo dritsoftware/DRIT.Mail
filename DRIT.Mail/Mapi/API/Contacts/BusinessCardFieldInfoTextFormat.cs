@@ -3,17 +3,17 @@
     using DRIT.Mail.Pst.Shared.Bytes;
 
     /// <summary>
-    /// Represents the BusinessCardFieldInfoTextFormat class.
+    /// Provides business card field info text format functionality.
     /// </summary>
     public class BusinessCardFieldInfoTextFormat
     {
         /// <summary>
-        /// Gets or sets the Value.
+        /// Gets or sets the value value.
         /// </summary>
         public byte Value { get; set; }
 
         /// <summary>
-        /// The CenterAlign method.
+        /// Gets or sets the center align value.
         /// </summary>
         public bool CenterAlign
         {
@@ -29,7 +29,7 @@
         }
 
         /// <summary>
-        /// The RightAlign method.
+        /// Gets or sets the right align value.
         /// </summary>
         public bool RightAlign
         {
@@ -45,7 +45,7 @@
         }
 
         /// <summary>
-        /// The Underline method.
+        /// Gets or sets the underline value.
         /// </summary>
         public bool Underline
         {
@@ -61,7 +61,7 @@
         }
 
         /// <summary>
-        /// The Italic method.
+        /// Gets or sets the italic value.
         /// </summary>
         public bool Italic
         {
@@ -77,7 +77,7 @@
         }
 
         /// <summary>
-        /// The Bold method.
+        /// Gets or sets the bold value.
         /// </summary>
         public bool Bold
         {
@@ -93,7 +93,7 @@
         }
 
         /// <summary>
-        /// The Multiline method.
+        /// Gets or sets the multiline value.
         /// </summary>
         public bool Multiline
         {

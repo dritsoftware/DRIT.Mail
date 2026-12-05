@@ -17,6 +17,7 @@ namespace DRIT.Mail.Rfc.Mime.Encodings
         ///     string. Adjacent encoded words separated only by linear whitespace are concatenated
         ///     without an intervening space (RFC 2047 §6.2).
         /// </summary>
+        /// <param name="text">Specifies the text value.</param>
         public static string Decode(string text)
         {
             if (text == null || text.Length == 0)
@@ -169,7 +170,7 @@ namespace DRIT.Mail.Rfc.Mime.Encodings
 
             try
             {
-                return Encoding.GetEncoding(charset);
+                return TextEncodings.Get(charset);
             }
             catch
             {

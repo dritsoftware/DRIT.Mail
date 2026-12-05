@@ -53,8 +53,9 @@ namespace DRIT.Mail.Rfc.Mbox
         public string RawLine { get; }
 
         /// <summary>
-        ///     Formats this From line for writing, using ISO 8601 for the
-        ///     timestamp (RFC 4155 §3).
+        ///     Formats this From line for writing: the envelope sender and the time in UTC
+        ///     as <c>asctime</c> (<c>Fri Nov 21 10:00:00 2025</c>), the form that mbox readers
+        ///     expect (RFC 4155 §3).
         /// </summary>
         public string ToCanonicalString()
         {
@@ -156,12 +157,15 @@ namespace DRIT.Mail.Rfc.Mbox
 
         private static string FormatTimestamp(DateTimeOffset timestamp)
         {
-            if (timestamp.Offset == TimeSpan.Zero)
-            {
-                return timestamp.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
-            }
-
-            return timestamp.ToString("yyyy-MM-ddTHH:mm:sszzz", CultureInfo.InvariantCulture);
+            DateTime utc = timestamp.UtcDateTime;
+            return string.Format(
+                CultureInfo.InvariantCulture,
+                "{0} {1} {2,2} {3:HH:mm:ss} {4}",
+                utc.ToString("ddd", CultureInfo.InvariantCulture),
+                utc.ToString("MMM", CultureInfo.InvariantCulture),
+                utc.Day,
+                utc,
+                utc.Year);
         }
     }
 }

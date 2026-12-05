@@ -3,7 +3,7 @@ namespace DRIT.Mail.Msg
     using System;
 
     /// <summary>
-    /// Defines the PropertyEntryFlags enumeration.
+    /// Defines the available property entry flags values.
     /// </summary>
     [Flags]
     internal enum PropertyEntryFlags

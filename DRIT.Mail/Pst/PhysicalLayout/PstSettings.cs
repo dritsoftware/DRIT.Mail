@@ -7,12 +7,12 @@ using System.Threading.Tasks;
 namespace DRIT.Mail.Pst.PhysicalLayout
 {
     /// <summary>
-    /// Represents the PstSettings class.
+    /// Provides pst settings functionality.
     /// </summary>
     public class PstSettings
     {
         /// <summary>
-        /// Gets or sets the PageSize.
+        /// Gets or sets the page size value.
         /// </summary>
         public int PageSize { get; set; }
     }

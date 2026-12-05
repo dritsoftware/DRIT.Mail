@@ -23,28 +23,12 @@ namespace DRIT.Mail.Pst.Shared.IO
         /// <summary>
         ///     Initializes a new instance of the <see cref="BoundStream" /> class.
         /// </summary>
-        /// <remarks>
-        ///     If the <paramref name="baseStream" /> is less than <c>0</c>, then the end of the stream
-        ///     is unbounded.
-        /// </remarks>
-        /// <param name="startBoundary">The underlying stream.</param>
-        /// <param name="endBoundary">The offset in the base stream that will mark the start of this substream.</param>
-        /// <param name="leaveOpen">The offset in the base stream that will mark the end of this substream.</param>
-        /// <param name="leaveOpen">
-        ///     <c>true</c> to leave the baseStream open after the
-        ///     <see cref="ArgumentNullException" /> is disposed; otherwise, <c>false</c>.
-        /// </param>
-        /// <exception cref="System">
-        ///     <paramref name="baseStream" /> is <c>null</c>.
-        /// </exception>
-        /// <exception cref="System">
-        ///     <para><paramref name="endBoundary" /> is less than zero.</para>
-        ///     <para>-or-</para>
-        ///     <para>
-        ///         <paramref name="startBoundary" /> is greater than or equal to zero
-        ///         -and- is less than <paramref name="startBoundary" />.
-        ///     </para>
-        /// </exception>
+        /// <param name="baseStream">The stream to wrap.</param>
+        /// <param name="startBoundary">The zero-based offset at which the bounded region begins.</param>
+        /// <param name="endBoundary">The exclusive end offset, or a negative value for an unbounded end.</param>
+        /// <param name="leaveOpen">A value indicating whether the underlying stream remains open when this stream is disposed.</param>
+        /// <exception cref="ArgumentNullException">Thrown when <paramref name="baseStream"/> is <see langword="null"/>.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown when a boundary is outside the valid range.</exception>
         public BoundStream(Stream baseStream, long startBoundary, long endBoundary, bool leaveOpen)
         {
             if (baseStream == null) throw new ArgumentNullException(nameof(baseStream));
@@ -519,7 +503,7 @@ namespace DRIT.Mail.Pst.Shared.IO
             // sanity check the resultant offset
             if (real < this.StartBoundary)
             {
-                throw new IOException("Cannot seek to a position before the beginning of the stream");
+                throw new EndOfStreamException("Cannot seek to a position before the beginning of the stream");
             }
 
             // short-cut if we are seeking to our current position
@@ -530,7 +514,9 @@ namespace DRIT.Mail.Pst.Shared.IO
 
             if (this.EndBoundary != -1 && real > this.EndBoundary)
             {
-                throw new IOException("Cannot seek beyond the end of the stream");
+                // An EndOfStreamException is an IOException, so existing handlers still catch it; unlike a plain IOException it
+                // cannot be a disk error, which lets readers tell damaged data from a failing disk.
+                throw new EndOfStreamException("Cannot seek beyond the end of the stream");
             }
 
             if ((real = this.BaseStream.Seek(real, SeekOrigin.Begin)) == -1)
@@ -618,14 +604,11 @@ namespace DRIT.Mail.Pst.Shared.IO
         ///     Releases the unmanaged resources used by the <see cref="BoundStream" /> and
         ///     optionally releases the managed resources.
         /// </summary>
+        /// <param name="disposing">Specifies the disposing value.</param>
         /// <remarks>
-        ///     If the <see cref="LeaveOpen" /> property is <c>false</c>, then
-        ///     the <see cref="BaseStream" /> is also disposed.
+        ///     If the <see cref="LeaveOpen" /> property is <c>false</c>, the
+        ///     <see cref="BaseStream" /> is also disposed.
         /// </remarks>
-        /// <param name="disposing">
-        ///     <c>true</c> to release both managed and unmanaged resources;
-        ///     <c>false</c> to release only the unmanaged resources.
-        /// </param>
         protected override void Dispose(bool disposing)
         {
             if (disposing && !this.LeaveOpen)

@@ -27,13 +27,15 @@ namespace DRIT.Mail.Rfc.Mime
         private readonly List<MailboxAddress> bcc = new List<MailboxAddress>();
         private readonly List<MailboxAddress> replyTo = new List<MailboxAddress>();
         private readonly List<(string fileName, byte[] content, string? contentType)> attachments = new List<(string, byte[], string?)>();
-        private readonly List<(string contentId, byte[] content, string contentType)> inlineAttachments = new List<(string, byte[], string)>();
+        private readonly List<(string contentId, byte[] content, string contentType, string? fileName)> inlineAttachments = new List<(string, byte[], string, string?)>();
+        private readonly List<(MimeMessage message, string? fileName)> attachedMessages = new List<(MimeMessage, string?)>();
         private readonly List<MimeHeader> customHeaders = new List<MimeHeader>();
         private MimeEntity? bodyEntity;
 
         /// <summary>
         ///     Sets the Subject header.
         /// </summary>
+        /// <param name="subject">Specifies the subject value.</param>
         public MimeMessageBuilder Subject(string subject)
         {
             this.subject = subject;
@@ -43,6 +45,7 @@ namespace DRIT.Mail.Rfc.Mime
         /// <summary>
         ///     Sets the Message-ID header.
         /// </summary>
+        /// <param name="messageId">The message id identifier.</param>
         public MimeMessageBuilder MessageId(string messageId)
         {
             this.messageId = messageId;
@@ -52,6 +55,7 @@ namespace DRIT.Mail.Rfc.Mime
         /// <summary>
         ///     Sets the Date header.
         /// </summary>
+        /// <param name="date">Specifies the date value.</param>
         public MimeMessageBuilder Date(DateTimeOffset date)
         {
             this.date = date;
@@ -61,6 +65,7 @@ namespace DRIT.Mail.Rfc.Mime
         /// <summary>
         ///     Sets the In-Reply-To header.
         /// </summary>
+        /// <param name="inReplyTo">The in reply to used by the operation.</param>
         public MimeMessageBuilder InReplyTo(string inReplyTo)
         {
             this.inReplyTo = inReplyTo;
@@ -70,6 +75,7 @@ namespace DRIT.Mail.Rfc.Mime
         /// <summary>
         ///     Sets the References header.
         /// </summary>
+        /// <param name="references">Specifies the references value.</param>
         public MimeMessageBuilder References(string references)
         {
             this.references = references;
@@ -79,6 +85,7 @@ namespace DRIT.Mail.Rfc.Mime
         /// <summary>
         ///     Adds From addresses.
         /// </summary>
+        /// <param name="addresses">Specifies the addresses value.</param>
         public MimeMessageBuilder From(params MailboxAddress[] addresses)
         {
             this.from.AddRange(addresses);
@@ -88,6 +95,7 @@ namespace DRIT.Mail.Rfc.Mime
         /// <summary>
         ///     Adds To addresses.
         /// </summary>
+        /// <param name="addresses">Specifies the addresses value.</param>
         public MimeMessageBuilder To(params MailboxAddress[] addresses)
         {
             this.to.AddRange(addresses);
@@ -97,6 +105,7 @@ namespace DRIT.Mail.Rfc.Mime
         /// <summary>
         ///     Adds Cc addresses.
         /// </summary>
+        /// <param name="addresses">Specifies the addresses value.</param>
         public MimeMessageBuilder Cc(params MailboxAddress[] addresses)
         {
             this.cc.AddRange(addresses);
@@ -106,6 +115,7 @@ namespace DRIT.Mail.Rfc.Mime
         /// <summary>
         ///     Adds Bcc addresses.
         /// </summary>
+        /// <param name="addresses">Specifies the addresses value.</param>
         public MimeMessageBuilder Bcc(params MailboxAddress[] addresses)
         {
             this.bcc.AddRange(addresses);
@@ -115,6 +125,7 @@ namespace DRIT.Mail.Rfc.Mime
         /// <summary>
         ///     Adds Reply-To addresses.
         /// </summary>
+        /// <param name="addresses">Specifies the addresses value.</param>
         public MimeMessageBuilder ReplyTo(params MailboxAddress[] addresses)
         {
             this.replyTo.AddRange(addresses);
@@ -124,6 +135,8 @@ namespace DRIT.Mail.Rfc.Mime
         /// <summary>
         ///     Sets the text/plain body.
         /// </summary>
+        /// <param name="text">Specifies the text value.</param>
+        /// <param name="encoding">The encoding to use.</param>
         public MimeMessageBuilder TextBody(string text, Encoding? encoding = null)
         {
             this.textBody = text;
@@ -134,6 +147,8 @@ namespace DRIT.Mail.Rfc.Mime
         /// <summary>
         ///     Sets the text/html body.
         /// </summary>
+        /// <param name="html">Specifies the html value.</param>
+        /// <param name="encoding">The encoding to use.</param>
         public MimeMessageBuilder HtmlBody(string html, Encoding? encoding = null)
         {
             this.htmlBody = html;
@@ -144,6 +159,9 @@ namespace DRIT.Mail.Rfc.Mime
         /// <summary>
         ///     Adds an attachment with the specified filename and content.
         /// </summary>
+        /// <param name="fileName">The file or path to process.</param>
+        /// <param name="content">Specifies the content value.</param>
+        /// <param name="contentType">The content type used by the operation.</param>
         public MimeMessageBuilder Attachment(string fileName, byte[] content, string? contentType = null)
         {
             this.attachments.Add((fileName, content, contentType));
@@ -153,15 +171,32 @@ namespace DRIT.Mail.Rfc.Mime
         /// <summary>
         ///     Adds an inline attachment with the specified Content-ID.
         /// </summary>
-        public MimeMessageBuilder InlineAttachment(string contentId, byte[] content, string contentType)
+        /// <param name="contentId">The content id identifier.</param>
+        /// <param name="content">Specifies the content value.</param>
+        /// <param name="contentType">The content type used by the operation.</param>
+        /// <param name="fileName">The file name of the part (optional).</param>
+        public MimeMessageBuilder InlineAttachment(string contentId, byte[] content, string contentType, string? fileName = null)
         {
-            this.inlineAttachments.Add((contentId, content, contentType));
+            this.inlineAttachments.Add((contentId, content, contentType, fileName));
+            return this;
+        }
+
+        /// <summary>
+        ///     Attaches a message as a <c>message/rfc822</c> part (a forwarded message).
+        /// </summary>
+        /// <param name="message">The message to attach.</param>
+        /// <param name="fileName">The file name of the part (for example <c>forwarded.eml</c>), or null.</param>
+        public MimeMessageBuilder AttachMessage(MimeMessage message, string? fileName = null)
+        {
+            this.attachedMessages.Add((message ?? throw new ArgumentNullException(nameof(message)), fileName));
             return this;
         }
 
         /// <summary>
         ///     Adds a custom header.
         /// </summary>
+        /// <param name="name">Specifies the name value.</param>
+        /// <param name="value">The value to process.</param>
         public MimeMessageBuilder Header(string name, string value)
         {
             this.customHeaders.Add(new MimeHeader(name, value));
@@ -173,6 +208,7 @@ namespace DRIT.Mail.Rfc.Mime
         ///     body verbatim and the text/HTML/attachment builders are ignored. Used by
         ///     S/MIME to construct multipart/signed and application/pkcs7-mime messages.
         /// </summary>
+        /// <param name="body">Specifies the body value.</param>
         public MimeMessageBuilder Body(MimeEntity body)
         {
             this.bodyEntity = body ?? throw new ArgumentNullException(nameof(body));
@@ -249,7 +285,7 @@ namespace DRIT.Mail.Rfc.Mime
         {
             bool hasText = this.textBody != null;
             bool hasHtml = this.htmlBody != null;
-            bool hasAttachments = this.attachments.Count > 0;
+            bool hasAttachments = this.attachments.Count > 0 || this.attachedMessages.Count > 0;
             bool hasInline = this.inlineAttachments.Count > 0;
 
             if (!hasText && !hasHtml && !hasAttachments && !hasInline)
@@ -267,49 +303,86 @@ namespace DRIT.Mail.Rfc.Mime
                 return CreateTextPart("html", this.htmlBody!, this.htmlEncoding ?? Encoding.UTF8);
             }
 
-            // Build a multipart tree
-            string boundary = GenerateBoundary();
-
-            var parts = new List<MimeEntity>();
-
+            // The shape of a message that is made for a mail program: mixed( related( alternative( text, html ), inline
+            // images ), attachments ), with the levels that are not needed left out.
+            MimeEntity? core = null;
             if (hasText && hasHtml)
             {
-                var altBoundary = GenerateBoundary();
-                var altParts = new List<MimeEntity>
+                core = CreateMultipart(GenerateBoundary(), "alternative", new List<MimeEntity>
                 {
                     CreateTextPart("plain", this.textBody!, this.textEncoding ?? Encoding.UTF8),
                     CreateTextPart("html", this.htmlBody!, this.htmlEncoding ?? Encoding.UTF8),
-                };
-                parts.Add(CreateMultipart(altBoundary, "alternative", altParts));
+                });
             }
             else if (hasText)
             {
-                parts.Add(CreateTextPart("plain", this.textBody!, this.textEncoding ?? Encoding.UTF8));
+                core = CreateTextPart("plain", this.textBody!, this.textEncoding ?? Encoding.UTF8);
             }
             else if (hasHtml)
             {
-                parts.Add(CreateTextPart("html", this.htmlBody!, this.htmlEncoding ?? Encoding.UTF8));
+                core = CreateTextPart("html", this.htmlBody!, this.htmlEncoding ?? Encoding.UTF8);
+            }
+
+            var mixedParts = new List<MimeEntity>();
+            var inlineParts = new List<MimeEntity>();
+            foreach (var (contentId, content, contentType, fileName) in this.inlineAttachments)
+            {
+                var part = CreateMimePart(fileName, content, contentType, true, contentId);
+                inlineParts.Add(part);
+                attachments.Add(new MimeAttachment(fileName, contentId, part.ContentType, content, true));
+            }
+
+            if (core != null && hasHtml && inlineParts.Count > 0)
+            {
+                // The images belong to the HTML body: multipart/related (RFC 2387).
+                var relatedParts = new List<MimeEntity> { core };
+                relatedParts.AddRange(inlineParts);
+                mixedParts.Add(CreateMultipart(GenerateBoundary(), "related", relatedParts));
+            }
+            else
+            {
+                if (core != null)
+                {
+                    mixedParts.Add(core);
+                }
+
+                mixedParts.AddRange(inlineParts);
             }
 
             foreach (var (fileName, content, contentType) in this.attachments)
             {
                 var part = CreateMimePart(fileName, content, contentType, false, null);
-                parts.Add(part);
+                mixedParts.Add(part);
                 attachments.Add(new MimeAttachment(fileName, null, part.ContentType, content, false));
             }
 
-            foreach (var (contentId, content, contentType) in this.inlineAttachments)
+            foreach (var (message, fileName) in this.attachedMessages)
             {
-                var part = CreateMimePart(null, content, contentType, true, contentId);
-                parts.Add(part);
-                attachments.Add(new MimeAttachment(null, contentId, part.ContentType, content, true));
+                mixedParts.Add(CreateMessagePart(message, fileName));
             }
 
+            string boundary = GenerateBoundary();
             var contentTypeParams = new MimeHeaderParameterCollection();
             contentTypeParams.Add("boundary", boundary);
             var ct = new ContentType("multipart", "mixed", contentTypeParams);
 
-            return new Multipart(headers, ct, null, null, ContentTransferEncoding.Binary, boundary, parts);
+            return new Multipart(headers, ct, null, null, ContentTransferEncoding.Binary, boundary, mixedParts);
+        }
+
+        private MessagePart CreateMessagePart(MimeMessage message, string? fileName)
+        {
+            var ct = new ContentType("message", "rfc822", new MimeHeaderParameterCollection());
+            var cdParams = new MimeHeaderParameterCollection();
+            if (fileName != null)
+            {
+                cdParams.Add("filename", fileName);
+            }
+
+            var disposition = new ContentDisposition("attachment", cdParams);
+            var entityHeaders = new MimeHeaderCollection();
+            entityHeaders.Add(new MimeHeader("Content-Type", FormatContentType(ct)));
+            entityHeaders.Add(new MimeHeader("Content-Disposition", FormatDisposition(disposition)));
+            return new MessagePart(entityHeaders, ct, disposition, null, ContentTransferEncoding.EightBit, message);
         }
 
         private TextPart CreateTextPart(string subtype, string text, Encoding encoding)
@@ -361,7 +434,7 @@ namespace DRIT.Mail.Rfc.Mime
             }
 
             var ctParams = new MimeHeaderParameterCollection();
-            if (!inline && fileName != null)
+            if (fileName != null)
             {
                 ctParams.Add("name", fileName);
             }

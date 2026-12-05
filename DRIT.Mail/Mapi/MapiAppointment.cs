@@ -20,6 +20,7 @@ namespace DRIT.Mail.Mapi
         /// <summary>
         /// Initializes a new instance of the <see cref="MapiAppointment"/> class.
         /// </summary>
+        /// <param name="mapiPropertyReaderWriter">The mapi property reader writer used by the operation.</param>
         internal MapiAppointment(AbstractMapiPropertyReaderWriter mapiPropertyReaderWriter)
             : this(mapiPropertyReaderWriter, mapiPropertyReaderWriter)
         {
@@ -29,6 +30,8 @@ namespace DRIT.Mail.Mapi
         /// <summary>
         /// Initializes a new instance of the <see cref="MapiAppointment"/> class.
         /// </summary>
+        /// <param name="mapiPropertyReader">The mapi property reader used by the operation.</param>
+        /// <param name="mapiPropertyWriter">The mapi property writer used by the operation.</param>
         internal MapiAppointment(IMapiPropertyReader mapiPropertyReader, IMapiPropertyWriter mapiPropertyWriter)
             : base(mapiPropertyReader, mapiPropertyWriter)
         {
@@ -426,11 +429,11 @@ namespace DRIT.Mail.Mapi
         {
             get
             {
-                return this.GetNullableTime(PropertySetIdentifier.Appointment, Constants.PidLidClipStart);
+                return this.GetNullableTime(PropertySetIdentifier.Appointment, Constants.PidLidClipEnd);
             }
             set
             {
-                this.SetTime(PropertySetIdentifier.Appointment, Constants.PidLidClipStart, value);
+                this.SetTime(PropertySetIdentifier.Appointment, Constants.PidLidClipEnd, value);
             }
         }
 
@@ -1648,7 +1651,7 @@ namespace DRIT.Mail.Mapi
         #region Deprecated Not Defined Anywhere
 
         /// <summary>
-        /// The AutoStartWhen method.
+        /// Gets or sets the auto start when value.
         /// </summary>
         public int? AutoStartWhen
         {

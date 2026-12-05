@@ -10,7 +10,7 @@ namespace DRIT.Mail.Pst.NamePropertyLookup
     using DRIT.Mail.Pst.Shared.Extensions;
 
     /// <summary>
-    /// Represents the PstNamePropertyLookupMap class.
+    /// Provides pst name property lookup map functionality.
     /// </summary>
     internal class PstNamePropertyLookupMap : AbstractPropertyContextNamePropertyLookupMap
     {
@@ -25,7 +25,6 @@ namespace DRIT.Mail.Pst.NamePropertyLookup
         /// 
         /// </summary>
         /// <param name="nodeDatabase"></param>
-        /// <param name="pstFileStream"></param>
         /// <remarks>
         ///     IT should get the whole PST file stream since the PC can involve multiple blocks.
         /// </remarks>
@@ -75,8 +74,9 @@ namespace DRIT.Mail.Pst.NamePropertyLookup
         }
 
         /// <summary>
-        /// The OnNumericEntryStreamEntryWritten method.
+        /// Processes the on numeric entry stream entry written data.
         /// </summary>
+        /// <param name="nameId">The name id identifier.</param>
         protected override void OnNumericEntryStreamEntryWritten(NAMEID nameId)
         {
             var newValue = nameId.ToBytes();
@@ -93,8 +93,10 @@ namespace DRIT.Mail.Pst.NamePropertyLookup
         }
 
         /// <summary>
-        /// The OnStringEntryRead method.
+        /// Processes the on string entry read data.
         /// </summary>
+        /// <param name="nameid">The nameid identifier.</param>
+        /// <param name="value">The value to process.</param>
         protected override void OnStringEntryRead(NAMEID nameid, string value)
         {
             if (!this._stringPropertyMappingStreamNameIds.ContainsKey(nameid))
@@ -103,12 +105,13 @@ namespace DRIT.Mail.Pst.NamePropertyLookup
                 return; // Exit early instead of trying to access the missing key
             }
 
-            this._mappingStreamStringNamesToCrc.Add(value, this._stringPropertyMappingStreamNameIds[nameid].dwPropertyID);
+            this._mappingStreamStringNamesToCrc[value] = this._stringPropertyMappingStreamNameIds[nameid].dwPropertyID;
         }
 
         /// <summary>
         /// 
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         /// <remarks>
         ///   
         /// </remarks>
@@ -127,13 +130,37 @@ namespace DRIT.Mail.Pst.NamePropertyLookup
         /// <summary>
         /// Writes values to the underlying storage.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         public void Write(Stream stream)
         {
+            if (!this.IsModified)
+            {
+                return;
+            }
+
+            this.ClearHashBuckets();
 
             this._propertyContext.SetValue((ushort)PstPropertyTag.PidTagNameidBucketCount, PropertyType.PtypInteger32, BitConverter.GetBytes(0xFB));
             base.Write();
 
             this._propertyContext.Write();
+            this.IsModified = false;
+        }
+
+        /// <summary>
+        ///     Removes the hash buckets stored in the property context, so that writing the entries builds them again.
+        /// </summary>
+        /// <remarks>
+        ///     The entries of a bucket are added to the value that is already stored, so buckets that were read or
+        ///     written before would contain every entry twice.
+        /// </remarks>
+        private void ClearHashBuckets()
+        {
+            const int BucketCount = 0xFB;
+            for (int bucket = 0; bucket < BucketCount; bucket++)
+            {
+                this._propertyContext.PropertyContextStorage.Records.Remove((ushort)(0x1000 + bucket));
+            }
         }
     }
 }

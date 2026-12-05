@@ -33,10 +33,9 @@
                 entry.@ref.bid.Value = reader.ReadUInt64();
                 entry.@ref.ib = Convert.ToInt64(reader.ReadUInt64());
                 entry.Size = reader.ReadUInt16();
-
+                entry.InflatedSize = reader.ReadUInt16();
                 entry.ReferenceCount = reader.ReadUInt16();
-                //dwPadding
-                reader.ReadUInt32();
+                entry.ExtraFlags = reader.ReadUInt16();
                 this.Entries.Add(entry.BlockReference.BlockIdValue,entry);
             }
             
@@ -50,10 +49,10 @@
                 writer.Write(Convert.ToUInt64(entry.BlockReference.BlockIdValue));
                 writer.Write(Convert.ToUInt64(entry.BlockReference.Position));
                 writer.Write(Convert.ToUInt16(entry.Size));
+                writer.Write(Convert.ToUInt16(entry.InflatedBlockSize));
                 writer.Write(Convert.ToUInt16(entry.ReferenceCount));
-
-                var dwPadding = new byte[] { 0, 0, 0, 0 };
-                writer.Write(dwPadding);
+                var entry4k = entry as Unicode4kBBTEntry;
+                writer.Write(entry4k != null ? entry4k.ExtraFlags : (ushort)0);
             }
         }
     }

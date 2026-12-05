@@ -3,7 +3,7 @@
     using System;
 
     /// <summary>
-    /// Defines the SideEffects enumeration.
+    /// Defines the available side effects values.
     /// </summary>
     [Flags]
     public enum SideEffects

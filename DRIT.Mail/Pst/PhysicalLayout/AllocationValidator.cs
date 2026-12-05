@@ -30,6 +30,7 @@ namespace DRIT.Mail.Pst.PhysicalLayout
         /// <summary>
         /// Initializes a new instance of the <see cref="AllocationValidator"/> class.
         /// </summary>
+        /// <param name="file">The file or path to process.</param>
         public AllocationValidator(AbstractPstFile file):this(file,new ValidationResults())
         {
             
@@ -38,6 +39,8 @@ namespace DRIT.Mail.Pst.PhysicalLayout
         /// <summary>
         /// Initializes a new instance of the <see cref="AllocationValidator"/> class.
         /// </summary>
+        /// <param name="file">The file or path to process.</param>
+        /// <param name="validationResults">The validation results used by the operation.</param>
         public AllocationValidator(AbstractPstFile file, ValidationResults validationResults)
         {
             _file = file;
@@ -53,28 +56,28 @@ namespace DRIT.Mail.Pst.PhysicalLayout
         }
 
         /// <summary>
-        /// Gets or sets the ValidBlockAllocations.
+        /// Gets or sets the valid block allocations value.
         /// </summary>
         public List<Range<long>> ValidBlockAllocations { get; private set; }
 
         /// <summary>
-        /// Gets or sets the ValidPageAllocations.
+        /// Gets or sets the valid page allocations value.
         /// </summary>
         public List<Range<long>> ValidPageAllocations { get; private set; }
 
         /// <summary>
-        /// Gets or sets the BlocksShouldBeAllocated.
+        /// Gets or sets the blocks should be allocated value.
         /// </summary>
         public List<Range<long>> BlocksShouldBeAllocated { get; private set; }
 
         /// <summary>
-        /// Gets or sets the PagesShouldBeAllocated.
+        /// Gets or sets the pages should be allocated value.
         /// </summary>
         public List<Range<long>> PagesShouldBeAllocated { get; private set; }
 
 
         /// <summary>
-        /// The IsValid method.
+        /// Processes the is valid data.
         /// </summary>
         public bool IsValid()
         {
@@ -82,7 +85,7 @@ namespace DRIT.Mail.Pst.PhysicalLayout
         }
 
         /// <summary>
-        /// The Validate method.
+        /// Processes the validate data.
         /// </summary>
         public void Validate()
         {
@@ -91,19 +94,23 @@ namespace DRIT.Mail.Pst.PhysicalLayout
                 _amap.ReadAllPagesAfterFirst(_file.Stream);
             }
 
-            if (_pmap.Pages.Count == 1)
+            // Unicode 4K files have no page map.
+            if (_pmap != null && _pmap.Pages.Count == 1)
             {
                 _pmap.ReadAllPagesAfterFirst(_file.Stream);
             }
-            
-            if (!_amap.FirstAMapPage.IsRelativeByteOffsetFullyAllocated(0, 512))
+
+            int pageSize = Convert.ToInt32(_file.AllocatorConfiguration.PstSettings.PageSize);
+            if (!_amap.FirstAMapPage.IsRelativeByteOffsetFullyAllocated(0, pageSize))
             {
-                throw new Exception("AMap is not allocated");
+                _validationResults.AddError("PhysicalLayout", "AllocationValidator",
+                    "The first AMap page is not marked as allocated in the AMap.");
             }
 
-            if (!_amap.FirstAMapPage.IsRelativeByteOffsetFullyAllocated(512, 1024))
+            if (_pmap != null && !_amap.FirstAMapPage.IsRelativeByteOffsetFullyAllocated(512, 1024))
             {
-                throw new Exception("PMap is not allocated");
+                _validationResults.AddError("PhysicalLayout", "AllocationValidator",
+                    "The first PMap page is not marked as allocated in the AMap.");
             }
 
             long start = _file.Header.RootNbtLocation.BlockIdValue;
@@ -111,14 +118,14 @@ namespace DRIT.Mail.Pst.PhysicalLayout
 
             AssertPageAllocated(Convert.ToInt64(_file.Header.RootNbtLocation.Position));
 
-            AssertBTPageSubPageAllocation((UnicodeBTPage)_file.NodeDatabase.BtPagesManager.NbtRootPage);
+            AssertBTPageSubPageAllocation(_file.NodeDatabase.BtPagesManager.NbtRootPage);
 
 
 
 
             AssertPageAllocated(Convert.ToInt64(_file.Header.RootBbtLocation.Position));
 
-            AssertBTPageSubPageAllocation((UnicodeBTPage)_file.NodeDatabase.BtPagesManager.BbtRootPage);
+            AssertBTPageSubPageAllocation(_file.NodeDatabase.BtPagesManager.BbtRootPage);
             
 
             foreach (var entry in _file.NodeDatabase.Blocks.Values)
@@ -135,7 +142,14 @@ namespace DRIT.Mail.Pst.PhysicalLayout
             {
                 var amapPage = _amap.Pages[pageIndex];
                 var allocatedBlockIndexes = amapPage.GetAllocatedBlockIndexes();
-                var expectedAllocatedBlockIndexes = _allocationByAMapPage[pageIndex];
+
+                // An AMap page that no page or block refers to (for example one that only holds free space) has
+                // no entry in the map: that is not an error, it simply has nothing expected to be allocated.
+                List<int> expectedAllocatedBlockIndexes;
+                if (!_allocationByAMapPage.TryGetValue(pageIndex, out expectedAllocatedBlockIndexes))
+                {
+                    expectedAllocatedBlockIndexes = new List<int>();
+                }
 
                 var leakedBlockIndexes = allocatedBlockIndexes.Except(expectedAllocatedBlockIndexes).OrderBy(x=>x).ToArray();
 
@@ -153,7 +167,7 @@ namespace DRIT.Mail.Pst.PhysicalLayout
         }
 
         /// <summary>
-        /// The Results method.
+        /// Gets or sets the results value.
         /// </summary>
         public ValidationResults Results
         {
@@ -162,10 +176,24 @@ namespace DRIT.Mail.Pst.PhysicalLayout
 
         private void AssertBTPageSubPageAllocation(IIntermediateBTPage page)
         {
+            // A tree that is a single leaf page has no intermediate root page: there are no sub pages to check.
+            if (page == null)
+            {
+                return;
+            }
+
             foreach (var entry in page.BtEntries.Values)
             {
-                var subPage = page.SubPages.First(x => x.PageTrailer.BlockIdValue == entry.BlockReference.BlockIdValue);
+                var subPage = page.SubPages.FirstOrDefault(x => x.PageTrailer.BlockIdValue == entry.BlockReference.BlockIdValue);
                 AssertPageAllocated(entry.BlockReference.Position);
+
+                if (subPage == null)
+                {
+                    _validationResults.AddError("PhysicalLayout", "AllocationValidator",
+                        string.Format("The B-tree page referenced at position {0} (BID 0x{1:X}) is not loaded.",
+                            entry.BlockReference.Position, entry.BlockReference.BlockIdValue));
+                    continue;
+                }
 
                 if (subPage is IIntermediateBTPage)
                 {
@@ -177,10 +205,13 @@ namespace DRIT.Mail.Pst.PhysicalLayout
 
         private void AssertPageAllocated(long start)
         {
-            long end = start + AllocatorConfiguration.PstFilePageSize - 1;
+            long pageSize = _file.AllocatorConfiguration.PstSettings.PageSize;
+            long end = start + pageSize - 1;
             if (!_amap.IsAbsoluteByteOffsetFullyAllocated(start, end))
             {
                 PagesShouldBeAllocated.Add(new Range<long>(start,end));
+                _validationResults.AddError("PhysicalLayout", "AllocationValidator",
+                    string.Format("The page at position {0} is not marked as allocated in the AMap.", start), start);
             }
             else
             {
@@ -194,10 +225,10 @@ namespace DRIT.Mail.Pst.PhysicalLayout
             }
             _allocationByAMapPage[allocationIndexes.StartPageIndex].AddRange(allocationIndexes.BlockIndexRange.GetItems());
 
-            if (start%AllocatorConfiguration.PstFilePageSize != 0)
+            if (start % pageSize != 0)
             {
                 _validationResults.AddError("PhysicalLayout", "AllocationValidator",
-                    string.Format("Page allocation start position ({0}) should be divisible by {1}", start, AllocatorConfiguration.PstFilePageSize));
+                    string.Format("Page allocation start position ({0}) should be divisible by {1}", start, pageSize));
             }
         }
 
@@ -205,29 +236,39 @@ namespace DRIT.Mail.Pst.PhysicalLayout
         {
             var allocationIndexes = _amap.GetAllocationIndexes(start, end);
 
-            //TOD Multi page allocation
-
-            if (!_allocationByAMapPage.ContainsKey(allocationIndexes.StartPageIndex))
+            if (allocationIndexes.StartPageIndex != allocationIndexes.EndPageIndex)
             {
-                _allocationByAMapPage.Add(allocationIndexes.StartPageIndex,new List<int>());
+                // An AMap page sits at the start of the range it covers, so a valid block cannot straddle two pages.
+                _validationResults.AddError("PhysicalLayout", "AllocationValidator",
+                    string.Format("The block at position {0} spans more than one AMap page.", start), start);
             }
-            _allocationByAMapPage[allocationIndexes.StartPageIndex].AddRange(allocationIndexes.BlockIndexRange.GetItems());
+            else
+            {
+                if (!_allocationByAMapPage.ContainsKey(allocationIndexes.StartPageIndex))
+                {
+                    _allocationByAMapPage.Add(allocationIndexes.StartPageIndex, new List<int>());
+                }
+                _allocationByAMapPage[allocationIndexes.StartPageIndex].AddRange(allocationIndexes.BlockIndexRange.GetItems());
+            }
 
 
 
             if (!_amap.IsAbsoluteByteOffsetFullyAllocated(start, end))
             {
                 BlocksShouldBeAllocated.Add(new Range<long>(start, end));
+                _validationResults.AddError("PhysicalLayout", "AllocationValidator",
+                    string.Format("The block at position {0} is not marked as allocated in the AMap.", start), start);
             }
             else
             {
                 ValidBlockAllocations.Add(new Range<long>(start, end));
             }
 
-            if (start % BlockAllocationDefinition.BlockAllocationBytes != 0)
+            int unitSize = _file.AllocatorConfiguration.AMapPageConfiguration.AMapAllocationSize;
+            if (start % unitSize != 0)
             {
                 _validationResults.AddError("PhysicalLayout", "AllocationValidator",
-                    string.Format("Block allocation start position ({0}) should be divisible by {1}", start, BlockAllocationDefinition.BlockAllocationBytes));
+                    string.Format("Block allocation start position ({0}) should be divisible by {1}", start, unitSize));
             }
         }
     }

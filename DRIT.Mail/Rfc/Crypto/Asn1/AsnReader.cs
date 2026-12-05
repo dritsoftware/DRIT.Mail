@@ -19,6 +19,7 @@ namespace DRIT.Mail.Rfc.Crypto.Asn1
         ///     Initializes a new instance of the <see cref="AsnReader"/> class over the given
         ///     byte array.
         /// </summary>
+        /// <param name="data">The data to process.</param>
         public AsnReader(byte[] data)
             : this(data, 0, data?.Length ?? 0)
         {
@@ -28,6 +29,9 @@ namespace DRIT.Mail.Rfc.Crypto.Asn1
         ///     Initializes a new instance of the <see cref="AsnReader"/> class over a slice of
         ///     the given byte array.
         /// </summary>
+        /// <param name="data">The data to process.</param>
+        /// <param name="offset">The offset within the data.</param>
+        /// <param name="length">The length value.</param>
         public AsnReader(byte[] data, int offset, int length)
         {
             if (data == null)
@@ -296,6 +300,7 @@ namespace DRIT.Mail.Rfc.Crypto.Asn1
         ///     Reads an EXPLICIT context-tagged element <c>[tag]</c> and returns a new reader
         ///     over its content. The <paramref name="tag"/> is the context tag number (0–30).
         /// </summary>
+        /// <param name="tag">Specifies the tag value.</param>
         public AsnReader ReadExplicit(byte tag)
         {
             byte expected = (byte)(0xA0 | (tag & 0x1F));
@@ -307,6 +312,7 @@ namespace DRIT.Mail.Rfc.Crypto.Asn1
         ///     Reads an IMPLICIT context-tagged element and returns its raw TLV bytes
         ///     (tag + length + content).
         /// </summary>
+        /// <param name="tag">Specifies the tag value.</param>
         public byte[] ReadImplicit(byte tag)
         {
             byte expected = (byte)(0x80 | (tag & 0x1F));
@@ -338,6 +344,7 @@ namespace DRIT.Mail.Rfc.Crypto.Asn1
         ///     Determines whether the next tag is the given context tag number (0–30),
         ///     regardless of constructed/primitive form.
         /// </summary>
+        /// <param name="expectedTag">The expected tag used by the operation.</param>
         public bool IsContextTag(byte expectedTag)
         {
             if (!this.HasData)

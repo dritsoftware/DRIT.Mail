@@ -15,6 +15,7 @@ namespace DRIT.Mail.Rfc.Net.Transport
         /// <summary>
         ///     Initializes a new instance of the <see cref="TextProtocolException"/> class.
         /// </summary>
+        /// <param name="message">The message to process.</param>
         public TextProtocolException(string message)
             : base(message)
         {
@@ -23,6 +24,8 @@ namespace DRIT.Mail.Rfc.Net.Transport
         /// <summary>
         ///     Initializes a new instance of the <see cref="TextProtocolException"/> class.
         /// </summary>
+        /// <param name="message">The message to process.</param>
+        /// <param name="inner">Specifies the inner value.</param>
         public TextProtocolException(string message, Exception inner)
             : base(message, inner)
         {

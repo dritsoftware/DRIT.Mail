@@ -71,13 +71,25 @@ namespace DRIT.Mail.Pst.NDBLayer
 
         private Dictionary<long, IIntermediateBTPage> _bidToBtPage; 
 
-        private Dictionary<long, INBTPage> _changedNbtPages; 
+        private List<IBTPage> _changedPages;
 
-        private Dictionary<long, IBbtPage> _changedBbtPages;
+        /// <summary>
+        ///     Stores the positions of the B-tree pages allocated by this manager, to be able to free them when the
+        ///     trees are built again.
+        /// </summary>
+        private readonly HashSet<long> _allocatedPagePositions = new HashSet<long>();
 
-        private Queue<IIntermediateBTPage> _changedIntermediateBtPages;
+        /// <summary>
+        ///     Gets or sets whether the reference counts of the block entries are already final, and must not be
+        ///     increased by the node references when the BBT pages are built.
+        /// </summary>
+        private bool _referenceCountsAreFinal;
 
-        private List<IBTPage> _changedPages; 
+        /// <summary>
+        ///     Gets or sets whether the reference counts of the block entries are taken as they are when the pages are
+        ///     built: set for an exact clone, whose entries have the counts of the source.
+        /// </summary>
+        internal bool KeepStoredReferenceCounts { get; set; }
 
         private Tree<IIntermediateBTPage> _nodeIntermediatePageTree;
 
@@ -104,9 +116,6 @@ namespace DRIT.Mail.Pst.NDBLayer
             this._bidToBtPage = new Dictionary<long, IIntermediateBTPage>();
             this._nodeIntermediatePageTree = new Tree<IIntermediateBTPage>();
             this._blockIntermediatePageTree = new Tree<IIntermediateBTPage>();
-            this._changedNbtPages = new Dictionary<long, INBTPage>();
-            this._changedBbtPages = new Dictionary<long, IBbtPage>();
-            this._changedIntermediateBtPages = new Queue<IIntermediateBTPage>();
             this._changedPages = new List<IBTPage>();
         }
 
@@ -180,220 +189,84 @@ namespace DRIT.Mail.Pst.NDBLayer
         }
 
         /// <summary>
-        ///     Builds the required number of intermediate BTPages to store NBT or BBT entries.
+        ///     Builds the B-tree pages for all the nodes and blocks of the node database.
         /// </summary>
         /// <remarks>
-        ///     If it is a new PST file blocks are not yet mapped to BBT pages. In this case build the pages.
+        ///     <para>
+        ///         The node database is the source of truth: the pages are built from its nodes and blocks every time.
+        ///         For a file that was read, or written before, the old pages are freed first and the reference counts
+        ///         of the blocks are calculated again from the references that exist. Patching the pages that were read
+        ///         (adding entries to the last page, replacing the entry of a page in its parent) cannot keep up with
+        ///         the changes of a session: a changed key, a page that overflows, a tree that needs another level.
+        ///     </para>
         /// </remarks>
+        internal bool HasPages
+        {
+            get { return this._blockBbtPageMap.Count != 0 || this._nodeNbtPageMap.Count != 0; }
+        }
+
         internal void BuildBTPages()
         {
-            //TODO This builds one level BTree only
+            if (this.HasPages)
+            {
+                this.RebuildAllPages();
+                return;
+            }
 
-            if (this._blockBbtPageMap.Count == 0)
+            this.BuildBlockBtPages();
+            this.BuildNodeBtPages();
+        }
+
+        /// <summary>
+        ///     Frees the existing B-tree pages and builds all of them again.
+        /// </summary>
+        private void RebuildAllPages()
+        {
+            foreach (long position in this._positionBTPageMap.Keys.Union(this._allocatedPagePositions).ToArray())
+            {
+                this._allocator.FreePage(position);
+            }
+
+            this._allocatedPagePositions.Clear();
+            this._positionBTPageMap.Clear();
+            this._bidBTPageMap.Clear();
+            this._nodeNbtPageMap.Clear();
+            this._blockBbtPageMap.Clear();
+            this._nodePageBidsToIntermediatePageMap.Clear();
+            this._blockPageBidsToIntermediatePageMap.Clear();
+            this._bidToNbtPage.Clear();
+            this._bidToBBtPage.Clear();
+            this._bidToBtPage.Clear();
+            this._nodeIntermediatePageTree = new Tree<IIntermediateBTPage>();
+            this._blockIntermediatePageTree = new Tree<IIntermediateBTPage>();
+            this._changedPages.Clear();
+            this.NbtRootPage = null;
+            this.BbtRootPage = null;
+
+            this._nodeDatabase.ReconcileBlockReferenceCounts();
+
+            this._referenceCountsAreFinal = true;
+            try
             {
                 this.BuildBlockBtPages();
                 this.BuildNodeBtPages();
             }
-            else
+            finally
             {
-                this.BuildChangedBTPages();
-            }
-            
-        }
-
-        /// <summary>
-        ///     Collect the changes required in upper level intermediate pages based on the changes in NBT
-        ///     and BBT leaf page changes.
-        /// </summary>
-        internal void BuildChangedBTPages()
-        {
-            this.HandleNewBlocksWithoutPages();
-
-            foreach (var nbtPage in this._changedNbtPages.Values)
-            {
-                this.BuildChangedUpperLevelBTPages(nbtPage);
-            }
-
-            foreach (var bbtPage in this._changedBbtPages.Values)
-            {
-                this.BuildUpperLevelBTPages(bbtPage);
-            }
-
-            foreach (var btPage in this._changedIntermediateBtPages)
-            {
-                this.BuildUpperLevelBlockBTPages(btPage);
+                this._referenceCountsAreFinal = false;
             }
         }
 
         /// <summary>
-        ///     Get the blocks without BBTPages.
+        ///     Allocates a page for the B-tree and remembers its position.
         /// </summary>
-        /// <remarks>
-        ///     Collect the blocks not yet assigned to BBT pages.
-        ///     Get the last BBT page.
-        /// </remarks>
-        internal void HandleNewBlocksWithoutPages()
+        private IBlockReference AllocatePageReference()
         {
-            var blockIdsNotHavingPage = this._nodeDatabase.Blocks.Keys.Except(this._blockBbtPageMap.Keys).ToArray();
-
-            if (blockIdsNotHavingPage.Length == 0)
-            {
-                return;
-            }
-
-            var lastBBTPage = this._blockBbtPageMap.Values.Last();
-
-            this.AddEntriesToExistingBBTPage(lastBBTPage, blockIdsNotHavingPage);
-
-            //TODO Add New BBTPages
+            var reference = this._nodeDatabase.CreateAndAllocatePage();
+            this._allocatedPagePositions.Add(reference.Position);
+            return reference;
         }
 
-        private long[] AddEntriesToExistingBBTPage(IBbtPage page, long[] blockIds)
-        {
-            var addedBlockIds = new List<long>();
-            foreach (var blockId in blockIds)
-            {
-                var blockEntry = this._nodeDatabase.Blocks[blockId];
-
-                page.BbtEntries.Add(blockId, blockEntry);
-                addedBlockIds.Add(blockId);
-                blockEntry.ReferenceCount++;
-                if (page.MaximumNumberOfEntries == page.NumberOfEntries)
-                {
-                    break;
-                }
-
-            }
-
-            page.NumberOfEntries = page.BbtEntries.Count;
-
-            this._changedBbtPages.AddIfNotContains(page.PageTrailer.BlockIdValue, page);
-            this.ChangedPages.AddIfNotContains(page);
-
-            return blockIds.Except(addedBlockIds).ToArray();
-        }
-
-        /// <summary>
-        ///     Collects and change the upper level page of a changed NBT page.
-        /// </summary>
-        /// <remarks>
-        ///     Get the intermediate page holding entries for the NBT page.
-        ///     Find the old entry for the NBT page. Replace with the new entry.
-        ///     Free the allocation of the old NBT page.
-        ///     Update the BID to NBT page mapping.
-        /// </remarks>
-        /// <param name="nbtPage"></param>
-        private void BuildChangedUpperLevelBTPages(INBTPage nbtPage)
-        {
-            
-            long btKey = this.GetBtKey(nbtPage);
-
-
-            //Find the level 1 BT Page holding entries to the BBT Page
-            var intermediateLevel1NodeBtPage = this._nodePageBidsToIntermediatePageMap[nbtPage.PageTrailer.BlockIdValue];
-            var oldBtPageEntry = intermediateLevel1NodeBtPage.BtEntries[nbtPage.PageTrailer.BlockIdValue];
-            var newBtPageEntry = this.GetBtEntryWithAllocateAndAssignBlockReference(nbtPage, btKey);
-            intermediateLevel1NodeBtPage.BtEntries.Remove(oldBtPageEntry.BlockReference.BlockIdValue);
-            intermediateLevel1NodeBtPage.BtEntries.Add(newBtPageEntry.BlockReference.BlockIdValue, newBtPageEntry);
-            //Free BBTPage allocation
-            this._allocator.FreePage(oldBtPageEntry.BlockReference.Position);
-
-            //Update BBT Page BID to BBT Page map
-            this._bidToNbtPage.Remove(oldBtPageEntry.BlockReference.BlockIdValue);
-            this._bidToNbtPage.Add(newBtPageEntry.BlockReference.BlockIdValue, nbtPage);
-
-            this._nodePageBidsToIntermediatePageMap.Remove(oldBtPageEntry.BlockReference.BlockIdValue);
-            this._nodePageBidsToIntermediatePageMap.Add(newBtPageEntry.BlockReference.BlockIdValue,
-                intermediateLevel1NodeBtPage);
-
-            this.SetPageCrc(intermediateLevel1NodeBtPage);
-
-            this._changedIntermediateBtPages.EnqueueIfNotContains(intermediateLevel1NodeBtPage);
-
-            
-            this.ChangedPages.AddIfNotContains(intermediateLevel1NodeBtPage);
-        }
-
-        /// <summary>
-        /// 
-        /// </summary>
-        /// <param name="bbtPage"></param>
-        /// <remarks>
-        ///     Calculate the new BTKey.
-        ///     Assign new BID to the BBTPage and allocate to a new location.
-        ///     Remove the old allocation of the BBTPage.
-        /// </remarks>
-        private void BuildUpperLevelBTPages(IBbtPage bbtPage)
-        {
-            //long btKey = bbtPage.BbtEntries.Values.Select(x => x.BlockReference.BlockIdValue).Min();
-            long btKey = this.GetBtKey(bbtPage);
-            
-
-            //Find the level 1 BT Page holding entries to the BBT Page
-            var intermediateLevel1BlockBtPage = this._blockPageBidsToIntermediatePageMap[bbtPage.PageTrailer.BlockIdValue];
-            var oldBbtPageEntry = intermediateLevel1BlockBtPage.BtEntries[bbtPage.PageTrailer.BlockIdValue];
-            var newBbtPageEntry = this.GetBtEntryWithAllocateAndAssignBlockReference(bbtPage, btKey);
-            intermediateLevel1BlockBtPage.BtEntries.Remove(oldBbtPageEntry.BlockReference.BlockIdValue);
-            intermediateLevel1BlockBtPage.BtEntries.Add(newBbtPageEntry.BlockReference.BlockIdValue, newBbtPageEntry);
-            //Free BBTPage allocation
-            this._allocator.FreePage(oldBbtPageEntry.BlockReference.Position);
-            
-            //Update BBT Page BID to BBT Page map
-            this._bidToBBtPage.Remove(oldBbtPageEntry.BlockReference.BlockIdValue);
-            this._bidToBBtPage.Add(newBbtPageEntry.BlockReference.BlockIdValue, bbtPage);
-
-            this._blockPageBidsToIntermediatePageMap.Remove(oldBbtPageEntry.BlockReference.BlockIdValue);
-            this._blockPageBidsToIntermediatePageMap.Add(newBbtPageEntry.BlockReference.BlockIdValue,
-                intermediateLevel1BlockBtPage);
-
-            this._changedIntermediateBtPages.EnqueueIfNotContains(intermediateLevel1BlockBtPage);
-
-            this.ChangedPages.AddIfNotContains(intermediateLevel1BlockBtPage);
-        }
-
-        /// <summary>
-        ///     
-        /// </summary>
-        /// <param name="btPage"></param>
-        /// <remarks>
-        ///     Checks if the specified intermediate BTPage has a parent page (if its BID exists within the entries of another intermediate page).
-        ///     If not, nothing is done.
-        ///     Get the the parent page, and the BTEntry referencing the specified page.
-        ///     Free the existing allocation of the specified page.
-        ///     Allocate and set new BID and IB on the sp 
-        /// </remarks>
-        private void BuildUpperLevelBlockBTPages(IIntermediateBTPage btPage)
-        {
-            if (!this._blockPageBidsToIntermediatePageMap.ContainsKey(btPage.PageTrailer.BlockIdValue))
-            {
-                //This is the Root page
-                if (btPage.PageTrailer.PageType == PageType.ptypeNBT)
-                {
-                    this._allocator.FreePage(this.RootNbtBlockReference.Position);
-                    this.RootNbtBlockReference = this.AllocateAndAssignBlockReference(btPage);
-                }
-
-                if (btPage.PageTrailer.PageType == PageType.ptypeBBT)
-                {
-                    this._allocator.FreePage(this.RootBbtBlockReference.Position);
-                    this.RootBbtBlockReference = this.AllocateAndAssignBlockReference(btPage);
-                }
-                
-                return;
-            }
-            var parentIntermediatePage = this._blockPageBidsToIntermediatePageMap[btPage.PageTrailer.BlockIdValue];
-            var btEntry = parentIntermediatePage.BtEntries[btPage.PageTrailer.BlockIdValue];
-
-            parentIntermediatePage.BtEntries.Remove(btPage.PageTrailer.BlockIdValue);
-            this._allocator.FreePage(btEntry.BlockReference.Position);
-            long btKey = this.GetBtKey(btPage);
-            var newBbtPageEntry = this.GetBtEntryWithAllocateAndAssignBlockReference(btPage, btKey);
-
-
-            parentIntermediatePage.BtEntries.Add(newBbtPageEntry.BlockReference.BlockIdValue, newBbtPageEntry);
-            
-            this._changedIntermediateBtPages.EnqueueIfNotContains(parentIntermediatePage);
-        }
         /// <summary>
         /// 
         /// </summary>
@@ -410,7 +283,7 @@ namespace DRIT.Mail.Pst.NDBLayer
             else
             {
                 var intermediatePages = new List<Pair<IBlockReference, IIntermediateBTPage>>();
-                foreach (var nbtPageBatch in this.BuildNbtPages().GroupEveryShrinkLast(this._nodeDatabase.NdbConfiguration.MaximumNumberOfNbtEntries))
+                foreach (var nbtPageBatch in this.BuildNbtPages().GroupEveryShrinkLast(this._nodeDatabase.NdbConfiguration.MaximumNumberOfBtEntries))
                 {
                     var intermediatePage = this.BuildIntermediateLevelOneNodeBtPage(nbtPageBatch);
                     intermediatePages.Add(intermediatePage);
@@ -456,7 +329,7 @@ namespace DRIT.Mail.Pst.NDBLayer
             else
             {
                 var intermediatePages = new List<Pair<IBlockReference, IIntermediateBTPage>>();
-                foreach (var bbtPageBatch in this.BuildBbtPages().GroupEveryShrinkLast(this._nodeDatabase.NdbConfiguration.MaximumNumberOfBbtEntries))
+                foreach (var bbtPageBatch in this.BuildBbtPages().GroupEveryShrinkLast(this._nodeDatabase.NdbConfiguration.MaximumNumberOfBtEntries))
                 {
                     var intermediatePage = this.BuildIntermediateLevelOneBlockBtPage(bbtPageBatch);
                     intermediatePages.Add(intermediatePage);
@@ -515,7 +388,7 @@ namespace DRIT.Mail.Pst.NDBLayer
                 this.ChangedPages.AddIfNotContains(nbtPage);
             }
 
-            IBlockReference blockReference = this._nodeDatabase.CreateAndAllocatePage();
+            IBlockReference blockReference = this.AllocatePageReference();
 
             this.SetPageEntriesTrailer(btPage, btEntryList, blockReference, 1, PageType.ptypeNBT);
 
@@ -545,7 +418,7 @@ namespace DRIT.Mail.Pst.NDBLayer
         /// <returns></returns>
         private IBtEntry GetBtEntryWithAllocateAndAssignBlockReference(IBTPage page,long btKey)
         {
-            var pageReference = this._nodeDatabase.CreateAndAllocatePage();
+            var pageReference = this.AllocatePageReference();
             var btEntry = this._nodeDatabase.CreateBtEntry();
             btEntry.Key = btKey;
             btEntry.BlockReference.From(pageReference);
@@ -557,7 +430,7 @@ namespace DRIT.Mail.Pst.NDBLayer
 
         private IBlockReference AllocateAndAssignBlockReference(IBTPage page)
         {
-            var pageReference = this._nodeDatabase.CreateAndAllocatePage();
+            var pageReference = this.AllocatePageReference();
             page.PageTrailer.BlockIdValue = pageReference.BlockIdValue;
             page.PageTrailer.Signature = BlockSignature.ComputeSignature(page.PageTrailer.BlockIdValue, pageReference.Position);
             return pageReference;
@@ -587,7 +460,7 @@ namespace DRIT.Mail.Pst.NDBLayer
                 this.ChangedPages.AddIfNotContains(bbtPage);
             }
 
-            IBlockReference blockReference = this._nodeDatabase.CreateAndAllocatePage();
+            IBlockReference blockReference = this.AllocatePageReference();
 
             this.SetPageEntriesTrailer(btPage, btEntryList, blockReference, 1, PageType.ptypeBBT);
 
@@ -650,9 +523,14 @@ namespace DRIT.Mail.Pst.NDBLayer
         {
             byte cEntMax = Convert.ToByte(this._nodeDatabase.NdbConfiguration.MaximumNumberOfBbtEntries);
 
-            this._nodeDatabase.SetBBtEntryReferenceCounts(this._nodeDatabase.Blocks.Values);
+            if (!this._referenceCountsAreFinal && !this.KeepStoredReferenceCounts)
+            {
+                this._nodeDatabase.SetBBtEntryReferenceCounts(this._nodeDatabase.Blocks.Values);
+            }
 
-            foreach (var bbtPageEntries in this._nodeDatabase.Blocks.Values.GroupEveryShrinkLastAsArrays(cEntMax))
+            // The keys of a B-tree page are in ascending order.
+            var blockEntries = this._nodeDatabase.Blocks.Values.OrderBy(x => x.BlockReference.BlockIdValue);
+            foreach (var bbtPageEntries in blockEntries.GroupEveryShrinkLastAsArrays(cEntMax))
             {
 
                 var page = this.BuildBbtPage(bbtPageEntries);
@@ -728,7 +606,7 @@ namespace DRIT.Mail.Pst.NDBLayer
                     btEntryList.Add(btEntry);
                 }
 
-                IBlockReference blockReference = this._nodeDatabase.CreateAndAllocatePage();
+                IBlockReference blockReference = this.AllocatePageReference();
 
                 this.SetPageEntriesTrailer(btPage, btEntryList, blockReference, level, pageType);
 
@@ -749,55 +627,59 @@ namespace DRIT.Mail.Pst.NDBLayer
             return CalculateRequiredBTPageLevelsForBlocks(this._nodeDatabase.Blocks.Count, this._nodeDatabase.NdbConfiguration);
         }
 
+        /// <summary>
+        ///     Gets the level of the root page for a tree with the specified number of nodes; 0 when a single level 1
+        ///     page is the root.
+        /// </summary>
         internal static int CalculateRequiredBTPageLevelsForNodes(int nodeCount, NdbConfiguration ndbConfiguration)
         {
-            int numberOfNBTPages = (nodeCount * ndbConfiguration.NbtEntrySize) / ndbConfiguration.BTPageDataSize;
-            return CalculateRequiredBTPageLevels(numberOfNBTPages, ndbConfiguration);
-        }
-
-        internal static int CalculateRequiredBTPageLevelsForBlocks(int blockCount, NdbConfiguration ndbConfiguration)
-        {
-            int numberOfBBTPages = (blockCount * ndbConfiguration.NbtEntrySize) / ndbConfiguration.BTPageDataSize;
-            return CalculateRequiredBTPageLevels(numberOfBBTPages, ndbConfiguration);
+            return CalculateRequiredBTPageLevels(
+                CeilingDivide(nodeCount, ndbConfiguration.MaximumNumberOfNbtEntries),
+                ndbConfiguration);
         }
 
         /// <summary>
-        /// 
+        ///     Gets the level of the root page for a tree with the specified number of blocks; 0 when a single level 1
+        ///     page is the root.
         /// </summary>
-        /// <param name="numberOfLeafPages"></param>
-        /// <param name="ndbConfiguration"></param>
-        /// <returns></returns>
+        internal static int CalculateRequiredBTPageLevelsForBlocks(int blockCount, NdbConfiguration ndbConfiguration)
+        {
+            return CalculateRequiredBTPageLevels(
+                CeilingDivide(blockCount, ndbConfiguration.MaximumNumberOfBbtEntries),
+                ndbConfiguration);
+        }
+
+        /// <summary>
+        ///     Gets the level of the root page above the specified number of leaf pages.
+        /// </summary>
+        /// <remarks>
+        ///     The pages above the leaves are built by grouping the pages of the level below
+        ///     <see cref="NdbConfiguration.MaximumNumberOfBtEntries"/> at a time, until a single page remains. Level 1
+        ///     is the level directly above the leaves. A tree whose leaves fit into one level 1 page has that page as
+        ///     its root, which this method reports as 0.
+        /// </remarks>
         private static int CalculateRequiredBTPageLevels(int numberOfLeafPages, NdbConfiguration ndbConfiguration)
         {
-            int numberOfBTPages = (numberOfLeafPages * ndbConfiguration.BTEntrySize) / ndbConfiguration.BTPageDataSize;
-
-            //TODO General solution
-            if (numberOfBTPages == 0)
+            int maximumEntries = ndbConfiguration.MaximumNumberOfBtEntries;
+            if (numberOfLeafPages <= maximumEntries)
             {
                 return 0;
             }
 
-            if (numberOfBTPages < ndbConfiguration.MaximumNumberOfBtEntries)
+            int pages = CeilingDivide(numberOfLeafPages, maximumEntries);
+            int level = 1;
+            while (pages > 1)
             {
-                return 2;
+                pages = CeilingDivide(pages, maximumEntries);
+                level++;
             }
 
-            if (numberOfBTPages < Math.Pow(ndbConfiguration.MaximumNumberOfBtEntries, 2))
-            {
-                return 3;
-            }
+            return level;
+        }
 
-            if (numberOfBTPages < Math.Pow(ndbConfiguration.MaximumNumberOfBtEntries, 3))
-            {
-                return 4;
-            }
-
-            if (numberOfBTPages < Math.Pow(ndbConfiguration.MaximumNumberOfBtEntries, 4))
-            {
-                return 5;
-            }
-
-            return 6;
+        private static int CeilingDivide(int dividend, int divisor)
+        {
+            return (dividend + divisor - 1) / divisor;
         }
 
         /// <summary>
@@ -815,7 +697,6 @@ namespace DRIT.Mail.Pst.NDBLayer
         /// </summary>
         /// <param name="page"></param>
         /// <param name="parentBTPage"></param>
-        /// <param name="isRootPage"></param>
         /// <remarks>
         ///     In ANSI PST the root page is not an IIntermediateBTPage.
         /// </remarks>
@@ -830,13 +711,12 @@ namespace DRIT.Mail.Pst.NDBLayer
         }
 
         /// <summary>
-        ///     
+        ///     Adds the node entries from a B-tree page to the node database.
         /// </summary>
-        /// <param name="entries"></param>
+        /// <param name="nbtPage">The NBT page whose entries are added.</param>
         /// <remarks>
-        ///     The _parentBTEntry is not set in a unit test scenario.
+        ///     The parent B-tree entry is not set in unit-test scenarios.
         /// </remarks>
-        //protected void AddNodes(INbtEntry[] entries)
         protected void AddNodes(INBTPage nbtPage)
         {
             int entryIndex = 1;
@@ -860,113 +740,27 @@ namespace DRIT.Mail.Pst.NDBLayer
         }
 
         /// <summary>
-        /// 
+        ///     Adds the block entries from a B-tree page to the block index.
         /// </summary>
-        /// <param name="entries"></param>
+        /// <param name="bbtPage">The BBT page whose entries are added.</param>
         /// <remarks>
-        ///     The _parentBTEntry is not set in a unit test scenario.
+        ///     The parent B-tree entry is not set in unit-test scenarios.
         /// </remarks>
-        //protected void AddBlocks(IBBTEntry[] entries)
         protected void AddBlocks(IBbtPage bbtPage)
         {
             foreach (var entry in bbtPage.BbtEntries.Values)
             {
                 this._nodeDatabase.Blocks.Add(entry.BlockReference.BlockIdValue, entry);
                 this._blockBbtPageMap.Add(entry.BlockReference.BlockIdValue, bbtPage);
-                //TODO It should not be necessary to fill it up here
+                // The internal block (X, XX, SL, SI) is parsed when the lists of them are first needed, not here: a damaged
+                // one must not fail the whole file.
                 if (entry.BlockReference.IsInternal)
                 {
-                    var internalBlockType = this._nodeDatabase.GetInternalBlockType(entry);
-
-                    if (internalBlockType.btype == 1)
-                    {
-                        if (internalBlockType.cLevel == 1)
-                        {
-                            this._nodeDatabase.LargeBlocks.XBlocks.Add(entry.BlockReference.BlockIdValue, this._nodeDatabase.GetXBlock(entry.BlockReference.BlockIdValue));
-                        }
-                        if (internalBlockType.cLevel == 2)
-                        {
-                            this._nodeDatabase.LargeBlocks.XxBlocks.Add(entry.BlockReference.BlockIdValue, this._nodeDatabase.GetXXBlock(entry.BlockReference.BlockIdValue));
-                        }
-                    }
-
-                    if (internalBlockType.btype == 2)
-                    {
-                        if (internalBlockType.cLevel == 0)
-                        {
-                            this._nodeDatabase.SubNodeBlocks.SlBlocks.Add(entry.BlockReference.BlockIdValue, this._nodeDatabase.GetSLBlock(entry.BlockReference.BlockIdValue));
-                        }
-
-                        if (internalBlockType.cLevel == 1)
-                        {
-                            this._nodeDatabase.SubNodeBlocks.SiBlocks.Add(entry.BlockReference.BlockIdValue, this._nodeDatabase.GetSIBlock(entry.BlockReference.BlockIdValue));
-                        }
-                    }
+                    this._nodeDatabase.RegisterInternalBlockForLoading(entry);
                 }
             }
         }
 
-        /// <summary>
-        ///     
-        /// </summary>
-        /// <param name="entry"></param>
-        public void ChangeNode(INbtEntry entry)
-        {
-            if (!this._nodeNbtPageMap.ContainsKey(entry.Nid))
-            {
-                return;
-            }
-            var nbtPage = this._nodeNbtPageMap[entry.Nid];
-            if (!this._changedNbtPages.ContainsKey(nbtPage.PageTrailer.BlockIdValue))
-            {
-                this._changedNbtPages.Add(nbtPage.PageTrailer.BlockIdValue, nbtPage);
-            }
-
-            this.ChangedPages.AddIfNotContains(nbtPage);
-        }
-
-        public void RemoveBlock(IBBTEntry oldBbtEntry)
-        {
-            if (!_blockBbtPageMap.ContainsKey(oldBbtEntry.BlockReference.BlockIdValue))
-            {
-                return;
-            }
-            var bbtPage = this._blockBbtPageMap[oldBbtEntry.BlockReference.BlockIdValue];
-
-            bbtPage.BbtEntries.Remove(oldBbtEntry.BlockReference.BlockIdValue);
-            bbtPage.NumberOfEntries = bbtPage.BbtEntries.Count;
-            this._changedBbtPages.AddIfNotContains(bbtPage.PageTrailer.BlockIdValue, bbtPage);
-            this.SetPageCrc(bbtPage);
-            this.ChangedPages.AddIfNotContains(bbtPage);
-        }
-
-        /// <summary>
-        ///     Removes node with the specified entry from its NBT page.
-        /// </summary>
-        /// <param name="entry"></param>
-        public void RemoveNode(INbtEntry entry)
-        {
-            if (!this._nodeNbtPageMap.ContainsKey(entry.Nid))
-            {
-                return;
-            }
-            var nbtPage = this._nodeNbtPageMap[entry.Nid];
-            nbtPage.NbtEntries.Remove(entry.Nid);
-            nbtPage.NumberOfEntries = nbtPage.NbtEntries.Count;
-            this._changedNbtPages.Add(nbtPage.PageTrailer.BlockIdValue, nbtPage);
-            
-            this.ChangedPages.AddIfNotContains(nbtPage);
-        }
-
-        /// <summary>
-        ///     
-        /// </summary>
-        /// <remarks>
-        ///     Remove BBTEntry from BBTPage. Set Changed to True.
-        ///     Remove the page BID and IB.
-        ///     Check intermediate page entries.
-        /// </remarks>
-        //public void ReplaceBlock(IBBTEntry oldBbtEntry, IBBTEntry newBbtEntry)
         //{
         //    if (!this._blockBbtPageMap.ContainsKey(oldBbtEntry.BlockReference.BlockIdValue))
         //    {
@@ -988,6 +782,7 @@ namespace DRIT.Mail.Pst.NDBLayer
         /// 
         /// </summary>
         /// <param name="position">Absolute file position in the stream.</param>
+        /// <param name="parentBtPage">The parent bt page used by the operation.</param>
         /// <remarks>
         ///     The page type to be created is determined by the cLevel and pageTrailer.ptype.
         /// </remarks>

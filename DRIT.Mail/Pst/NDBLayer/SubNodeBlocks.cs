@@ -35,36 +35,5 @@ namespace DRIT.Mail.Pst.NDBLayer
         {
             get { return _slEntryReferencesByBlockId; }
         }
-
-        internal void FillEntryReferencesByBlockId()
-        {
-            if (this._slEntryReferencesByBlockId.Count > 0)
-            {
-                return;
-            }
-            foreach (var slBlock in this._slBlocks.Values)
-            {
-                foreach (var slEntry in slBlock.Entries)
-                {
-                    this._slEntryReferencesByBlockId.Add(slEntry.BlockIdValue,slEntry);
-                }
-            }
-            //TODO SiBlocks
-        }
-
-        internal bool HasNodeReferences(long blockIdValue)
-        {
-            if (this.SlBlocks.ContainsKey(blockIdValue))
-            {
-                return true;
-            }
-
-            if (this.SlEntryReferencesByBlockId.ContainsKey(blockIdValue))
-            {
-                return true;
-            }
-
-            return false;
-        }
     }
 }

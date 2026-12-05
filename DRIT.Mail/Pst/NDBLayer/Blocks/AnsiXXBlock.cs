@@ -3,6 +3,9 @@
     using System;
     using System.IO;
 
+    using DRIT.Mail.Pst.NDBLayer.DataStructures;
+    using DRIT.Mail.Pst.Validation;
+
     /// <summary>     
     ///     The XXBLOCK further expands the data that is associated with a node by using an array of BIDs that 
     ///     reference XBLOCKs. A BLOCKTRAILER is present at the end of an XXBLOCK, and the end of the 
@@ -20,15 +23,32 @@
 
         public void Read(BinaryReader reader)
         {
+            this.Read(reader, new ValidationResults());
+        }
+
+        public void Read(BinaryReader reader, ValidationResults validationResults)
+        {
             this.btype = reader.ReadByte();
             this.cLevel = reader.ReadByte();
             this.cEnt = reader.ReadUInt16();
             this.lcbTotal = reader.ReadUInt32();
-            for (int i = 0; i < this.cEnt; i++)
+
+            if (validationResults == null)
             {
-                this.rgbid.Add(reader.ReadUInt32()); 
+                validationResults = new ValidationResults();
             }
-            
+
+            int entryCount = this.GetReadableEntryCount(reader, validationResults, "AnsiXXBlock");
+            for (int i = 0; i < entryCount; i++)
+            {
+                this.rgbid.Add(BlockIdNormalizer.ClearReservedBit(reader.ReadUInt32()));
+            }
+
+            if (entryCount < this.cEnt)
+            {
+                return;
+            }
+
             reader.BaseStream.Seek(this.GetPaddingSize(), SeekOrigin.Current);
             this.BlockTrailer.Read(reader);
         }

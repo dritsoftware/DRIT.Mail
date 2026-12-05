@@ -8,8 +8,8 @@
     /// </para>
     /// Classes which model a non-leaf of a BTree structure inherit from this.
     /// </summary>
-    /// <typeparam name="TKey"></typeparam>
-    /// <typeparam name="TValue"></typeparam>
+/// <typeparam name="TKey">The TKey type parameter.</typeparam>
+/// <typeparam name="TValue">The TValue type parameter.</typeparam>
     internal interface IBtreeNodeNonLeaf<TKey, TValue> : IBtreeNode<TKey, TValue> where TKey : IComparable<TKey>
     {
     }

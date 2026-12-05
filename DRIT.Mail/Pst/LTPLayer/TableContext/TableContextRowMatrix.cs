@@ -136,13 +136,18 @@ namespace DRIT.Mail.Pst.LTPLayer.TableContext
                         byte[] columnData = reader.ReadBytes(column.cbData);
                         tableRow.RowValues.Add(column.PropertyIdentifier, columnData);
 
-                        //We also read values stored on the heap.
+                        //We also read the values stored on the heap or in a subnode, because writing the table writes
+                        //every value again. An empty value (the reference is 0) stays as it is in the row.
                         if (!PropertyTypeDefinitions.Get(column.PropertyType).FitsInEightBytes)
                         {
                             HeapNodeID heapNodeId = BitConverter.ToUInt32(columnData, 0);
-                            if (HeapNodeID.IsHeapId(heapNodeId))
+                            if (heapNodeId != 0)
                             {
-                                tableRow.HeapOrSubnodeValues.Add(column.PropertyIdentifier, _tableContext.GetRowValue(tableRow, column.PropertyIdentifier));
+                                var value = _tableContext.GetRowValue(tableRow, column.PropertyIdentifier);
+                                if (value != null)
+                                {
+                                    tableRow.HeapOrSubnodeValues.Add(column.PropertyIdentifier, value);
+                                }
                             }
                         }
                     }

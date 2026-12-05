@@ -209,6 +209,7 @@ namespace DRIT.Mail.Rfc.Dkim
         ///     <paramref name="includeSignature"/> is false, the b= tag is emitted with
         ///     an empty value (used during signing and verification).
         /// </summary>
+        /// <param name="includeSignature">The include signature used by the operation.</param>
         public string ToString(bool includeSignature)
         {
             var sb = new StringBuilder();

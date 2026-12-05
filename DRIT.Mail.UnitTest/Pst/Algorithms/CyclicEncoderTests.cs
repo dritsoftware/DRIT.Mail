@@ -64,6 +64,40 @@ namespace DRIT.Mail.Pst.UnitTest.Algorithms
                 "Encode(0x00, key=1)[1] must reflect w=2 (w increments per byte).");
         }
 
+        private static byte[] Hex(string hex)
+        {
+            var bytes = new byte[hex.Length / 2];
+            for (int i = 0; i < bytes.Length; i++)
+            {
+                bytes[i] = System.Convert.ToByte(hex.Substring(i * 2, 2), 16);
+            }
+
+            return bytes;
+        }
+
+        /// <summary>
+        ///     Vectors taken from a file this library wrote with the cyclic encoding, whose attachment (the bytes i % 251) libpff
+        ///     decoded to the right content: two data blocks of the chain, with the ids 0x44 and 0x48 as keys, and the first
+        ///     32 bytes of each as they are stored in the file.
+        /// </summary>
+        [DataTestMethod]
+        [DataRow(0x44u, "8bcdf8d7ad9168c0432c2fa9cd368672e2caa3dd18bd1256b1c6f92ac489289a", 0)]
+        [DataRow(0x48u, "1805747fbebc59f3f72d58c8876b0bf402e8d5bd5d475c310d7fbe695ee1d107", 8176)]
+        public void Decode_BytesAsStoredInAFileThatLibpffReadsCorrectly_GiveTheContent(uint key, string stored, int firstIndex)
+        {
+            var data = Hex(stored);
+
+            CyclicEncoder.Decode(data, key);
+
+            var expected = new byte[32];
+            for (int i = 0; i < expected.Length; i++)
+            {
+                expected[i] = (byte)((firstIndex + i) % 251);
+            }
+
+            CollectionAssert.AreEqual(expected, data);
+        }
+
         [TestMethod]
         public void Decode_IsExactInverse_Key0()
         {

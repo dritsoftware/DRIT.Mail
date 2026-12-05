@@ -115,16 +115,33 @@ namespace DRIT.Mail.Pst.LTPLayer.BTreeOnHeap
         }
 
         /// <summary>
-        ///     
+        ///     Gets the number of entries that fit into one leaf heap allocation.
         /// </summary>
-        /// <returns></returns>
+        private int LeafEntriesPerAllocation
+        {
+            get { return Math.Max(1, _heapOnNode.HeapOnNodeConfiguration.MaximumAllocationSize / EntrySize); }
+        }
+
+        /// <summary>
+        ///     Gets the number of index records (key and HeapID) that fit into one index heap allocation.
+        /// </summary>
+        private int IndexEntriesPerAllocation
+        {
+            get { return Math.Max(2, _heapOnNode.HeapOnNodeConfiguration.MaximumAllocationSize / (BTHHeader.cbKey + 4)); }
+        }
+
+        /// <summary>
+        ///     Gets the number of leaf heap allocations needed for the entries: the entries divided into allocations of
+        ///     <see cref="LeafEntriesPerAllocation"/>, with the last one possibly smaller. 0 when there is no entry.
+        /// </summary>
         internal int GetNumberOfLeafHeapAllocationsRequired()
         {
             if (DataEntries.Count == 0)
             {
                 return 0;
             }
-            return GetEntriesSize() / _heapOnNode.HeapOnNodeConfiguration.MaximumAllocationSize + 1;
+
+            return (DataEntries.Count + LeafEntriesPerAllocation - 1) / LeafEntriesPerAllocation;
         }
 
         public void Read()
@@ -227,30 +244,29 @@ namespace DRIT.Mail.Pst.LTPLayer.BTreeOnHeap
 
         internal void WriteToHeapOnNode()
         {
-            int numberOfLeafHeapAllocationsRequired = GetNumberOfLeafHeapAllocationsRequired();
+            int leafCount = GetNumberOfLeafHeapAllocationsRequired();
+            int indexEntriesPerAllocation = IndexEntriesPerAllocation;
 
-            
-            int maximumNumberOfEntriesInLeafPerHeapAllocation = _heapOnNode.HeapOnNodeConfiguration.MaximumAllocationSize /
-                                                                EntrySize;
+            // The number of allocations on each index level above the leaves, from the level just above the leaves
+            // up to the root, which is the level with a single allocation.
+            var allocationsOnIndexLevel = new List<int>();
+            for (int count = leafCount; count > 1;)
+            {
+                count = (count + indexEntriesPerAllocation - 1) / indexEntriesPerAllocation;
+                allocationsOnIndexLevel.Add(count);
+            }
 
-            int maximumNumberOfEntriesInIndexPerHeapAllocation = _heapOnNode.HeapOnNodeConfiguration.MaximumAllocationSize /
-                                                                 (BTHHeader.cbKey + 4);
+            BTHHeader.bIdxLevels = (byte)allocationsOnIndexLevel.Count;
 
             int rootSize;
-
-            if (numberOfLeafHeapAllocationsRequired == 1)
+            if (leafCount <= 1)
             {
                 rootSize = DataEntries.Count * BTHHeader.EntrySize;
             }
             else
             {
-                rootSize = numberOfLeafHeapAllocationsRequired * (BTHHeader.cbKey + 4);
-                BTHHeader.bIdxLevels = 1;
-            }
-
-            if (numberOfLeafHeapAllocationsRequired > maximumNumberOfEntriesInIndexPerHeapAllocation)
-            {
-                throw new NotSupportedException("BTree-on-Heap with multi levels is not supported.");
+                int recordsInRoot = allocationsOnIndexLevel.Count == 1 ? leafCount : allocationsOnIndexLevel[allocationsOnIndexLevel.Count - 2];
+                rootSize = recordsInRoot * (BTHHeader.cbKey + 4);
             }
 
             if (BTHHeader.hidRoot == 0)
@@ -260,49 +276,91 @@ namespace DRIT.Mail.Pst.LTPLayer.BTreeOnHeap
 
             HeapOnNode.WriteData(HeapOnNode.HeapIds[0], BTHHeader.ToBytes());
 
-            if (numberOfLeafHeapAllocationsRequired == 1)
+            if (leafCount == 1)
             {
-                var leafDataItemCollection = GetLeafDataItemCollections().FirstOrDefault();
-                if (leafDataItemCollection != null)
-                {
-                    HeapOnNode.WriteData(BTHHeader.hidRoot, leafDataItemCollection.Data);
-                }
-
+                var leafDataItemCollection = GetLeafDataItemCollections().First();
+                HeapOnNode.WriteData(BTHHeader.hidRoot, leafDataItemCollection.Data);
             }
-            else if(numberOfLeafHeapAllocationsRequired > 1)
+            else if (leafCount > 1)
             {
-                var indexCollection = new IndexBTHRecordCollection(this);
+                // Level 0: the leaves. Every level above holds the first key and the HeapID of each allocation below.
+                var records = new List<IndexBTHRecordEntry>();
                 foreach (var leafDataItemCollection in GetLeafDataItemCollections())
                 {
-                    var indexEntry = new IndexBTHRecordEntry();
-                    indexEntry.Key = leafDataItemCollection.DataEntries[0].Key;
-                    indexEntry.HID = HeapOnNode.WriteData(leafDataItemCollection.Data);
-                    indexCollection.Entries.Add(indexEntry);
+                    records.Add(new IndexBTHRecordEntry
+                    {
+                        Key = leafDataItemCollection.DataEntries[0].Key,
+                        HID = HeapOnNode.WriteData(leafDataItemCollection.Data)
+                    });
                 }
-                HeapOnNode.WriteData(BTHHeader.hidRoot, indexCollection.GetBytes());
+
+                for (int level = 1; level <= allocationsOnIndexLevel.Count; level++)
+                {
+                    bool isRoot = level == allocationsOnIndexLevel.Count;
+                    var upperRecords = new List<IndexBTHRecordEntry>();
+                    foreach (var group in records.GroupEveryShrinkLastAsArrays(indexEntriesPerAllocation))
+                    {
+                        var indexCollection = new IndexBTHRecordCollection(this);
+                        indexCollection.Entries.AddRange(group);
+                        var bytes = indexCollection.GetBytes();
+
+                        if (isRoot)
+                        {
+                            HeapOnNode.WriteData(BTHHeader.hidRoot, bytes);
+                        }
+                        else
+                        {
+                            upperRecords.Add(new IndexBTHRecordEntry { Key = group[0].Key, HID = HeapOnNode.WriteData(bytes) });
+                        }
+                    }
+
+                    records = upperRecords;
+                }
             }
         }
 
+        /// <summary>
+        ///     Divides the entries, ordered by key, into the leaf allocations. A tree without entries has no leaf.
+        /// </summary>
+        /// <remarks>
+        ///     A BTH is searched by binary search, so the entries are written in ascending key order. The keys are
+        ///     little-endian unsigned numbers, compared from the most significant (last) byte.
+        /// </remarks>
         internal IEnumerable<LeafBTHDataItemCollection> GetLeafDataItemCollections()
         {
-            int maximumNumberOfEntriesInLeafPerHeapAllocation = _heapOnNode.HeapOnNodeConfiguration.MaximumAllocationSize/
-                                                                EntrySize;
+            int entriesPerLeaf = LeafEntriesPerAllocation;
 
-            var collection = new LeafBTHDataItemCollection(this);
-            foreach (var leafDataItem in DataEntries.Values)
+            var ordered = DataEntries.Values.OrderBy(x => x.Key, new LittleEndianKeyComparer());
+
+            foreach (var leafDataItems in ordered.GroupEveryShrinkLastAsArrays(entriesPerLeaf))
             {
-                collection.DataEntries.Add(leafDataItem);
-                if (collection.DataEntries.Count == maximumNumberOfEntriesInLeafPerHeapAllocation)
-                {
-                    collection.WriteToData();
-                    yield return collection;
-                    collection = new LeafBTHDataItemCollection(this);
-                }
+                var collection = new LeafBTHDataItemCollection(this);
+                collection.DataEntries.AddRange(leafDataItems);
+                collection.WriteToData();
+                yield return collection;
             }
-            collection.WriteToData();
-            yield return collection;
         }
 
+        private sealed class LittleEndianKeyComparer : IComparer<byte[]>
+        {
+            public int Compare(byte[] x, byte[] y)
+            {
+                if (x.Length != y.Length)
+                {
+                    return x.Length.CompareTo(y.Length);
+                }
+
+                for (int i = x.Length - 1; i >= 0; i--)
+                {
+                    if (x[i] != y[i])
+                    {
+                        return x[i].CompareTo(y[i]);
+                    }
+                }
+
+                return 0;
+            }
+        }
 
         //internal void AllocateHeaderAndRoot()
         //{

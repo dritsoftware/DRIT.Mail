@@ -7,14 +7,10 @@ using System.Threading.Tasks;
 namespace DRIT.Mail.Pst.Shared
 {
     /// <summary>
-    /// Pair
+    /// Stores a pair of related values.
     /// </summary>
-    /// <typeparam name="TLeft">
-    /// The type of the left.
-    /// </typeparam>
-    /// <typeparam name="TRight">
-    /// The type of the right.
-    /// </typeparam>
+    /// <typeparam name="TLeft">The type of the first value.</typeparam>
+    /// <typeparam name="TRight">The type of the second value.</typeparam>
     internal class Pair<TLeft, TRight> : IEquatable<Pair<TLeft, TRight>>
     {
         #region Fields
@@ -54,6 +50,8 @@ namespace DRIT.Mail.Pst.Shared
         /// <summary>
         ///     Implements the operator ==.
         /// </summary>
+        /// <param name="one">Specifies the one value.</param>
+        /// <param name="other">Specifies the other value.</param>
         /// <returns>The result of the operator.</returns>
         public static bool operator ==(Pair<TLeft, TRight> one, Pair<TLeft, TRight> other)
         {
@@ -63,6 +61,8 @@ namespace DRIT.Mail.Pst.Shared
         /// <summary>
         ///     Implements the operator !=.
         /// </summary>
+        /// <param name="one">Specifies the one value.</param>
+        /// <param name="other">Specifies the other value.</param>
         /// <returns>The result of the operator.</returns>
         public static bool operator !=(Pair<TLeft, TRight> one, Pair<TLeft, TRight> other)
         {

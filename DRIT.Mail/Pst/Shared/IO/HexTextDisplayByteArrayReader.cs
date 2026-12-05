@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace DRIT.Mail.Pst.Shared.IO
 {
     /// <summary>
-    /// Represents the HexTextDisplayByteArrayReader class.
+    /// Provides hex text display byte array reader functionality.
     /// </summary>
     internal class HexTextDisplayByteArrayReader
     {
@@ -14,18 +14,19 @@ namespace DRIT.Mail.Pst.Shared.IO
         /// <summary>
         /// Initializes a new instance of the <see cref="HexTextDisplayByteArrayReader"/> class.
         /// </summary>
+        /// <param name="lines">Specifies the lines value.</param>
         public HexTextDisplayByteArrayReader(List<string> lines)
         {
             _lines = lines;
         }
 
         /// <summary>
-        /// Gets or sets the PositionInfoLength.
+        /// Gets or sets the position info length value.
         /// </summary>
         public int PositionInfoLength { get; set; }
 
         /// <summary>
-        /// The ReadBytes method.
+        /// Reads the bytes.
         /// </summary>
         public byte[] ReadBytes()
         {

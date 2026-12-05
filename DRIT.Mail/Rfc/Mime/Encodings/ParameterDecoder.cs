@@ -16,6 +16,7 @@ namespace DRIT.Mail.Rfc.Mime.Encodings
         ///     Returns a dictionary of decoded parameter names (without continuation suffixes)
         ///     to their decoded string values.
         /// </summary>
+        /// <param name="parameters">Specifies the parameters value.</param>
         public static Dictionary<string, string> Decode(IEnumerable<MimeHeaderParameter> parameters)
         {
             if (parameters == null)
@@ -24,7 +25,7 @@ namespace DRIT.Mail.Rfc.Mime.Encodings
             }
 
             var singleValues = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            var continuedSections = new Dictionary<string, SortedList<int, string>>(StringComparer.OrdinalIgnoreCase);
+            var continuedSections = new Dictionary<string, SortedList<int, (bool encoded, string value)>>(StringComparer.OrdinalIgnoreCase);
             var continuedCharsets = new Dictionary<string, (string charset, string? language)>(StringComparer.OrdinalIgnoreCase);
 
             foreach (var p in parameters)
@@ -54,24 +55,35 @@ namespace DRIT.Mail.Rfc.Mime.Encodings
                     // name*N=value (continuation)
                     if (!continuedSections.TryGetValue(baseName, out var list))
                     {
-                        list = new SortedList<int, string>();
+                        list = new SortedList<int, (bool encoded, string value)>();
                         continuedSections[baseName] = list;
                     }
 
-                    list[section] = value;
+                    list[section] = (false, value);
                 }
                 else if (suffix.EndsWith("*", StringComparison.Ordinal) && int.TryParse(suffix.Substring(0, suffix.Length - 1), out int sectionNum))
                 {
                     // name*N*=charset'lang'value (first continuation segment with charset)
-                    var (charset, language, decoded) = ParseExtendedValue(value);
+                    // Only the first segment has the charset and language (RFC 2231 §4.1); the others are
+                    // percent-encoded octets that go together with it, so they are decoded at the end.
+                    string encodedValue = value;
+                    int firstQuote = value.IndexOf('\'');
+                    int secondQuote = firstQuote < 0 ? -1 : value.IndexOf('\'', firstQuote + 1);
+                    if (secondQuote >= 0)
+                    {
+                        string charset = value.Substring(0, firstQuote);
+                        string? language = secondQuote > firstQuote + 1 ? value.Substring(firstQuote + 1, secondQuote - firstQuote - 1) : null;
+                        continuedCharsets[baseName] = (charset, language);
+                        encodedValue = value.Substring(secondQuote + 1);
+                    }
+
                     if (!continuedSections.TryGetValue(baseName, out var list))
                     {
-                        list = new SortedList<int, string>();
+                        list = new SortedList<int, (bool encoded, string value)>();
                         continuedSections[baseName] = list;
                     }
 
-                    list[sectionNum] = decoded;
-                    continuedCharsets[baseName] = (charset, language);
+                    list[sectionNum] = (true, encodedValue);
                 }
                 else
                 {
@@ -81,13 +93,41 @@ namespace DRIT.Mail.Rfc.Mime.Encodings
 
             foreach (var kvp in continuedSections)
             {
-                var sb = new StringBuilder();
+                bool anyEncoded = false;
                 foreach (var section in kvp.Value)
                 {
-                    sb.Append(section.Value);
+                    anyEncoded |= section.Value.encoded;
                 }
 
-                singleValues[kvp.Key] = sb.ToString();
+                if (!anyEncoded)
+                {
+                    var plain = new StringBuilder();
+                    foreach (var section in kvp.Value)
+                    {
+                        plain.Append(section.Value.value);
+                    }
+
+                    singleValues[kvp.Key] = plain.ToString();
+                    continue;
+                }
+
+                // The octets of all segments are joined first, then decoded with the charset of the
+                // first segment: a character may be split between two segments.
+                var octets = new List<byte>();
+                foreach (var section in kvp.Value)
+                {
+                    if (section.Value.encoded)
+                    {
+                        octets.AddRange(PercentDecodeToBytes(section.Value.value));
+                    }
+                    else
+                    {
+                        octets.AddRange(Encoding.UTF8.GetBytes(section.Value.value));
+                    }
+                }
+
+                string charsetName = continuedCharsets.TryGetValue(kvp.Key, out var known) ? known.charset : string.Empty;
+                singleValues[kvp.Key] = DecodeOctets(octets.ToArray(), charsetName);
             }
 
             return singleValues;
@@ -117,6 +157,11 @@ namespace DRIT.Mail.Rfc.Mime.Encodings
 
         private static string PercentDecode(string text, string charset)
         {
+            return DecodeOctets(PercentDecodeToBytes(text).ToArray(), charset);
+        }
+
+        private static List<byte> PercentDecodeToBytes(string text)
+        {
             var bytes = new List<byte>(text.Length);
             for (int i = 0; i < text.Length; i++)
             {
@@ -131,17 +176,22 @@ namespace DRIT.Mail.Rfc.Mime.Encodings
                 }
             }
 
+            return bytes;
+        }
+
+        private static string DecodeOctets(byte[] octets, string charset)
+        {
             Encoding enc;
             try
             {
-                enc = string.IsNullOrEmpty(charset) ? Encoding.UTF8 : Encoding.GetEncoding(charset);
+                enc = string.IsNullOrEmpty(charset) ? Encoding.UTF8 : TextEncodings.Get(charset);
             }
             catch
             {
                 enc = Encoding.UTF8;
             }
 
-            return enc.GetString(bytes.ToArray());
+            return enc.GetString(octets);
         }
 
         private static int HexValue(char c)

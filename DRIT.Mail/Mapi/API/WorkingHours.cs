@@ -26,18 +26,19 @@
         /// <summary>
         /// Initializes a new instance of the <see cref="WorkingHours"/> class.
         /// </summary>
+        /// <param name="mapiItem">The mapi item used by the operation.</param>
         public WorkingHours(AbstractMapiItem mapiItem)
         {
             this._mapiItem = mapiItem;
         }
 
         /// <summary>
-        /// Gets or sets the Start.
+        /// Gets or sets the start value.
         /// </summary>
         public DateTime Start { get; set; }
 
         /// <summary>
-        /// Gets or sets the End.
+        /// Gets or sets the end value.
         /// </summary>
         public DateTime End { get; set; }
 
@@ -47,7 +48,7 @@
         //}
 
         /// <summary>
-        /// Gets or sets the Workdays.
+        /// Gets or sets the workdays value.
         /// </summary>
         public string Workdays { get; set; }
 

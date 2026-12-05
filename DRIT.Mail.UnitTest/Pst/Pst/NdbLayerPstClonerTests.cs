@@ -225,31 +225,54 @@ namespace DRIT.Mail.Pst.UnitTest.Pst
         }
 
         [TestMethod]
-        public void Clone_WithCloneBTPages_ShouldAttemptToCloneBTreePages()
+        public void Clone_WithCloneBTPagesButWithoutBlockIdsAndPositions_IsRefused()
         {
-            // Arrange
+            // The pages refer to the block ids and positions, so they cannot be cloned without them.
             var options = new PstCloneOptions { CloneBTPages = true };
-            var sourceNode = _sourceFile.NodeDatabase.AddNode(NidType.NID_TYPE_NORMAL_MESSAGE);
-            var testData = new byte[] { 0x01, 0x02, 0x03, 0x04 };
-            _sourceFile.NodeDatabase.SetNodeData(sourceNode, testData);
-
             var cloner = new NdbLayerPstCloner(_sourceFile, _destinationFile, options);
 
-            // Act & Assert
-            try
+            Assert.ThrowsException<ArgumentException>(() => cloner.Clone());
+        }
+
+        [TestMethod]
+        public void Clone_OfANodeWhoseBlockIsMissing_ReportsADamagedFile()
+        {
+            var sourceNode = _sourceFile.NodeDatabase.AddNode(NidType.NID_TYPE_NORMAL_MESSAGE);
+            sourceNode.NbtEntry.BlockIdValue = 0x7774;
+            var cloner = new NdbLayerPstCloner(_sourceFile, _destinationFile, new PstCloneOptions());
+
+            Assert.ThrowsException<DRIT.Mail.Pst.Validation.PstFormatException>(() => cloner.Clone());
+        }
+
+        [TestMethod]
+        public void Clone_OfANodeWithSeveralBlocks_KeepsTheBlocksSeparate()
+        {
+            // The blocks of a heap each have a page structure of their own: they must not be merged and cut again.
+            var sourceNode = _sourceFile.NodeDatabase.AddNode(NidType.NID_TYPE_NORMAL_MESSAGE);
+            var first = Enumerable.Range(0, 3000).Select(i => (byte)(i % 251)).ToArray();
+            var second = Enumerable.Range(0, 100).Select(i => (byte)(200 - i)).ToArray();
+            _sourceFile.NodeDatabase.SetNodeData(sourceNode, new Stream[] { new MemoryStream(first), new MemoryStream(second) }, false);
+            var cloner = new NdbLayerPstCloner(_sourceFile, _destinationFile, new PstCloneOptions());
+
+            cloner.Clone();
+
+            var clonedNode = _destinationFile.NodeDatabase.GetNode((uint)sourceNode.Nid).Value;
+            var blockIds = _destinationFile.NodeDatabase.GetDataBlockBids(clonedNode.BlockIdValue).ToArray();
+            Assert.AreEqual(2, blockIds.Length);
+            var firstBlock = _destinationFile.NodeDatabase.GetSingleBlockData(_destinationFile.NodeDatabase.GetBlockEntryByBID(blockIds[0]).Value);
+            CollectionAssert.AreEqual(first, firstBlock);
+            var secondBlock = _destinationFile.NodeDatabase.GetSingleBlockData(_destinationFile.NodeDatabase.GetBlockEntryByBID(blockIds[1]).Value);
+            CollectionAssert.AreEqual(second, secondBlock);
+        }
+
+        [TestMethod]
+        public void Clone_NodeByNode_IntoAnotherFormat_IsRefused()
+        {
+            using (var ansiDestination = PstFile.CreateBlank(new MemoryStream(), new PstCreateArguments(ClientSignatureType.Pst, NdbVersion.Ansi)))
             {
-                cloner.Clone();
-                
-                // If successful, verify BT pages manager exists
-                Assert.IsNotNull(_destinationFile.NodeDatabase.BtPagesManager);
-                Assert.IsNotNull(_destinationFile.NodeDatabase.BtPagesManager.RootNbtBlockReference);
-                Assert.IsNotNull(_destinationFile.NodeDatabase.BtPagesManager.RootBbtBlockReference);
-            }
-            catch (NullReferenceException)
-            {
-                // BT pages cloning is complex and may fail with null references in unit test environment
-                // This is acceptable for testing the code path
-                Assert.IsTrue(true, "BT pages cloning attempted but failed due to complex dependencies");
+                var cloner = new NdbLayerPstCloner(_sourceFile, ansiDestination, new PstCloneOptions());
+
+                Assert.ThrowsException<InvalidOperationException>(() => cloner.Clone());
             }
         }
 

@@ -19,6 +19,7 @@ namespace DRIT.Mail.Mapi.API.Calendar
         /// <summary>
         /// Initializes a new instance of the <see cref="AppointmentUnsendableRecipients"/> class.
         /// </summary>
+        /// <param name="mapiAppointment">The mapi appointment used by the operation.</param>
         public AppointmentUnsendableRecipients(MapiAppointment mapiAppointment)
         {
             _mapiAppointment = mapiAppointment;

@@ -27,6 +27,9 @@ namespace DRIT.Mail.Rfc.SMime
         ///     correspond to the supplied RSA private key and must match a RecipientInfo in
         ///     the EnvelopedData.
         /// </summary>
+        /// <param name="message">The message to process.</param>
+        /// <param name="recipientPrivateKey">The recipient private key used by the operation.</param>
+        /// <param name="recipientCert">The recipient cert used by the operation.</param>
         public MimeMessage Decrypt(MimeMessage message, RSA recipientPrivateKey, X509CertificateInfo recipientCert)
         {
             if (message == null)

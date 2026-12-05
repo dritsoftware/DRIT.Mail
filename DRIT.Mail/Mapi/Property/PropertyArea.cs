@@ -1,7 +1,7 @@
 namespace DRIT.Mail.Mapi.Property
 {
     /// <summary>
-    /// Defines the PropertyArea enumeration.
+    /// Defines the available property area values.
     /// </summary>
     internal enum PropertyArea
     {

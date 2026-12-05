@@ -24,6 +24,8 @@ namespace DRIT.Mail.Msg.Office.Compound.Read
         /// Compares two directory entry names per MS-CFB red-black tree rules.
         /// Returns -1 if x &lt; y, 0 if x == y, 1 if x &gt; y.
         /// </summary>
+        /// <param name="x">Specifies the x value.</param>
+        /// <param name="y">Specifies the y value.</param>
         public int Compare(string? x, string? y)
         {
             if (ReferenceEquals(x, y)) return 0;
@@ -50,6 +52,8 @@ namespace DRIT.Mail.Msg.Office.Compound.Read
         /// <summary>
         /// Compares two directory entry names for equality (case-insensitive).
         /// </summary>
+        /// <param name="x">Specifies the x value.</param>
+        /// <param name="y">Specifies the y value.</param>
         internal static bool AreEqual(string? x, string? y)
         {
             return Instance.Compare(x, y) == 0;
@@ -58,6 +62,8 @@ namespace DRIT.Mail.Msg.Office.Compound.Read
         /// <summary>
         /// Implements <see cref="IEqualityComparer{T}.Equals"/> using case-insensitive comparison.
         /// </summary>
+        /// <param name="x">Specifies the x value.</param>
+        /// <param name="y">Specifies the y value.</param>
         public bool Equals(string? x, string? y)
         {
             return Compare(x, y) == 0;
@@ -67,6 +73,7 @@ namespace DRIT.Mail.Msg.Office.Compound.Read
         /// Implements <see cref="IEqualityComparer{T}.GetHashCode"/> using the uppercase
         /// representation to match the case-insensitive comparison.
         /// </summary>
+        /// <param name="obj">Specifies the obj value.</param>
         public int GetHashCode(string obj)
         {
             if (obj == null) return 0;
@@ -86,6 +93,7 @@ namespace DRIT.Mail.Msg.Office.Compound.Read
         /// Converts a UTF-16 code point to uppercase using invariant culture.
         /// This implements the Unicode simple case folding required by MS-CFB.
         /// </summary>
+        /// <param name="c">Specifies the c value.</param>
         private static char ToUpperInvariant(char c)
         {
             if (c >= 'a' && c <= 'z')

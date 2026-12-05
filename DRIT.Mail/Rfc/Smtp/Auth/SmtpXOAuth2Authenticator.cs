@@ -48,13 +48,8 @@ namespace DRIT.Mail.Rfc.Smtp.Auth
             transport.Write(SmtpCommandFormatter.Auth(this.Mechanism, initialResponse));
             transport.Flush();
 
-            SmtpResponse response = SmtpReplyReader.ReadReply(transport);
-            if (!response.IsCode(SmtpReplyCode.AuthenticationSuccessful))
-            {
-                throw new SmtpAuthenticationException(
-                    "XOAUTH2 authentication failed: " + response.Code + " " + response.Text,
-                    response);
-            }
+            // a rejected token comes as a 334 with a JSON error, which has to be answered (SmtpSaslExchange)
+            SmtpSaslExchange.ReadSuccess(transport, this.Mechanism);
         }
     }
 }

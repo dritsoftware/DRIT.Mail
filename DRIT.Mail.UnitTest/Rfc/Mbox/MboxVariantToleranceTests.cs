@@ -198,7 +198,7 @@ namespace DRIT.Mail.Rfc.Mbox.UnitTest
         }
 
         [TestMethod]
-        public void ReadGemBoxCollectionMbox_LoadsTwoMessages()
+        public void ReadSampleCollectionMbox_LoadsTwoMessages()
         {
             byte[] mbox = LoadEmbeddedResource("DRIT.Mail.Rfc.Mbox.UnitTest.TestFiles.Collection.mbox");
 
@@ -213,7 +213,7 @@ namespace DRIT.Mail.Rfc.Mbox.UnitTest
             Assert.AreEqual("Message collection example", msg1!.Subject);
             Assert.AreEqual("sender@example.com", msg1.From.Mailboxes[0].Address);
             Assert.AreEqual("receiver@example.com", msg1.To.Mailboxes[0].Address);
-            Assert.IsTrue(msg1.TextBody!.Contains("GemBox.Email.NET component"), "First body should contain GemBox text");
+            Assert.IsTrue(msg1.TextBody!.Contains("Sample mail component"), "First body should contain sample text");
 
             Assert.IsNotNull(msg2, "Second message should load");
             Assert.AreEqual("Second message collection example", msg2!.Subject);
@@ -221,13 +221,13 @@ namespace DRIT.Mail.Rfc.Mbox.UnitTest
             Assert.AreEqual("first.receiver@example.com", msg2.To.Mailboxes[0].Address);
             Assert.IsTrue(msg2.TextBody!.Contains("second message"), "Second text body should contain expected text");
             Assert.IsNotNull(msg2.HtmlBody, "Second message should have HTML body");
-            Assert.IsTrue(msg2.HtmlBody.Contains("GemBox.Email .NET component"), "Second HTML body should contain GemBox text");
+            Assert.IsTrue(msg2.HtmlBody.Contains("Sample mail component"), "Second HTML body should contain sample text");
 
             Assert.IsNull(msg3, "Should be exactly 2 messages");
         }
 
         [TestMethod]
-        public void ReadGemBoxCollectionMbox_FromLinesParsed()
+        public void ReadSampleCollectionMbox_FromLinesParsed()
         {
             byte[] mbox = LoadEmbeddedResource("DRIT.Mail.Rfc.Mbox.UnitTest.TestFiles.Collection.mbox");
 

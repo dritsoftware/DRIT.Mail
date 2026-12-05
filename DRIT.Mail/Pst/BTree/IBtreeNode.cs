@@ -9,8 +9,8 @@
     /// the generic interface which is refined by the other classes.
     /// </para>
     /// </summary>
-    /// <typeparam name="TKey">The key type. Must be LessThan comparable.</typeparam>
-    /// <typeparam name="TValue">The value type</typeparam>
+/// <typeparam name="TKey">The TKey type parameter.</typeparam>
+/// <typeparam name="TValue">The TValue type parameter.</typeparam>
     internal interface IBtreeNode<TKey, TValue> where TKey : IComparable<TKey>
     {
         /// <summary>

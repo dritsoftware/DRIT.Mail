@@ -22,6 +22,7 @@
         /// <summary>
         ///     Initializes a new instance of the <see cref="VCardWriter"/> class.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         public VCardWriter(Stream stream)
             : this(stream, false)
         {
@@ -30,6 +31,8 @@
         /// <summary>
         ///     Initializes a new instance of the <see cref="VCardWriter"/> class.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
+        /// <param name="leaveOpen">The leave open used by the operation.</param>
         public VCardWriter(Stream stream, bool leaveOpen)
         {
             this.stream = stream ?? throw new ArgumentNullException(nameof(stream));
@@ -122,9 +125,16 @@
                 WriteProperty(sb, "ROLE", null, VCardTextEncoder.Escape(card.Role));
             }
 
-            if (card.Organization != null)
+            if (card.Organization != null || card.OrganizationalUnits.Count > 0)
             {
-                WriteProperty(sb, "ORG", null, VCardTextEncoder.Escape(card.Organization));
+                // ORG is structured: the organization name, then the units, separated by semicolons
+                var org = new StringBuilder(VCardTextEncoder.Escape(card.Organization ?? string.Empty));
+                foreach (string unit in card.OrganizationalUnits)
+                {
+                    org.Append(';').Append(VCardTextEncoder.Escape(unit));
+                }
+
+                WriteProperty(sb, "ORG", null, org.ToString());
             }
 
             if (card.Categories.Count > 0)
@@ -525,7 +535,7 @@
         }
 
         /// <summary>
-        /// The Dispose method.
+        /// Processes the dispose data.
         /// </summary>
         public void Dispose()
         {

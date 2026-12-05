@@ -5,6 +5,7 @@ namespace DRIT.Mail.Pst.MessagingLayer
     using System.Collections.Generic;
     using DRIT.Mail.Mapi;
     using DRIT.Mail.Pst.NDBLayer;
+    using DRIT.Mail.Pst.Validation;
 
     /// <summary>
     ///     Represents a list of attachments on a PST NDB node.
@@ -34,17 +35,20 @@ namespace DRIT.Mail.Pst.MessagingLayer
                 if (this._recipientTable == null)
                 {
                     var recipientTableNode =
-                        this.PropertyContextMapiPropertyReaderWriter.Node.GetFirstSubnodeByType(
+                        this.PropertyContextMapiPropertyReaderWriter.SubNodeOwner.GetFirstSubnodeByType(
                             NidType.NID_TYPE_RECIPIENT_TABLE);
 
                     if (recipientTableNode == null)
                     {
                         return null;
                     }
-                    this._recipientTable = new RecipientTable(
+                    var table = new RecipientTable(
                         this.PropertyContextMapiPropertyReaderWriter.File,
                         recipientTableNode);
-                    this._recipientTable.Read(this.PropertyContextMapiPropertyReaderWriter.File.GetDataBlockStream());
+                    PstCorruption.Guard(
+                        () => table.Read(this.PropertyContextMapiPropertyReaderWriter.File.GetDataBlockStream()),
+                        "the recipient table could not be read");
+                    this._recipientTable = table;
                 }
 
                 return this._recipientTable;
@@ -87,7 +91,7 @@ namespace DRIT.Mail.Pst.MessagingLayer
             var tableRow = this.RecipientTable.AddRow(rowId);
 
             var recipientTableRow = new RecipientTableContextRow(this.RecipientTable, tableRow);
-            recipientTableRow.From(((AbstractReadOnlyMapiItem)item).MapiPropertyReader);
+            recipientTableRow.From(MapiRecipient.GetPropertyReader(item));
         }
 
         private void EnsureRecipientTable()
@@ -97,7 +101,7 @@ namespace DRIT.Mail.Pst.MessagingLayer
             {
                 var nodeDatabase = this.PropertyContextMapiPropertyReaderWriter.File.NodeDatabase;
                 var subNode = nodeDatabase.CreateSubnodeOnNode(
-               this.PropertyContextMapiPropertyReaderWriter.Node,
+               this.PropertyContextMapiPropertyReaderWriter.SubNodeOwner,
                NidType.NID_TYPE_RECIPIENT_TABLE);
 
                 this._recipientTable = RecipientTable.Create(this.PropertyContextMapiPropertyReaderWriter.File, subNode);
@@ -194,7 +198,7 @@ namespace DRIT.Mail.Pst.MessagingLayer
             var tableRow = this.RecipientTable.InsertRow(index, rowId);
 
             var recipientTableRow = new RecipientTableContextRow(this.RecipientTable, tableRow);
-            recipientTableRow.From(((AbstractReadOnlyMapiItem)item).MapiPropertyReader);
+            recipientTableRow.From(MapiRecipient.GetPropertyReader(item));
         }
 
         public void RemoveAt(int index)

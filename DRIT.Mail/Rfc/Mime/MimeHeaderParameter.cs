@@ -10,6 +10,8 @@
         /// <summary>
         ///     Initializes a new instance of the <see cref="MimeHeaderParameter"/> class.
         /// </summary>
+        /// <param name="name">Specifies the name value.</param>
+        /// <param name="value">The value to process.</param>
         public MimeHeaderParameter(string name, string value)
         {
             this.Name = name;
@@ -27,7 +29,7 @@
         public string Value { get; }
 
         /// <summary>
-        /// The ToString method.
+        /// Processes the to string data.
         /// </summary>
         public override string ToString()
         {

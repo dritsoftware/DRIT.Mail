@@ -8,18 +8,29 @@
         }
 
         public AMapPageConfiguration(int pageDataSize)
+            : this(pageDataSize, 64)
         {
-            AMapAllocationSize = 64;
+        }
+
+        /// <param name="pageDataSize">The number of bytes of allocation bits on a page.</param>
+        /// <param name="allocationSize">The number of bytes one bit stands for (64, or 512 in Unicode 4K files).</param>
+        public AMapPageConfiguration(int pageDataSize, int allocationSize)
+        {
+            AMapAllocationSize = allocationSize;
             PageDataSize = pageDataSize;
         }
 
         public int AMapAllocationSize { get; set; }
 
-        public int ByteCoverage
+        /// <summary>
+        ///     The number of bytes of the file one allocation map page describes. A long: the product with the index of a page
+        ///     is a file position, which is beyond 2 GB for a big file.
+        /// </summary>
+        public long ByteCoverage
         {
             get
             {
-                return AMapAllocationSize * PageDataSize * 8;
+                return (long)AMapAllocationSize * PageDataSize * 8;
             }
         }
 

@@ -22,6 +22,8 @@ namespace DRIT.Mail.Rfc.Imap
         ///     <c>(\Seen \Flagged $Junk)</c>. Returns the system flags and the
         ///     user-defined keywords separately.
         /// </summary>
+        /// <param name="pos">Specifies the pos value.</param>
+        /// <param name="text">Specifies the text value.</param>
         public static (ImapMessageFlags flags, List<string> keywords) ParseFlagList(string text, ref int pos)
         {
             var flags = ImapMessageFlags.None;
@@ -72,6 +74,7 @@ namespace DRIT.Mail.Rfc.Imap
         ///     Parses an ImapMessageFlags value from a flag list string (without
         ///     the surrounding parens).
         /// </summary>
+        /// <param name="flagListText">The flag list text used by the operation.</param>
         public static ImapMessageFlags ParseFlags(string flagListText)
         {
             int pos = 0;
@@ -84,6 +87,7 @@ namespace DRIT.Mail.Rfc.Imap
         ///     <c>"20-Jul-2026 10:00:00 +0000"</c>) into a
         ///     <see cref="DateTimeOffset"/>.
         /// </summary>
+        /// <param name="dateText">The date text used by the operation.</param>
         public static DateTimeOffset? ParseInternalDate(string? dateText)
         {
             if (string.IsNullOrEmpty(dateText))
@@ -422,6 +426,8 @@ namespace DRIT.Mail.Rfc.Imap
         ///     Parses a FETCH untagged response body into an
         ///     <see cref="ImapMessageInfo"/>.
         /// </summary>
+        /// <param name="data">The data to process.</param>
+        /// <param name="literals">Specifies the literals value.</param>
         public static ImapMessageInfo ParseFetchResponse(string data, IReadOnlyList<byte[]> literals)
         {
             int pos = 0;
@@ -483,10 +489,13 @@ namespace DRIT.Mail.Rfc.Imap
                         break;
                     case "ENVELOPE":
                         string envStr = ReadParenthesized(data, ref pos);
-                        envelope = ParseEnvelope(envStr);
+
+                        // a string of the envelope can be a literal (a quote, a backslash, 8-bit text): its value is put in
+                        envelope = ParseEnvelope(InlineLiterals(envStr, literals, ref literalIndex));
                         break;
                     case "BODYSTRUCTURE":
-                        ReadParenthesized(data, ref pos);
+                        // the literals of the structure belong to it, not to the BODY[] that follows
+                        InlineLiterals(ReadParenthesized(data, ref pos), literals, ref literalIndex);
                         break;
                     default:
                         if (item.StartsWith("BODY", StringComparison.OrdinalIgnoreCase))
@@ -514,7 +523,9 @@ namespace DRIT.Mail.Rfc.Imap
                         }
                         else
                         {
+                            int skipStart = pos;
                             SkipValue(data, ref pos);
+                            InlineLiterals(data.Substring(skipStart, pos - skipStart), literals, ref literalIndex);
                         }
 
                         break;
@@ -541,6 +552,7 @@ namespace DRIT.Mail.Rfc.Imap
         ///     Parses an ENVELOPE structure (RFC 9051 §7.4.2) into a
         ///     <see cref="MimeMessage"/>.
         /// </summary>
+        /// <param name="envelopeText">The envelope text used by the operation.</param>
         public static MimeMessage ParseEnvelope(string envelopeText)
         {
             int pos = 0;
@@ -863,7 +875,13 @@ namespace DRIT.Mail.Rfc.Imap
                 return 0;
             }
 
-            return long.Parse(text.Substring(start, pos - start), CultureInfo.InvariantCulture);
+            long number;
+            if (!long.TryParse(text.Substring(start, pos - start), NumberStyles.None, CultureInfo.InvariantCulture, out number))
+            {
+                throw new ImapProtocolException("The number " + text.Substring(start, Math.Min(pos - start, 30)) + " is too large.");
+            }
+
+            return number;
         }
 
         private static string ReadAtom(string text, ref int pos)
@@ -1020,6 +1038,82 @@ namespace DRIT.Mail.Rfc.Imap
             return sb.ToString();
         }
 
+        /// <summary>
+        ///     Replaces every literal marker (<c>{n}</c> or <c>{n+}</c> outside a quoted string) of <paramref name="text"/>
+        ///     by its literal, as a quoted string (UTF-8), and moves <paramref name="literalIndex"/> past the literals used.
+        ///     The literals of a response are numbered in the order of their markers, so every item that contains markers
+        ///     has to pass through here, also when its value is not used.
+        /// </summary>
+        internal static string InlineLiterals(string text, IReadOnlyList<byte[]> literals, ref int literalIndex)
+        {
+            if (text.IndexOf('{') < 0)
+            {
+                return text;
+            }
+
+            var sb = new StringBuilder(text.Length);
+            int pos = 0;
+            while (pos < text.Length)
+            {
+                char c = text[pos];
+                if (c == '"')
+                {
+                    // copy the quoted string as it is: a brace inside it is text
+                    int start = pos++;
+                    while (pos < text.Length && text[pos] != '"')
+                    {
+                        pos += text[pos] == '\\' && pos + 1 < text.Length ? 2 : 1;
+                    }
+
+                    pos = Math.Min(pos + 1, text.Length);
+                    sb.Append(text, start, pos - start);
+                }
+                else if (c == '{' && IsLiteralMarker(text, pos))
+                {
+                    ReadLiteralMarker(text, ref pos);
+                    byte[] literal = literalIndex < literals.Count ? literals[literalIndex] : Array.Empty<byte>();
+                    literalIndex++;
+                    sb.Append('"');
+                    foreach (char ch in System.Text.Encoding.UTF8.GetString(literal))
+                    {
+                        if (ch == '"' || ch == '\\')
+                        {
+                            sb.Append('\\');
+                        }
+
+                        sb.Append(ch);
+                    }
+
+                    sb.Append('"');
+                }
+                else
+                {
+                    sb.Append(c);
+                    pos++;
+                }
+            }
+
+            return sb.ToString();
+        }
+
+        private static bool IsLiteralMarker(string text, int pos)
+        {
+            int i = pos + 1;
+            int digits = 0;
+            while (i < text.Length && text[i] >= '0' && text[i] <= '9')
+            {
+                i++;
+                digits++;
+            }
+
+            if (i < text.Length && text[i] == '+')
+            {
+                i++;
+            }
+
+            return digits > 0 && i < text.Length && text[i] == '}';
+        }
+
         private static int ReadLiteralMarker(string text, ref int pos)
         {
             if (pos >= text.Length || text[pos] != '{')
@@ -1062,6 +1156,19 @@ namespace DRIT.Mail.Rfc.Imap
                 return;
             }
 
+            int before = pos;
+            SkipValueAt(text, ref pos);
+
+            // a character that no kind of value starts with (a stray ']' or '}', a control character) is skipped by itself:
+            // the callers loop until the end of the text, and a skip that moves nowhere would never end
+            if (pos == before)
+            {
+                pos++;
+            }
+        }
+
+        private static void SkipValueAt(string text, ref int pos)
+        {
             if (text[pos] == '(')
             {
                 ReadParenthesized(text, ref pos);

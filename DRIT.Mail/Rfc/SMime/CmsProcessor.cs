@@ -74,7 +74,7 @@ namespace DRIT.Mail.Rfc.SMime
                         "Unsupported content-encryption algorithm: " + envelopedData.EncryptedContentInfo.ContentEncryptionAlgorithm.Oid);
                 }
 
-                return AesCbcDecrypt(encryptedContent, contentEncryptionKey, iv);
+                return CbcDecrypt(algorithm.Value, encryptedContent, contentEncryptionKey, iv);
             }
             finally
             {
@@ -86,7 +86,10 @@ namespace DRIT.Mail.Rfc.SMime
         ///     Verifies a SignedData structure, optionally using detached content. Returns
         ///     one <see cref="SMimeSignatureInfo"/> per SignerInfo.
         /// </summary>
-        public static List<SMimeSignatureInfo> VerifySignedData(SignedData signedData, byte[]? detachedContent)
+        /// <param name="signedData">The signed data used by the operation.</param>
+        /// <param name="detachedContent">The detached content used by the operation.</param>
+        /// <param name="options">What is checked besides the signature; null means the defaults of <see cref="SMimeVerifierOptions"/>.</param>
+        public static List<SMimeSignatureInfo> VerifySignedData(SignedData signedData, byte[]? detachedContent, SMimeVerifierOptions? options = null)
         {
             if (signedData == null)
             {
@@ -97,13 +100,13 @@ namespace DRIT.Mail.Rfc.SMime
 
             foreach (var signerInfo in signedData.SignerInfos)
             {
-                results.Add(VerifySignerInfo(signedData, signerInfo, detachedContent));
+                results.Add(VerifySignerInfo(signedData, signerInfo, detachedContent, options));
             }
 
             return results;
         }
 
-        private static SMimeSignatureInfo VerifySignerInfo(SignedData signedData, SignerInfo signerInfo, byte[]? detachedContent)
+        private static SMimeSignatureInfo VerifySignerInfo(SignedData signedData, SignerInfo signerInfo, byte[]? detachedContent, SMimeVerifierOptions? options)
         {
             SMimeDigestAlgorithm? digestAlgorithm = ResolveDigestAlgorithm(signerInfo);
             if (digestAlgorithm == null)
@@ -174,12 +177,6 @@ namespace DRIT.Mail.Rfc.SMime
                     null);
             }
 
-            SMimeSignatureStatus certStatus = CheckCertificateValidity(signerCert, out string? certError);
-            if (certStatus != SMimeSignatureStatus.Valid)
-            {
-                return new SMimeSignatureInfo(certStatus, certError, signerCert, digestAlgorithm.Value, signingTime, signerCert.Subject.Rfc4514String);
-            }
-
             byte[] signedDataBytes = GetSignedDataBytes(signerInfo);
             if (signedDataBytes == null)
             {
@@ -224,6 +221,23 @@ namespace DRIT.Mail.Rfc.SMime
                     digestAlgorithm.Value,
                     signingTime,
                     signerCert.Subject.Rfc4514String);
+            }
+
+            // the signature is checked first: a certificate that has expired is not reported for a signature that is bad
+            SMimeSignatureStatus certStatus = CheckCertificateValidity(signerCert, options?.VerificationTime, out string? certError);
+            if (certStatus == SMimeSignatureStatus.Valid && (options == null || options.CheckCertificateUsage))
+            {
+                certStatus = CertificateUsageValidator.Check(signerCert, out certError);
+            }
+
+            if (certStatus == SMimeSignatureStatus.Valid && options != null && options.CheckCertificateChain)
+            {
+                certStatus = CertificateChainValidator.Check(signerCert, signedData.Certificates, options, out certError);
+            }
+
+            if (certStatus != SMimeSignatureStatus.Valid)
+            {
+                return new SMimeSignatureInfo(certStatus, certError, signerCert, digestAlgorithm.Value, signingTime, signerCert.Subject.Rfc4514String);
             }
 
             return new SMimeSignatureInfo(
@@ -372,10 +386,10 @@ namespace DRIT.Mail.Rfc.SMime
             return ByteArrayEqual(sid.SerialNumber!, cert.SerialNumber);
         }
 
-        private static SMimeSignatureStatus CheckCertificateValidity(X509CertificateInfo cert, out string? error)
+        private static SMimeSignatureStatus CheckCertificateValidity(X509CertificateInfo cert, DateTime? at, out string? error)
         {
             error = null;
-            DateTime now = DateTime.UtcNow;
+            DateTime now = at ?? DateTime.UtcNow;
             if (now < cert.NotBefore)
             {
                 error = "Certificate is not yet valid (NotBefore: " + cert.NotBefore.ToString("u") + ").";
@@ -401,7 +415,9 @@ namespace DRIT.Mail.Rfc.SMime
                 return null;
             }
 
-            return CmsWriter.EncodeAttributes(signerInfo.SignedAttributes);
+            // The signature covers the SET OF as it was written by the signer (RFC 5652 §5.4);
+            // only a SignerInfo that was not read has to be encoded.
+            return signerInfo.SignedAttributesDer ?? CmsWriter.EncodeAttributesSet(signerInfo.SignedAttributes);
         }
 
         private static RSA CreateRsaPublicKey(X509CertificateInfo cert)
@@ -442,19 +458,12 @@ namespace DRIT.Mail.Rfc.SMime
             return reader.ReadOctetString();
         }
 
-        private static byte[] AesCbcDecrypt(byte[] encryptedContent, byte[] key, byte[] iv)
+        private static byte[] CbcDecrypt(SMimeEncryptionAlgorithm algorithm, byte[] encryptedContent, byte[] key, byte[] iv)
         {
-            using (var aes = Aes.Create())
+            using (SymmetricAlgorithm cipher = SMimeAlgorithmMap.CreateCipher(algorithm, key, iv))
+            using (var decryptor = cipher.CreateDecryptor())
             {
-                aes.Key = key;
-                aes.IV = iv;
-                aes.Mode = CipherMode.CBC;
-                aes.Padding = PaddingMode.PKCS7;
-
-                using (var decryptor = aes.CreateDecryptor())
-                {
-                    return decryptor.TransformFinalBlock(encryptedContent, 0, encryptedContent.Length);
-                }
+                return decryptor.TransformFinalBlock(encryptedContent, 0, encryptedContent.Length);
             }
         }
 

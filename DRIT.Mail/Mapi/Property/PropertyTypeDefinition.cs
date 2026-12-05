@@ -18,6 +18,9 @@ namespace DRIT.Mail.Mapi.Property
         /// <summary>
         /// Initializes a new instance of the <see cref="PropertyTypeDefinition"/> class.
         /// </summary>
+        /// <param name="propertyType">The property type used by the operation.</param>
+        /// <param name="propertySize">The property size used by the operation.</param>
+        /// <param name="isMultiple">A value indicating whether is multiple.</param>
         public PropertyTypeDefinition(PropertyType propertyType, PropertySize propertySize, bool isMultiple)
         {
             this.PropertyType = propertyType;
@@ -26,17 +29,17 @@ namespace DRIT.Mail.Mapi.Property
         }
 
         /// <summary>
-        /// Gets or sets the PropertyType.
+        /// Gets or sets the property type value.
         /// </summary>
         public PropertyType PropertyType { get; set; }
 
         /// <summary>
-        /// Gets or sets the PropertySize.
+        /// Gets or sets the property size value.
         /// </summary>
         public PropertySize PropertySize { get; set; }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the property type name without prefix.
         /// </summary>
         public string GetPropertyTypeNameWithoutPrefix()
         {

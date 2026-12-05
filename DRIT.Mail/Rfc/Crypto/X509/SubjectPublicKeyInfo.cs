@@ -13,6 +13,8 @@ namespace DRIT.Mail.Rfc.Crypto.X509
         /// <summary>
         ///     Initializes a new instance of the <see cref="SubjectPublicKeyInfo"/> class.
         /// </summary>
+        /// <param name="algorithm">Specifies the algorithm value.</param>
+        /// <param name="publicKey">The public key used by the operation.</param>
         public SubjectPublicKeyInfo(AlgorithmIdentifier algorithm, byte[] publicKey)
         {
             this.Algorithm = algorithm ?? throw new ArgumentNullException(nameof(algorithm));

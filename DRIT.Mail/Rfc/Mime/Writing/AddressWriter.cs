@@ -13,6 +13,8 @@
         /// <summary>
         ///     Writes an <see cref="InternetAddressList"/> as a comma-separated string.
         /// </summary>
+        /// <param name="sb">Specifies the sb value.</param>
+        /// <param name="addresses">Specifies the addresses value.</param>
         public static void Write(StringBuilder sb, InternetAddressList addresses)
         {
             if (sb == null)
@@ -41,6 +43,8 @@
         /// <summary>
         ///     Writes a single <see cref="InternetAddress"/>.
         /// </summary>
+        /// <param name="sb">Specifies the sb value.</param>
+        /// <param name="address">Specifies the address value.</param>
         public static void Write(StringBuilder sb, InternetAddress address)
         {
             if (address is MailboxAddress mailbox)

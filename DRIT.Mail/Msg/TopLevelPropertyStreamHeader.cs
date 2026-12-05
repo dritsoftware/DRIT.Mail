@@ -51,6 +51,7 @@ namespace DRIT.Mail.Msg
         /// <summary>
         /// Reads values from the underlying storage.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         public void Read(byte[] value)
         {
             using (var stream = new MemoryStream(value))
@@ -62,6 +63,7 @@ namespace DRIT.Mail.Msg
         /// <summary>
         /// Reads values from the underlying storage.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         public void Read(Stream stream)
         {
             this.Read(new BinaryReader(stream));
@@ -70,6 +72,7 @@ namespace DRIT.Mail.Msg
         /// <summary>
         /// Reads values from the underlying storage.
         /// </summary>
+        /// <param name="reader">Specifies the reader value.</param>
         public void Read(BinaryReader reader)
         {
             this.Reserved1 = reader.ReadUInt64();
@@ -83,6 +86,7 @@ namespace DRIT.Mail.Msg
         /// <summary>
         /// Writes values to the underlying storage.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         public void Write(Stream stream)
         {
             this.Write(new BinaryWriter(stream));
@@ -91,6 +95,7 @@ namespace DRIT.Mail.Msg
         /// <summary>
         /// Writes values to the underlying storage.
         /// </summary>
+        /// <param name="writer">Specifies the writer value.</param>
         public void Write(BinaryWriter writer)
         {
             writer.Write(this.Reserved1);

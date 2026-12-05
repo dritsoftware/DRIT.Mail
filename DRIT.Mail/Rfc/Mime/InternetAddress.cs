@@ -13,7 +13,7 @@
         public string? Name { get; protected set; }
 
         /// <summary>
-        /// The ToString method.
+        /// Processes the to string data.
         /// </summary>
         public abstract override string ToString();
     }

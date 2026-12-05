@@ -48,7 +48,12 @@ namespace DRIT.Mail.Mapi.API
         /// <returns>A new <see cref="Appointment"/> instance with default values set.</returns>
         public static Appointment CreateNew(MapiAppointment mapiAppointment, TimeZoneInfo timeZoneInfo)
         {
-            var appointment = new Appointment(mapiAppointment);
+            if (timeZoneInfo == null)
+            {
+                throw new ArgumentNullException(nameof(timeZoneInfo));
+            }
+
+            var appointment = new Appointment(mapiAppointment, timeZoneInfo);
             appointment.SetDefaultValues();
             return appointment;
         }
@@ -69,7 +74,7 @@ namespace DRIT.Mail.Mapi.API
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the default values.
         /// </summary>
         protected override void SetDefaultValues()
         {
@@ -111,47 +116,52 @@ namespace DRIT.Mail.Mapi.API
 
 
         /// <summary>
-        ///     Gets or sets whether this appointment occupies the entire day.
+        ///     Gets or sets whether this appointment occupies the entire day; <see langword="null"/> when it is not set.
         /// </summary>
         /// <remarks>
-        ///     Setting this to <see langword="true"/> normalises <see cref="StartUTC"/> and <see cref="EndUTC"/> to midnight.
+        ///     Setting this to <see langword="true"/> moves <see cref="Start"/> to midnight and <see cref="End"/> to the
+        ///     midnight that ends the day (the next one when it is not midnight), in the time zone of the appointment. A start
+        ///     or an end that is not set yet is made from the other one. When there is no time yet, only the flag is set.
+        ///     Setting it to <see langword="false"/> or <see langword="null"/> does not change the times.
         ///     Reference: MS-OXOCAL 2.2.1.9 PidLidAppointmentSubType Property
         /// </remarks>
-        /// <exception cref="InvalidOperationException">Thrown when neither <see cref="StartUTC"/> nor <see cref="EndUTC"/> is set.</exception>
         public bool? AllDayEvent
         {
             get
             {
-                return this.mapiAppointment.AppointmentSubType.Value;
+                return this.mapiAppointment.AppointmentSubType;
             }
 
             set
             {
                 this.mapiAppointment.AppointmentSubType = value;
 
-                if (!this.StartUTC.HasValue && !this.EndUTC.HasValue)
+                if (value != true)
                 {
-                    throw new InvalidOperationException("Either StartUTC or EndUTC has to be set for an all day event.");
-                }
-                if (!this.StartUTC.HasValue)
-                {
-                    this.StartUTC = new DateTime(this.EndUTC.Value.Year, this.EndUTC.Value.Month, this.EndUTC.Value.Day,0,0,0,0);
+                    return;
                 }
 
-                if (!this.EndUTC.HasValue)
+                var start = this.Start;
+                var end = this.End;
+                if (!start.HasValue && !end.HasValue)
                 {
-                    this.EndUTC = new DateTime(this.StartUTC.Value.Year, this.StartUTC.Value.Month, this.StartUTC.Value.Day +1 , 0, 0, 0, 0);
+                    return;
                 }
 
-                if (this.StartUTC.Value.Hour != 0 || this.StartUTC.Value.Minute != 0|| this.StartUTC.Value.Second != 0 || this.StartUTC.Value.Millisecond != 0)
+                var first = start.HasValue ? start.Value.Date : (end.Value.TimeOfDay == TimeSpan.Zero ? end.Value.AddDays(-1) : end.Value.Date);
+                var last = end.HasValue ? end.Value : first.AddDays(1);
+                if (last.TimeOfDay != TimeSpan.Zero)
                 {
-                    this.StartUTC = new DateTime(this.StartUTC.Value.Year, this.StartUTC.Value.Month, this.StartUTC.Value.Day, 0, 0, 0, 0);
+                    last = last.Date.AddDays(1);
                 }
 
-                if (this.EndUTC.Value.Hour != 0 || this.EndUTC.Value.Minute != 0 || this.EndUTC.Value.Second != 0 || this.EndUTC.Value.Millisecond != 0)
+                if (last <= first)
                 {
-                    this.EndUTC = new DateTime(this.EndUTC.Value.Year, this.EndUTC.Value.Month, this.EndUTC.Value.Day +1, 0, 0, 0, 0);
+                    last = first.AddDays(1);
                 }
+
+                this.Start = first;
+                this.End = last;
             }
         }
 
@@ -177,7 +187,7 @@ namespace DRIT.Mail.Mapi.API
         }
 
         /// <summary>
-        /// The BusyStatus method.
+        /// Gets or sets the busy status value.
         /// </summary>
         public BusyStatus? BusyStatus
         {
@@ -290,7 +300,7 @@ namespace DRIT.Mail.Mapi.API
         }
 
         /// <summary>
-        /// The Duration method.
+        /// Gets or sets the duration value.
         /// </summary>
         public TimeSpan? Duration
         {
@@ -340,9 +350,7 @@ namespace DRIT.Mail.Mapi.API
                     return null;
                 }
 
-                var timeZone = this.EndTimeZoneDefinition;
-                double minutesToAdd = timeZone.Rules[0].lBias * -1;
-                return this.EndUTC.Value.AddMinutes(minutesToAdd);
+                return this.EndTimeZoneDefinition.ToLocal(this.EndUTC.Value);
             }
 
             set
@@ -353,10 +361,8 @@ namespace DRIT.Mail.Mapi.API
                     return;
                 }
 
-                var timeZone = this.EndTimeZoneDefinition;
-                double minutesToAdd = timeZone.Rules[0].lBias;
-
-                this.EndUTC = value.Value.AddMinutes(minutesToAdd);
+                this.EnsureTimeZoneDefinition(this.EndTimeZoneDefinition);
+                this.EndUTC = this.EndTimeZoneDefinition.ToUtc(value.Value);
                 this.ClipEnd = value;
             }
         }
@@ -504,9 +510,7 @@ namespace DRIT.Mail.Mapi.API
                 {
                     return null;
                 }
-                var timeZone = this.StartTimeZoneDefinition;
-                double minutesToAdd = timeZone.Rules[0].lBias * -1;
-                return this.StartUTC.Value.AddMinutes(minutesToAdd);
+                return this.StartTimeZoneDefinition.ToLocal(this.StartUTC.Value);
             }
 
             set
@@ -516,10 +520,8 @@ namespace DRIT.Mail.Mapi.API
                     this.mapiAppointment.AppointmentStartWhole = null;
                     return;
                 }
-                var timeZone = this.StartTimeZoneDefinition;
-                double minutesToAdd = timeZone.Rules[0].lBias;
-
-                this.StartUTC = value.Value.AddMinutes(minutesToAdd);
+                this.EnsureTimeZoneDefinition(this.StartTimeZoneDefinition);
+                this.StartUTC = this.StartTimeZoneDefinition.ToUtc(value.Value);
                 this.ClipStart = value;
             }
         }
@@ -639,6 +641,18 @@ namespace DRIT.Mail.Mapi.API
 
         
 
+        /// <summary>
+        ///     Gives a definition without rules the time zone of the appointment (the local time zone when it has none), so
+        ///     that a time that is set is stored with the zone it is in.
+        /// </summary>
+        private void EnsureTimeZoneDefinition(TimezoneDefinitionStructure definition)
+        {
+            if (definition.Rules == null || definition.Rules.Length == 0)
+            {
+                definition.From(this._timeZoneInfo ?? TimeZoneInfo.Local);
+            }
+        }
+
         internal TimeZoneInfo GetTimeZone()
         {
             if (this._timeZoneInfo != null)
@@ -662,11 +676,18 @@ namespace DRIT.Mail.Mapi.API
         /// </summary>
         public override void Save()
         {
-            this.mapiAppointment.AppointmentTimeZoneDefinitionStartDisplay =
-                this._startTimeZoneDefinition.ToByteArray();
+            // A definition without rules (an appointment that was never given a time zone) is not a valid structure.
+            if (this._startTimeZoneDefinition.Rules != null && this._startTimeZoneDefinition.Rules.Length > 0)
+            {
+                this.mapiAppointment.AppointmentTimeZoneDefinitionStartDisplay =
+                    this._startTimeZoneDefinition.ToByteArray();
+            }
 
-            this.mapiAppointment.AppointmentTimeZoneDefinitionEndDisplay =
-                this._endTimeZoneDefinition.ToByteArray();
+            if (this._endTimeZoneDefinition.Rules != null && this._endTimeZoneDefinition.Rules.Length > 0)
+            {
+                this.mapiAppointment.AppointmentTimeZoneDefinitionEndDisplay =
+                    this._endTimeZoneDefinition.ToByteArray();
+            }
 
             if (this._recurrence != null)
             {

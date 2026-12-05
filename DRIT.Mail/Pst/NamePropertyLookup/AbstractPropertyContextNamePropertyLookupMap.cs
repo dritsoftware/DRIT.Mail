@@ -21,27 +21,27 @@ namespace DRIT.Mail.Pst.NamePropertyLookup
         internal PropertyContextReaderWriter _propertyContext;
 
         /// <summary>
-        /// The _mappingStreamsByMappingStreamPropertyId method.
+        /// Stores the mapping streams by mapping stream property id value used by this type.
         /// </summary>
         protected Dictionary<ushort, List<NAMEID>> _mappingStreamsByMappingStreamPropertyId = new Dictionary<ushort, List<NAMEID>>();
 
         /// <summary>
-        /// The _stringPropertyMappingStreamNameIds method.
+        /// Stores the string property mapping stream name ids value used by this type.
         /// </summary>
         protected Dictionary<NAMEID, NAMEID> _stringPropertyMappingStreamNameIds = new Dictionary<NAMEID, NAMEID>(new NameIdGuidPropIdxEqualityComparer());
 
         /// <summary>
-        /// The _numericPropertyMappingStreamNameIds method.
+        /// Stores the numeric property mapping stream name ids value used by this type.
         /// </summary>
         protected Dictionary<NAMEID, NAMEID> _numericPropertyMappingStreamNameIds = new Dictionary<NAMEID, NAMEID>(new NameIdGuidPropIdxEqualityComparer());
 
         /// <summary>
-        /// The _mappingStreamStringNamesToCrc method.
+        /// Stores the mapping stream string names to crc value used by this type.
         /// </summary>
         protected Dictionary<string, uint> _mappingStreamStringNamesToCrc = new Dictionary<string, uint>();
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the entry stream value.
         /// </summary>
         protected override byte[] GetEntryStreamValue()
         {
@@ -49,7 +49,7 @@ namespace DRIT.Mail.Pst.NamePropertyLookup
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the guid stream value.
         /// </summary>
         protected override byte[] GetGuidStreamValue()
         {
@@ -57,7 +57,7 @@ namespace DRIT.Mail.Pst.NamePropertyLookup
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the string stream value.
         /// </summary>
         protected override byte[] GetStringStreamValue()
         {
@@ -79,11 +79,18 @@ namespace DRIT.Mail.Pst.NamePropertyLookup
             //uint bucketCount =
             //    BitConverter.ToUInt32(
             //        this._propertyContext.GetRecord(PstPropertyTag.PidTagNameidBucketCount).dwValueHnid, 0);
+            // Files that were repaired or written by other tools can lack the count: then there are no buckets to read.
+            if (reader.GetValue((ushort)PstPropertyTag.PidTagNameidBucketCount) == null)
+            {
+                this._validationErrors.Add("The name property map has no bucket count.");
+                return;
+            }
+
             int bucketCount = reader.GetInteger32((ushort)PstPropertyTag.PidTagNameidBucketCount);
             //int bucketBase = reader.GetInteger32((ushort)PstPropertyTag.PidTagNameidBucketBase);
 
             for (ushort bucketPropertyIdentifier = 0x1000;
-                bucketPropertyIdentifier < 0x1000 + bucketCount - 1;
+                bucketPropertyIdentifier < 0x1000 + bucketCount;
                 bucketPropertyIdentifier++)
             {
                 var value = reader.GetValue(bucketPropertyIdentifier);
@@ -94,17 +101,25 @@ namespace DRIT.Mail.Pst.NamePropertyLookup
                 }
 
                 var nameids = this.GetMappingStreamNameIds(value);
-                this._mappingStreamsByMappingStreamPropertyId.Add(bucketPropertyIdentifier, new List<NAMEID>(nameids));
+                this._mappingStreamsByMappingStreamPropertyId[bucketPropertyIdentifier] = new List<NAMEID>(nameids);
 
                 foreach (var nameid in nameids)
                 {
+                    // An entry that is stored more than once (as files written by earlier versions of this library
+                    // have it) is read once.
                     if (nameid.N)
                     {
-                        this._stringPropertyMappingStreamNameIds.Add(nameid, nameid);
+                        if (!this._stringPropertyMappingStreamNameIds.ContainsKey(nameid))
+                        {
+                            this._stringPropertyMappingStreamNameIds.Add(nameid, nameid);
+                        }
                     }
                     else
                     {
-                        this._numericPropertyMappingStreamNameIds.Add(nameid, nameid);
+                        if (!this._numericPropertyMappingStreamNameIds.ContainsKey(nameid))
+                        {
+                            this._numericPropertyMappingStreamNameIds.Add(nameid, nameid);
+                        }
                     }
                 }
             }
@@ -131,24 +146,27 @@ namespace DRIT.Mail.Pst.NamePropertyLookup
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the entry stream value.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         protected override void SetEntryStreamValue(byte[] value)
         {
             this._propertyContext.SetValue((ushort)PstPropertyTag.PidTagNameidStreamEntry, PropertyType.PtypBinary, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the guid stream value.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         protected override void SetGuidStreamValue(byte[] value)
         {
             this._propertyContext.SetValue((ushort)PstPropertyTag.PidTagNameidStreamGuid,PropertyType.PtypBinary, value);
         }
 
         /// <summary>
-        /// Sets a value for the specified property.
+        /// Sets the string stream value.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         protected override void SetStringStreamValue(byte[] value)
         {
             if (value.Length > 0)

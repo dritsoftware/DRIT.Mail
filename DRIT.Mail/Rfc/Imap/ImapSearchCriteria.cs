@@ -1,4 +1,4 @@
-﻿namespace DRIT.Mail.Rfc.Imap
+namespace DRIT.Mail.Rfc.Imap
 {
     using System;
     using System.Collections.Generic;
@@ -15,6 +15,8 @@
     public sealed class ImapSearchCriteria
     {
         private readonly List<string> terms = new List<string>();
+        private readonly List<byte[]> literals = new List<byte[]>();
+        private bool needsUtf8Charset;
 
         private ImapSearchCriteria()
         {
@@ -51,7 +53,7 @@
         /// <returns>This criteria instance for chaining.</returns>
         public ImapSearchCriteria From(string address)
         {
-            this.terms.Add("FROM " + Quote(address));
+            this.terms.Add("FROM " + this.Quote(address));
             return this;
         }
 
@@ -62,7 +64,7 @@
         /// <returns>This criteria instance for chaining.</returns>
         public ImapSearchCriteria To(string address)
         {
-            this.terms.Add("TO " + Quote(address));
+            this.terms.Add("TO " + this.Quote(address));
             return this;
         }
 
@@ -73,7 +75,7 @@
         /// <returns>This criteria instance for chaining.</returns>
         public ImapSearchCriteria Cc(string address)
         {
-            this.terms.Add("CC " + Quote(address));
+            this.terms.Add("CC " + this.Quote(address));
             return this;
         }
 
@@ -84,7 +86,7 @@
         /// <returns>This criteria instance for chaining.</returns>
         public ImapSearchCriteria Bcc(string address)
         {
-            this.terms.Add("BCC " + Quote(address));
+            this.terms.Add("BCC " + this.Quote(address));
             return this;
         }
 
@@ -95,7 +97,7 @@
         /// <returns>This criteria instance for chaining.</returns>
         public ImapSearchCriteria Subject(string text)
         {
-            this.terms.Add("SUBJECT " + Quote(text));
+            this.terms.Add("SUBJECT " + this.Quote(text));
             return this;
         }
 
@@ -106,7 +108,7 @@
         /// <returns>This criteria instance for chaining.</returns>
         public ImapSearchCriteria Body(string text)
         {
-            this.terms.Add("BODY " + Quote(text));
+            this.terms.Add("BODY " + this.Quote(text));
             return this;
         }
 
@@ -117,7 +119,7 @@
         /// <returns>This criteria instance for chaining.</returns>
         public ImapSearchCriteria Text(string text)
         {
-            this.terms.Add("TEXT " + Quote(text));
+            this.terms.Add("TEXT " + this.Quote(text));
             return this;
         }
 
@@ -129,7 +131,7 @@
         /// <returns>This criteria instance for chaining.</returns>
         public ImapSearchCriteria Header(string name, string value)
         {
-            this.terms.Add("HEADER " + Quote(name) + " " + Quote(value));
+            this.terms.Add("HEADER " + this.Quote(name) + " " + this.Quote(value));
             return this;
         }
 
@@ -337,6 +339,7 @@
         /// <summary>
         ///     Matches messages without the specified user-defined keyword (<c>UNKEYWORD</c>).
         /// </summary>
+        /// <param name="keyword">Specifies the keyword value.</param>
         /// <returns>This criteria instance for chaining.</returns>
         public ImapSearchCriteria Unkeyword(string keyword)
         {
@@ -405,6 +408,8 @@
             var result = new ImapSearchCriteria();
             result.terms.AddRange(a.terms);
             result.terms.AddRange(b.terms);
+            result.Absorb(a);
+            result.Absorb(b);
             return result;
         }
 
@@ -427,7 +432,10 @@
                 throw new ArgumentNullException(nameof(b));
             }
 
-            return new ImapSearchCriteria("OR " + WrapIfNeeded(a) + " " + WrapIfNeeded(b));
+            var or = new ImapSearchCriteria("OR " + WrapIfNeeded(a) + " " + WrapIfNeeded(b));
+            or.Absorb(a);
+            or.Absorb(b);
+            return or;
         }
 
         /// <summary>
@@ -443,7 +451,9 @@
                 throw new ArgumentNullException(nameof(a));
             }
 
-            return new ImapSearchCriteria("NOT " + WrapIfNeeded(a));
+            var not = new ImapSearchCriteria("NOT " + WrapIfNeeded(a));
+            not.Absorb(a);
+            return not;
         }
 
         /// <summary>
@@ -466,6 +476,12 @@
             return string.Join(" ", this.terms);
         }
 
+        private void Absorb(ImapSearchCriteria other)
+        {
+            this.literals.AddRange(other.literals);
+            this.needsUtf8Charset |= other.needsUtf8Charset;
+        }
+
         private static string FormatDate(DateTimeOffset date)
         {
             return date.ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture);
@@ -482,11 +498,47 @@
             return s;
         }
 
-        private static string Quote(string value)
+        /// <summary>
+        ///     The literals of the markers in the command string, in order.
+        /// </summary>
+        internal IReadOnlyList<byte[]> Literals => this.literals;
+
+        /// <summary>
+        ///     True when a text has characters that are not ASCII: the SEARCH command then names the character set
+        ///     (<c>SEARCH CHARSET UTF-8 ...</c>).
+        /// </summary>
+        internal bool NeedsUtf8Charset => this.needsUtf8Charset;
+
+        /// <summary>
+        ///     Formats a string of the search: quoted when it is printable ASCII, else a literal marker (<c>{N}</c>)
+        ///     with the UTF-8 bytes in <see cref="Literals"/> (a CR or LF in a quoted string would end the command).
+        /// </summary>
+        private string Quote(string value)
         {
             if (value == null)
             {
                 throw new ArgumentNullException(nameof(value));
+            }
+
+            bool quotable = true;
+            foreach (char c in value)
+            {
+                if (c > 0x7E)
+                {
+                    this.needsUtf8Charset = true;
+                }
+
+                if (c < 0x20 || c > 0x7E)
+                {
+                    quotable = false;
+                }
+            }
+
+            if (!quotable)
+            {
+                byte[] bytes = System.Text.Encoding.UTF8.GetBytes(value);
+                this.literals.Add(bytes);
+                return "{" + bytes.Length + "}";
             }
 
             var sb = new StringBuilder(value.Length + 2);

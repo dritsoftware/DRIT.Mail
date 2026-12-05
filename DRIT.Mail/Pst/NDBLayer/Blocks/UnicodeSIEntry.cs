@@ -54,7 +54,7 @@
         public void Read(BinaryReader reader)
         {
             this.nid = Convert.ToInt64(reader.ReadUInt64());
-            this.bid = Convert.ToInt64(reader.ReadUInt64());
+            this.bid = BlockIdNormalizer.ClearReservedBit(Convert.ToInt64(reader.ReadUInt64()));
         }
 
         public void Write(BinaryWriter writer)

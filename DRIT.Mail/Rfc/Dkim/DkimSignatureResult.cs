@@ -79,8 +79,22 @@ namespace DRIT.Mail.Rfc.Dkim
         public IReadOnlyList<string> SignedHeaders { get; }
 
         /// <summary>
+        ///     Gets the number of bytes of the canonicalized body that the signature covers (the <c>l=</c> tag), or null
+        ///     when the signature covers the whole body.
+        /// </summary>
+        public long? SignedBodyLength { get; internal set; }
+
+        /// <summary>
+        ///     Gets the number of bytes of the canonicalized body after <see cref="SignedBodyLength"/>: text that the
+        ///     signature does not cover (it may have been added after signing). Zero when the signature covers the whole
+        ///     body; null when the body was not checked (the signature failed before).
+        /// </summary>
+        public long? UnsignedBodyLength { get; internal set; }
+
+        /// <summary>
         ///     Creates a successful result.
         /// </summary>
+        /// <param name="header">Specifies the header value.</param>
         internal static DkimSignatureResult Passed(DkimSignatureHeader header)
         {
             return new DkimSignatureResult(
@@ -98,6 +112,9 @@ namespace DRIT.Mail.Rfc.Dkim
         /// <summary>
         ///     Creates a failed result with the given reason.
         /// </summary>
+        /// <param name="header">Specifies the header value.</param>
+        /// <param name="status">Specifies the status value.</param>
+        /// <param name="reason">Specifies the reason value.</param>
         internal static DkimSignatureResult Failed(DkimSignatureHeader? header, DkimVerificationStatus status, string reason)
         {
             return new DkimSignatureResult(
@@ -115,6 +132,8 @@ namespace DRIT.Mail.Rfc.Dkim
         /// <summary>
         ///     Creates a skipped result (testing mode).
         /// </summary>
+        /// <param name="header">Specifies the header value.</param>
+        /// <param name="reason">Specifies the reason value.</param>
         internal static DkimSignatureResult Skipped(DkimSignatureHeader header, string reason)
         {
             return new DkimSignatureResult(

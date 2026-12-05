@@ -6,8 +6,8 @@ namespace DRIT.Mail.Pst.BTree
     /// <summary>
     ///     A concrete leaf node in a B-tree, storing sorted key-value pairs.
     /// </summary>
-    /// <typeparam name="TKey">The key type. Must be IComparable.</typeparam>
-    /// <typeparam name="TValue">The value type.</typeparam>
+/// <typeparam name="TKey">The TKey type parameter.</typeparam>
+/// <typeparam name="TValue">The TValue type parameter.</typeparam>
     internal class BTreeLeafNode<TKey, TValue> : IBtreeNodeLeaf<TKey, TValue>
         where TKey : IComparable<TKey>
     {
@@ -32,6 +32,8 @@ namespace DRIT.Mail.Pst.BTree
         /// <summary>
         ///     Adds a key-value pair, maintaining sorted order.
         /// </summary>
+        /// <param name="key">The key value used for the lookup.</param>
+        /// <param name="value">The value to process.</param>
         public void Add(TKey key, TValue value)
         {
             int pos = BTreeSearch.BinarySearch(_keys, key);
@@ -48,6 +50,8 @@ namespace DRIT.Mail.Pst.BTree
         /// <summary>
         ///     Sets or replaces the value for a key.
         /// </summary>
+        /// <param name="key">The key value used for the lookup.</param>
+        /// <param name="value">The value to process.</param>
         public void Set(TKey key, TValue value)
         {
             int pos = BTreeSearch.BinarySearch(_keys, key);
@@ -66,6 +70,7 @@ namespace DRIT.Mail.Pst.BTree
         /// <summary>
         ///     Removes the entry with the specified key.
         /// </summary>
+        /// <param name="key">The key value used for the lookup.</param>
         public bool Remove(TKey key)
         {
             int pos = BTreeSearch.BinarySearch(_keys, key);

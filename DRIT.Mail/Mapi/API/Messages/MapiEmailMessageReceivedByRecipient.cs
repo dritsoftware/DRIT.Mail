@@ -6,7 +6,7 @@ namespace DRIT.Mail.Mapi.API.Messages
     using DRIT.Mail.Mapi.Structures.OXCDATA;
 
     /// <summary>
-    /// Represents the MapiEmailMessageReceivedByRecipient class.
+    /// Provides mapi email message received by recipient functionality.
     /// </summary>
     public class MapiEmailMessageReceivedByRecipient : IRecipient
     {
@@ -15,13 +15,14 @@ namespace DRIT.Mail.Mapi.API.Messages
         /// <summary>
         /// Initializes a new instance of the <see cref="MapiEmailMessageReceivedByRecipient"/> class.
         /// </summary>
+        /// <param name="mapiEmailMessage">The mapi email message used by the operation.</param>
         public MapiEmailMessageReceivedByRecipient(MapiEmailMessage mapiEmailMessage)
         {
             _mapiEmailMessage = mapiEmailMessage;
         }
 
         /// <summary>
-        /// The DisplayName method.
+        /// Gets or sets the display name value.
         /// </summary>
         public string DisplayName
         {
@@ -37,7 +38,7 @@ namespace DRIT.Mail.Mapi.API.Messages
         }
 
         /// <summary>
-        /// The AddressType method.
+        /// Gets or sets the address type value.
         /// </summary>
         public string AddressType
         {
@@ -54,7 +55,7 @@ namespace DRIT.Mail.Mapi.API.Messages
         }
 
         /// <summary>
-        /// The EmailAddress method.
+        /// Gets or sets the email address value.
         /// </summary>
         public string EmailAddress
         {
@@ -73,7 +74,7 @@ namespace DRIT.Mail.Mapi.API.Messages
         private AddressBookEntryId _entryId;
 
         /// <summary>
-        /// The EntryId method.
+        /// Gets or sets the entry id value.
         /// </summary>
         public AddressBookEntryId EntryId
         {
@@ -95,7 +96,7 @@ namespace DRIT.Mail.Mapi.API.Messages
         }
 
         /// <summary>
-        /// The SearchKey method.
+        /// Gets or sets the search key value.
         /// </summary>
         public string SearchKey
         {

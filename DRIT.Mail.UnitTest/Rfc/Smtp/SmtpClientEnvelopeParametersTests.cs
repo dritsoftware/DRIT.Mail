@@ -192,7 +192,7 @@ namespace DRIT.Mail.Rfc.Smtp.UnitTest
         }
 
         [TestMethod]
-        public void Send_NonAsciiRecipient_NoSmtpUtf8_WhenNotSupported()
+        public void Send_NonAsciiRecipient_ServerWithoutSmtpUtf8_IsRefusedBeforeAnyCommand()
         {
             var transport = new InMemorySmtpTransport();
             EnqueueConnectAndEhlo(transport);
@@ -219,14 +219,12 @@ namespace DRIT.Mail.Rfc.Smtp.UnitTest
                 .TextBody("Hello")
                 .Build();
 
-            SmtpDeliveryResult result = client.Send(message);
-
-            Assert.IsTrue(result.Success);
+            // The server cannot take the address: it is refused before a command is written (it was sent with
+            // a question mark in place of the character).
+            Assert.ThrowsException<SmtpProtocolException>(() => client.Send(message));
 
             string sent = transport.GetWrittenText();
-            string mailFrom = ExtractMailFrom(sent);
-            Assert.IsFalse(mailFrom.Contains("SMTPUTF8"),
-                "Should not add SMTPUTF8 to MAIL FROM when server doesn't support it. MAIL FROM: " + mailFrom);
+            Assert.IsFalse(sent.Contains("MAIL FROM"), "no command is written for an address the server cannot take");
         }
 
         [TestMethod]

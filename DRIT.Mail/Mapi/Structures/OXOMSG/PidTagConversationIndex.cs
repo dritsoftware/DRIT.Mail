@@ -45,6 +45,7 @@ namespace DRIT.Mail.Mapi.Structures.OXOMSG
             /// <summary>
             /// The ResponseLevel method.
             /// </summary>
+            /// <param name="reader">Specifies the reader value.</param>
             public void Read(BinaryReader reader)
             {
                 var value = reader.ReadInt32();
@@ -68,7 +69,7 @@ namespace DRIT.Mail.Mapi.Structures.OXOMSG
         public FILETIME? currentFILETIME;
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the current date time.
         /// </summary>
         public DateTime? GetCurrentDateTime()
         {
@@ -80,8 +81,9 @@ namespace DRIT.Mail.Mapi.Structures.OXOMSG
         }
 
         /// <summary>
-        /// Gets a value for the specified property.
+        /// Gets the response level date time.
         /// </summary>
+        /// <param name="index">The index within the data.</param>
         public DateTime GetResponseLevelDateTime(int index)
         {
             var responseLevel = this.ResponseLevels[index];
@@ -101,7 +103,7 @@ namespace DRIT.Mail.Mapi.Structures.OXOMSG
 
 
         /// <summary>
-        /// The ResponseLevels method.
+        /// Stores the response levels value used by this type.
         /// </summary>
         public List<ResponseLevel> ResponseLevels = new List<ResponseLevel>();
 
@@ -110,6 +112,7 @@ namespace DRIT.Mail.Mapi.Structures.OXOMSG
         /// <summary>
         /// Reads values from the underlying storage.
         /// </summary>
+        /// <param name="value">The value to process.</param>
         public void Read(byte[] value)
         {
             using (var stream = new MemoryStream(value))
@@ -121,6 +124,7 @@ namespace DRIT.Mail.Mapi.Structures.OXOMSG
         /// <summary>
         /// Reads values from the underlying storage.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         public void Read(Stream stream)
         {
             this.Read(new BinaryReader(stream));
@@ -129,6 +133,7 @@ namespace DRIT.Mail.Mapi.Structures.OXOMSG
         /// <summary>
         /// Reads values from the underlying storage.
         /// </summary>
+        /// <param name="reader">Specifies the reader value.</param>
         public void Read(BinaryReader reader)
         {
             var firstLine = reader.ReadInt32();

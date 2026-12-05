@@ -73,6 +73,7 @@ namespace DRIT.Mail.Mapi.Structures.OXOCNTC
         /// <summary>
         /// Reads values from the underlying storage.
         /// </summary>
+        /// <param name="reader">Specifies the reader value.</param>
         public void Read(BinaryReader reader)
         {
             this.TextPropertyID = reader.ReadUInt16();
@@ -88,6 +89,7 @@ namespace DRIT.Mail.Mapi.Structures.OXOCNTC
         /// <summary>
         /// Writes values to the underlying storage.
         /// </summary>
+        /// <param name="writer">Specifies the writer value.</param>
         public void Write(BinaryWriter writer)
         {
             writer.Write(this.TextPropertyID);

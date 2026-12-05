@@ -1,170 +1,170 @@
 namespace DRIT.Mail.Mapi.Property
 {
     /// <summary>
-    /// Defines the PropertyIdentifier enumeration.
+    /// Defines the available property identifier values.
     /// </summary>
     internal enum PropertyIdentifier : ushort
     {
         //PST SPECIFIC
         /// <summary>
-        /// The PidTagNameidBucketCount method.
+        /// Identifies the MAPI property tag for nameid bucket count.
         /// </summary>
         PidTagNameidBucketCount = 0x0001,
         /// <summary>
-        /// The PidTagNameidStreamGuid method.
+        /// Identifies the MAPI property tag for nameid stream guid.
         /// </summary>
         PidTagNameidStreamGuid = 0x0002,
         /// <summary>
-        /// The PidTagNameidStreamEntry method.
+        /// Identifies the MAPI property tag for nameid stream entry.
         /// </summary>
         PidTagNameidStreamEntry = 0x0003,
         /// <summary>
-        /// The PidTagNameidStreamString method.
+        /// Identifies the MAPI property tag for nameid stream string.
         /// </summary>
         PidTagNameidStreamString = 0x0004,
         /// <summary>
-        /// The PidTagImportance method.
+        /// Identifies the MAPI property tag for importance.
         /// </summary>
         PidTagImportance = 0x0017,
         /// <summary>
-        /// The PidTagMessageClass method.
+        /// Identifies the MAPI property tag for message class.
         /// </summary>
         PidTagMessageClass = 0x001A,
         /// <summary>
-        /// The PidTagOriginatorDeliveryReportRequested method.
+        /// Identifies the MAPI property tag for originator delivery report requested.
         /// </summary>
         PidTagOriginatorDeliveryReportRequested = 0x0023,
         /// <summary>
-        /// The PidTagPriority method.
+        /// Identifies the MAPI property tag for priority.
         /// </summary>
         PidTagPriority = 0x0026,
         /// <summary>
-        /// The PidTagReadReceiptRequested method.
+        /// Identifies the MAPI property tag for read receipt requested.
         /// </summary>
         PidTagReadReceiptRequested = 0x0029,
         /// <summary>
-        /// The PidTagRecipientReassignmentProhibited method.
+        /// Identifies the MAPI property tag for recipient reassignment prohibited.
         /// </summary>
         PidTagRecipientReassignmentProhibited = 0x002B,
         /// <summary>
-        /// The PidTagOriginalSensitivity method.
+        /// Identifies the MAPI property tag for original sensitivity.
         /// </summary>
         PidTagOriginalSensitivity = 0x002E,
         /// <summary>
-        /// The PidTagSensitivity method.
+        /// Identifies the MAPI property tag for sensitivity.
         /// </summary>
         PidTagSensitivity = 0x0036,
         /// <summary>
-        /// The PidTagSubject method.
+        /// Identifies the MAPI property tag for subject.
         /// </summary>
         PidTagSubject = 0x0037,
         /// <summary>
-        /// The PidTagClientSubmitTime method.
+        /// Identifies the MAPI property tag for client submit time.
         /// </summary>
         PidTagClientSubmitTime = 0x0039,
         /// <summary>
-        /// The PidTagSentRepresentingSearchKey method.
+        /// Identifies the MAPI property tag for sent representing search key.
         /// </summary>
         PidTagSentRepresentingSearchKey = 0x003B,
         /// <summary>
-        /// The PidTagReceivedByEntryId method.
+        /// Identifies the MAPI property tag for received by entry id.
         /// </summary>
         PidTagReceivedByEntryId = 0x003F,
         /// <summary>
-        /// The PidTagReceivedByName method.
+        /// Identifies the MAPI property tag for received by name.
         /// </summary>
         PidTagReceivedByName = 0x0040,
         /// <summary>
-        /// The PidTagSentRepresentingEntryId method.
+        /// Identifies the MAPI property tag for sent representing entry id.
         /// </summary>
         PidTagSentRepresentingEntryId = 0x0041,
         /// <summary>
-        /// The PidTagSentRepresentingName method.
+        /// Identifies the MAPI property tag for sent representing name.
         /// </summary>
         PidTagSentRepresentingName = 0x0042,
         /// <summary>
-        /// The PidTagReceivedRepresentingEntryId method.
+        /// Identifies the MAPI property tag for received representing entry id.
         /// </summary>
         PidTagReceivedRepresentingEntryId = 0x0043,
         /// <summary>
-        /// The PidTagReceivedRepresentingName method.
+        /// Identifies the MAPI property tag for received representing name.
         /// </summary>
         PidTagReceivedRepresentingName = 0x0044,
         /// <summary>
-        /// The PidTagOriginalSubject method.
+        /// Identifies the MAPI property tag for original subject.
         /// </summary>
         PidTagOriginalSubject = 0x0049,
         /// <summary>
-        /// The PidTagOriginalAuthorName method.
+        /// Identifies the MAPI property tag for original author name.
         /// </summary>
         PidTagOriginalAuthorName = 0x004D,
         /// <summary>
-        /// The PidTagReplyRecipientNames method.
+        /// Identifies the MAPI property tag for reply recipient names.
         /// </summary>
         PidTagReplyRecipientNames = 0x0050,
         /// <summary>
-        /// The PidTagReceivedBySearchKey method.
+        /// Identifies the MAPI property tag for received by search key.
         /// </summary>
         PidTagReceivedBySearchKey = 0x0051,
         /// <summary>
-        /// The PidTagReceivedRepresentingSearchKey method.
+        /// Identifies the MAPI property tag for received representing search key.
         /// </summary>
         PidTagReceivedRepresentingSearchKey = 0x0052,
         /// <summary>
-        /// The PidTagReadReceiptSearchKey method.
+        /// Identifies the MAPI property tag for read receipt search key.
         /// </summary>
         PidTagReadReceiptSearchKey = 0x0053,
         /// <summary>
-        /// The PidTagReportSearchKey method.
+        /// Identifies the MAPI property tag for report search key.
         /// </summary>
         PidTagReportSearchKey = 0x0054,
         /// <summary>
-        /// The PidTagOriginalDeliveryTime method.
+        /// Identifies the MAPI property tag for original delivery time.
         /// </summary>
         PidTagOriginalDeliveryTime = 0x0055,
         /// <summary>
-        /// The PidTagOriginalAuthorSearchKey method.
+        /// Identifies the MAPI property tag for original author search key.
         /// </summary>
         PidTagOriginalAuthorSearchKey = 0x0056,
         /// <summary>
-        /// The PidTagMessageToMe method.
+        /// Identifies the MAPI property tag for message to me.
         /// </summary>
         PidTagMessageToMe = 0x0057,
         /// <summary>
-        /// The PidTagMessageCcMe method.
+        /// Identifies the MAPI property tag for message cc me.
         /// </summary>
         PidTagMessageCcMe = 0x0058,
         /// <summary>
-        /// The PidTagMessageRecipientMe method.
+        /// Identifies the MAPI property tag for message recipient me.
         /// </summary>
         PidTagMessageRecipientMe = 0x0059,
         /// <summary>
-        /// The PidTagOriginalSenderName method.
+        /// Identifies the MAPI property tag for original sender name.
         /// </summary>
         PidTagOriginalSenderName = 0x005A,
 
         /// <summary>
-        /// The PidTagOriginalSenderEntryId method.
+        /// Identifies the MAPI property tag for original sender entry id.
         /// </summary>
         PidTagOriginalSenderEntryId = 0x005B,
 
         /// <summary>
-        /// The PidTagOriginalSenderSearchKey method.
+        /// Identifies the MAPI property tag for original sender search key.
         /// </summary>
         PidTagOriginalSenderSearchKey = 0x005C,
 
         /// <summary>
-        /// The PidTagOriginalSentRepresentingName method.
+        /// Identifies the MAPI property tag for original sent representing name.
         /// </summary>
         PidTagOriginalSentRepresentingName = 0x005D,
 
         /// <summary>
-        /// The PidTagOriginalSentRepresentingEntryId method.
+        /// Identifies the MAPI property tag for original sent representing entry id.
         /// </summary>
         PidTagOriginalSentRepresentingEntryId = 0x005E,
 
         /// <summary>
-        /// The PidTagOriginalSentRepresentingSearchKey method.
+        /// Identifies the MAPI property tag for original sent representing search key.
         /// </summary>
         PidTagOriginalSentRepresentingSearchKey = 0x005F,
 
@@ -179,22 +179,22 @@ namespace DRIT.Mail.Mapi.Property
         PidTagEndDate = 0x0061,
 
         /// <summary>
-        /// The PidTagOwnerAppomentId method.
+        /// Identifies the MAPI property tag for owner appoment id.
         /// </summary>
         PidTagOwnerAppomentId = 0x0062,
 
         /// <summary>
-        /// The PidTagResponseRequested method.
+        /// Identifies the MAPI property tag for response requested.
         /// </summary>
         PidTagResponseRequested = 0x0063,
 
         /// <summary>
-        /// The PidTagSentRepresentingAddressType method.
+        /// Identifies the MAPI property tag for sent representing address type.
         /// </summary>
         PidTagSentRepresentingAddressType = 0x0064,
 
         /// <summary>
-        /// The PidTagSentRepresentingEmailAddress method.
+        /// Identifies the MAPI property tag for sent representing email address.
         /// </summary>
         PidTagSentRepresentingEmailAddress = 0x0065,
 
@@ -214,72 +214,72 @@ namespace DRIT.Mail.Mapi.Property
         PidTagOriginalSenderEmailAddress = 0x0067,
 
         /// <summary>
-        /// The PidTagOriginalSentRepresentingAddressType method.
+        /// Identifies the MAPI property tag for original sent representing address type.
         /// </summary>
         PidTagOriginalSentRepresentingAddressType = 0x0068,
 
         /// <summary>
-        /// The PidTagOriginalSentRepresentingEmailAddress method.
+        /// Identifies the MAPI property tag for original sent representing email address.
         /// </summary>
         PidTagOriginalSentRepresentingEmailAddress = 0x0069,
 
         /// <summary>
-        /// The PidTagConversationTopic method.
+        /// Identifies the MAPI property tag for conversation topic.
         /// </summary>
         PidTagConversationTopic = 0x0070,
 
         /// <summary>
-        /// The PidTagConversationIndex method.
+        /// Identifies the MAPI property tag for conversation index.
         /// </summary>
         PidTagConversationIndex = 0x0071,
 
         /// <summary>
-        /// The PidTagOriginalDisplayBcc method.
+        /// Identifies the MAPI property tag for original display bcc.
         /// </summary>
         PidTagOriginalDisplayBcc = 0x0072,
 
         /// <summary>
-        /// The PidTagOriginalDisplayCc method.
+        /// Identifies the MAPI property tag for original display cc.
         /// </summary>
         PidTagOriginalDisplayCc = 0x0073,
 
         /// <summary>
-        /// The PidTagOriginalDisplayTo method.
+        /// Identifies the MAPI property tag for original display to.
         /// </summary>
         PidTagOriginalDisplayTo = 0x0074,
 
         /// <summary>
-        /// The PidTagReceivedByAddressType method.
+        /// Identifies the MAPI property tag for received by address type.
         /// </summary>
         PidTagReceivedByAddressType = 0x0075,
 
         /// <summary>
-        /// The PidTagReceivedByEmailAddress method.
+        /// Identifies the MAPI property tag for received by email address.
         /// </summary>
         PidTagReceivedByEmailAddress = 0x0076,
 
         /// <summary>
-        /// The PidTagReceivedRepresentingAddressType method.
+        /// Identifies the MAPI property tag for received representing address type.
         /// </summary>
         PidTagReceivedRepresentingAddressType = 0x0077,
 
         /// <summary>
-        /// The PidTagReceivedRepresentingEmailAddress method.
+        /// Identifies the MAPI property tag for received representing email address.
         /// </summary>
         PidTagReceivedRepresentingEmailAddress = 0x0078,
 
         /// <summary>
-        /// The PidTagOriginalAuthorAddressType method.
+        /// Identifies the MAPI property tag for original author address type.
         /// </summary>
         PidTagOriginalAuthorAddressType = 0x0079,
 
         /// <summary>
-        /// The PidTagOriginalAuthorEmailAddress method.
+        /// Identifies the MAPI property tag for original author email address.
         /// </summary>
         PidTagOriginalAuthorEmailAddress = 0x007A,
 
         /// <summary>
-        /// The PidTagOriginallyIntendedRecipAddrtype method.
+        /// Identifies the MAPI property tag for originally intended recip addrtype.
         /// </summary>
         PidTagOriginallyIntendedRecipAddrtype = 0x007B,
 
@@ -294,62 +294,62 @@ namespace DRIT.Mail.Mapi.Property
         PidTagTransportMessageHeaders = 0x007D,
 
         /// <summary>
-        /// The PidTagDelegation method.
+        /// Identifies the MAPI property tag for delegation.
         /// </summary>
         PidTagDelegation = 0x007E,
 
         /// <summary>
-        /// The PidTagTnefCorrelationKey method.
+        /// Identifies the MAPI property tag for tnef correlation key.
         /// </summary>
         PidTagTnefCorrelationKey = 0x007F,
 
         /// <summary>
-        /// The PidTagContentIntegrityCheck method.
+        /// Identifies the MAPI property tag for content integrity check.
         /// </summary>
         PidTagContentIntegrityCheck = 0x0C00,
 
         /// <summary>
-        /// The PidTagExplicitConversion method.
+        /// Identifies the MAPI property tag for explicit conversion.
         /// </summary>
         PidTagExplicitConversion = 0x0C01,
 
         /// <summary>
-        /// The PidTagOriginatorNonDeliveryReportRequested method.
+        /// Identifies the MAPI property tag for originator non delivery report requested.
         /// </summary>
         PidTagOriginatorNonDeliveryReportRequested = 0x0c08,
 
         /// <summary>
-        /// The PidTagRecipientType method.
+        /// Identifies the MAPI property tag for recipient type.
         /// </summary>
         PidTagRecipientType = 0x0C15,
 
         /// <summary>
-        /// The PidTagReplyRequested method.
+        /// Identifies the MAPI property tag for reply requested.
         /// </summary>
         PidTagReplyRequested = 0x0C17,
 
         /// <summary>
-        /// The PidTagSenderEntryId method.
+        /// Identifies the MAPI property tag for sender entry id.
         /// </summary>
         PidTagSenderEntryId = 0x0C19,
 
         /// <summary>
-        /// The PidTagSenderName method.
+        /// Identifies the MAPI property tag for sender name.
         /// </summary>
         PidTagSenderName = 0x0C1A,
 
         /// <summary>
-        /// The PidTagSenderSearchKey method.
+        /// Identifies the MAPI property tag for sender search key.
         /// </summary>
         PidTagSenderSearchKey = 0x0C1D,
 
         /// <summary>
-        /// The PidTagSenderAddressType method.
+        /// Identifies the MAPI property tag for sender address type.
         /// </summary>
         PidTagSenderAddressType = 0x0C1E,
 
         /// <summary>
-        /// The PidTagSenderEmailAddress method.
+        /// Identifies the MAPI property tag for sender email address.
         /// </summary>
         PidTagSenderEmailAddress = 0x0C1F,
 
@@ -404,87 +404,87 @@ namespace DRIT.Mail.Mapi.Property
         PidTagSentMailEntryId = 0x0E0A,
 
         /// <summary>
-        /// The PidTagCorrelate method.
+        /// Identifies the MAPI property tag for correlate.
         /// </summary>
-        PidTagCorrelate = 0x0E0B,
+        PidTagCorrelate = 0x0E0C,
 
         /// <summary>
-        /// The PidTagCorrelateMtsid method.
+        /// Identifies the MAPI property tag for correlate mtsid.
         /// </summary>
-        PidTagCorrelateMtsid = 0x0E0C,
+        PidTagCorrelateMtsid = 0x0E0D,
 
         /// <summary>
-        /// The PidTagDiscreteValues method.
+        /// Identifies the MAPI property tag for discrete values.
         /// </summary>
         PidTagDiscreteValues = 0x0E0E,
 
         /// <summary>
-        /// The PidTagResponsibility method.
+        /// Identifies the MAPI property tag for responsibility.
         /// </summary>
         PidTagResponsibility = 0x0E0F,
 
         /// <summary>
-        /// The PidTagSpoolerStatus method.
+        /// Identifies the MAPI property tag for spooler status.
         /// </summary>
         PidTagSpoolerStatus = 0x0E10,
 
         /// <summary>
-        /// The PR_TRANSPORT_STATUS method.
+        /// Stores the pr transport status value used by this type.
         /// </summary>
         PR_TRANSPORT_STATUS = 0x0E11,
 
         /// <summary>
-        /// The PR_MESSAGE_RECIPIENTS method.
+        /// Stores the pr message recipients value used by this type.
         /// </summary>
         PR_MESSAGE_RECIPIENTS = 0x0E12,
 
         /// <summary>
-        /// The PR_MESSAGE_ATTACHMENTS method.
+        /// Stores the pr message attachments value used by this type.
         /// </summary>
         PR_MESSAGE_ATTACHMENTS = 0x0E13,
 
         /// <summary>
-        /// The PidTagSubmitFlags method.
+        /// Identifies the MAPI property tag for submit flags.
         /// </summary>
         PidTagSubmitFlags = 0x0E14,
 
         /// <summary>
-        /// The PR_RECIPIENT_STATUS method.
+        /// Stores the pr recipient status value used by this type.
         /// </summary>
         PR_RECIPIENT_STATUS = 0x0E15,
 
         /// <summary>
-        /// The PR_TRANSPORT_KEY method.
+        /// Stores the pr transport key value used by this type.
         /// </summary>
         PR_TRANSPORT_KEY = 0x0E16,
 
         /// <summary>
-        /// The PidTagMessageStatus method.
+        /// Identifies the MAPI property tag for message status.
         /// </summary>
         PidTagMessageStatus = 0x0E17,
 
         /// <summary>
-        /// The PR_MESSAGE_DOWNLOAD_TIME method.
+        /// Stores the pr message download time value used by this type.
         /// </summary>
         PR_MESSAGE_DOWNLOAD_TIME = 0x0E18,
 
         /// <summary>
-        /// The PR_CREATION_VERSION method.
+        /// Stores the pr creation version value used by this type.
         /// </summary>
         PR_CREATION_VERSION = 0x0E19,
 
         /// <summary>
-        /// The PR_MODIFY_VERSION method.
+        /// Stores the pr modify version value used by this type.
         /// </summary>
         PR_MODIFY_VERSION = 0x0E1A,
 
         /// <summary>
-        /// The PR_HASATTACH method.
+        /// Stores the pr hasattach value used by this type.
         /// </summary>
         PR_HASATTACH = 0x0E1B,
 
         /// <summary>
-        /// The PidTagBodyCrc method.
+        /// Identifies the MAPI property tag for body crc.
         /// </summary>
         PidTagBodyCrc = 0x0E1C,
 
@@ -514,148 +514,148 @@ namespace DRIT.Mail.Mapi.Property
         PidTagPreprocess = 0x0E22,
 
         /// <summary>
-        /// The PidTagInternetArticleNumber method.
+        /// Identifies the MAPI property tag for internet article number.
         /// </summary>
         PidTagInternetArticleNumber = 0x0E23,
 
         /// <summary>
-        /// The PR_NEWSGROUP_NAME method.
+        /// Stores the pr newsgroup name value used by this type.
         /// </summary>
         PR_NEWSGROUP_NAME = 0x0E24,
 
         /// <summary>
-        /// The PR_ORIGINATING_MTA_CERTIFICATE method.
+        /// Stores the pr originating mta certificate value used by this type.
         /// </summary>
         PR_ORIGINATING_MTA_CERTIFICATE = 0x0E25,
 
         /// <summary>
-        /// The PR_PROOF_OF_SUBMISSION method.
+        /// Stores the pr proof of submission value used by this type.
         /// </summary>
         PR_PROOF_OF_SUBMISSION = 0x0E26,
 
         /// <summary>
-        /// The PidTagSecurityDescriptor method.
+        /// Identifies the MAPI property tag for security descriptor.
         /// </summary>
         PidTagSecurityDescriptor = 0x0E27,
 
         /// <summary>
-        /// The PR_PRIMARY_SEND_ACCT method.
+        /// Stores the pr primary send acct value used by this type.
         /// </summary>
         PR_PRIMARY_SEND_ACCT = 0x0E28,
 
         /// <summary>
-        /// The PR_NEXT_SEND_ACCT method.
+        /// Stores the pr next send acct value used by this type.
         /// </summary>
         PR_NEXT_SEND_ACCT = 0x0E29,
 
         /// <summary>
-        /// The PidTagReplItemid method.
+        /// Identifies the MAPI property tag for repl itemid.
         /// </summary>
         PidTagReplItemid = 0x0E30,
         /// <summary>
-        /// The PidTagReplChangenum method.
+        /// Identifies the MAPI property tag for repl changenum.
         /// </summary>
         PidTagReplChangenum = 0x0E33,
         /// <summary>
-        /// The PidTagReplVersionHistory method.
+        /// Identifies the MAPI property tag for repl version history.
         /// </summary>
         PidTagReplVersionHistory = 0x0E34,
         /// <summary>
-        /// The PidTagReplFlags method.
+        /// Identifies the MAPI property tag for repl flags.
         /// </summary>
         PidTagReplFlags = 0x0E38,
         /// <summary>
-        /// The PidTagReplCopiedfromVersionhistory method.
+        /// Identifies the MAPI property tag for repl copiedfrom versionhistory.
         /// </summary>
         PidTagReplCopiedfromVersionhistory = 0x0E3C,
 
         /// <summary>
-        /// The PidTagReplCopiedfromItemid method.
+        /// Identifies the MAPI property tag for repl copiedfrom itemid.
         /// </summary>
         PidTagReplCopiedfromItemid = 0x0E3D,
 
         /// <summary>
-        /// The PR_CREATOR_SID method.
+        /// Stores the pr creator sid value used by this type.
         /// </summary>
         PR_CREATOR_SID = 0x0E58,
 
         /// <summary>
-        /// The PR_LAST_MODIFIER_SID method.
+        /// Stores the pr last modifier sid value used by this type.
         /// </summary>
         PR_LAST_MODIFIER_SID = 0x0E59,
 
         /// <summary>
-        /// The PR_MIME_HANDLER_CLASSID method.
+        /// Stores the pr mime handler classid value used by this type.
         /// </summary>
         PR_MIME_HANDLER_CLASSID = 0x0E5E,
 
         /// <summary>
-        /// The PR_URL_COMP_NAME_POSTFIX method.
+        /// Stores the pr url comp name postfix value used by this type.
         /// </summary>
         PR_URL_COMP_NAME_POSTFIX = 0x0E61,
 
         /// <summary>
-        /// The PidTagUrlCompNameSet method.
+        /// Identifies the MAPI property tag for url comp name set.
         /// </summary>
         PidTagUrlCompNameSet = 0x0E62,
 
         /// <summary>
-        /// The PR_SUBFOLDER_CT method.
+        /// Stores the pr subfolder ct value used by this type.
         /// </summary>
         PR_SUBFOLDER_CT = 0x0E63,
 
         /// <summary>
-        /// The PR_DELETED_SUBFOLDER_CT method.
+        /// Stores the pr deleted subfolder ct value used by this type.
         /// </summary>
         PR_DELETED_SUBFOLDER_CT = 0x0E64,
 
         /// <summary>
-        /// The PR_DELETE_TIME method.
+        /// Stores the pr delete time value used by this type.
         /// </summary>
         PR_DELETE_TIME = 0x0E66,
 
         /// <summary>
-        /// The PR_AGE_LIMIT method.
+        /// Stores the pr age limit value used by this type.
         /// </summary>
         PR_AGE_LIMIT = 0x0E67,
 
         /// <summary>
-        /// The PidTagTrustSender method.
+        /// Identifies the MAPI property tag for trust sender.
         /// </summary>
         PidTagTrustSender = 0x0E79,
 
         /// <summary>
-        /// The PR_ATTACH_VIRUS_SCAN_INFO method.
+        /// Stores the pr attach virus scan info value used by this type.
         /// </summary>
         PR_ATTACH_VIRUS_SCAN_INFO = 0x0E96,
 
         /// <summary>
-        /// The PidTagAccess method.
+        /// Identifies the MAPI property tag for access.
         /// </summary>
         PidTagAccess = 0x0FF4,
 
         /// <summary>
-        /// The PidTagRowType method.
+        /// Identifies the MAPI property tag for row type.
         /// </summary>
         PidTagRowType = 0x0FF5,
 
         /// <summary>
-        /// The PidTagInstanceKey method.
+        /// Identifies the MAPI property tag for instance key.
         /// </summary>
         PidTagInstanceKey = 0x0FF6,
 
         /// <summary>
-        /// The PidTagAccessLevel method.
+        /// Identifies the MAPI property tag for access level.
         /// </summary>
         PidTagAccessLevel = 0x0FF7,
 
         /// <summary>
-        /// The PidTagMappingSignature method.
+        /// Identifies the MAPI property tag for mapping signature.
         /// </summary>
         PidTagMappingSignature = 0x0FF8,
 
         /// <summary>
-        /// The PidTagRecordKey method.
+        /// Identifies the MAPI property tag for record key.
         /// </summary>
         PidTagRecordKey = 0x0FF9,
 
@@ -675,172 +675,176 @@ namespace DRIT.Mail.Mapi.Property
         PidTagMiniIcon = 0x0FFC,
 
         /// <summary>
-        /// The PidTagIcon method.
+        /// Identifies the MAPI property tag for icon.
         /// </summary>
         PidTagIcon = 0x0FFD,
 
         /// <summary>
-        /// The PidTagObjectType method.
+        /// Identifies the MAPI property tag for object type.
         /// </summary>
         PidTagObjectType = 0x0FFE,
 
         /// <summary>
-        /// The PidTagEntryId method.
+        /// Identifies the MAPI property tag for entry id.
         /// </summary>
         PidTagEntryId = 0x0FFF,
         /// <summary>
-        /// The PidTagBody method.
+        /// Identifies the MAPI property tag for body.
         /// </summary>
         PidTagBody = 0x1000,
         /// <summary>
-        /// The PidTagReportText method.
+        /// Identifies the MAPI property tag for report text.
         /// </summary>
         PidTagReportText = 0x1001,
 
         /// <summary>
-        /// The PidTagOriginatorAndDistributionListExpansionHistory method.
+        /// Identifies the MAPI property tag for originator and distribution list expansion history.
         /// </summary>
         PidTagOriginatorAndDistributionListExpansionHistory = 0x1002,
 
         /// <summary>
-        /// The PidTagReportingDistributionListName method.
+        /// Identifies the MAPI property tag for reporting distribution list name.
         /// </summary>
         PidTagReportingDistributionListName = 0x1003,
 
         /// <summary>
-        /// The PidTagReportingMessageTransferAgentCertificate method.
+        /// Identifies the MAPI property tag for reporting message transfer agent certificate.
         /// </summary>
         PidTagReportingMessageTransferAgentCertificate = 0x1004,
 
         /// <summary>
-        /// The PidTagRtfSyncBodyCrc method.
+        /// Identifies the MAPI property tag for rtf sync body crc.
         /// </summary>
         PidTagRtfSyncBodyCrc = 0x1006,
 
         /// <summary>
-        /// The PidTagRtfSyncBodyCount method.
+        /// Identifies the MAPI property tag for rtf sync body count.
         /// </summary>
         PidTagRtfSyncBodyCount = 0x1007,
 
         /// <summary>
-        /// The PidTagRtfSyncBodyTag method.
+        /// Identifies the MAPI property tag for rtf sync body tag.
         /// </summary>
         PidTagRtfSyncBodyTag = 0x1008,
 
         /// <summary>
-        /// The PidTagRtfCompressed method.
+        /// Identifies the MAPI property tag for rtf compressed.
         /// </summary>
         PidTagRtfCompressed = 0x1009,
 
         /// <summary>
-        /// The PidTagRtfSyncPrefixCount method.
+        /// Identifies the MAPI property tag for rtf sync prefix count.
         /// </summary>
         PidTagRtfSyncPrefixCount = 0x1010,
 
         /// <summary>
-        /// The PidTagRtfSyncTrailingCount method.
+        /// Identifies the MAPI property tag for rtf sync trailing count.
         /// </summary>
         PidTagRtfSyncTrailingCount = 0x1011,
 
         /// <summary>
-        /// The PidTagOriginallyIntendedRecipEntryId method.
+        /// Identifies the MAPI property tag for originally intended recip entry id.
         /// </summary>
         PidTagOriginallyIntendedRecipEntryId = 0x1012,
         /// <summary>
-        /// The PidTagBodyHtml method.
+        /// Identifies the MAPI property tag for body html.
         /// </summary>
         PidTagBodyHtml = 0x1013,
         /// <summary>
-        /// The PidTagInternetMessageId method.
+        /// Identifies the MAPI property tag for native body.
+        /// </summary>
+        PidTagNativeBody = 0x1016,
+        /// <summary>
+        /// Identifies the MAPI property tag for internet message id.
         /// </summary>
         PidTagInternetMessageId = 0x1035,
 
         /// <summary>
-        /// The PidTagInternetReferences method.
+        /// Identifies the MAPI property tag for internet references.
         /// </summary>
         PidTagInternetReferences = 0x1039,
 
         /// <summary>
-        /// The PidTagInReplyToId method.
+        /// Identifies the MAPI property tag for in reply to id.
         /// </summary>
         PidTagInReplyToId = 0x1042,
 
         /// <summary>
-        /// The PidTagIconIndex method.
+        /// Identifies the MAPI property tag for icon index.
         /// </summary>
         PidTagIconIndex = 0x1080,
 
         /// <summary>
-        /// The PidTagLastVerbExecuted method.
+        /// Identifies the MAPI property tag for last verb executed.
         /// </summary>
         PidTagLastVerbExecuted = 0x1081,
 
         /// <summary>
-        /// The PidTagLastVerbExecutionTime method.
+        /// Identifies the MAPI property tag for last verb execution time.
         /// </summary>
         PidTagLastVerbExecutionTime = 0x1082,
 
         /// <summary>
-        /// The PidTagBlockStatus method.
+        /// Identifies the MAPI property tag for block status.
         /// </summary>
         PidTagBlockStatus = 0x1096,
         /// <summary>
-        /// The PidTagItemTemporaryFlags method.
+        /// Identifies the MAPI property tag for item temporary flags.
         /// </summary>
         PidTagItemTemporaryFlags = 0x1097,
         /// <summary>
-        /// The PidTagICalendarStartTime method.
+        /// Identifies the MAPI property tag for icalendar start time.
         /// </summary>
         PidTagICalendarStartTime = 0x10C3,
 
         /// <summary>
-        /// The PidTagICalendarEndTime method.
+        /// Identifies the MAPI property tag for icalendar end time.
         /// </summary>
         PidTagICalendarEndTime = 0x10C4,
 
         /// <summary>
-        /// The Unknown_10F2 method.
+        /// Stores the unknown 10 f2 value used by this type.
         /// </summary>
         Unknown_10F2 = 0x10F2,
 
         /// <summary>
-        /// The PidTagUrlCompName method.
+        /// Identifies the MAPI property tag for url comp name.
         /// </summary>
         PidTagUrlCompName = 0x10F3,
 
         /// <summary>
-        /// The PidTagAttributeHidden method.
+        /// Identifies the MAPI property tag for attribute hidden.
         /// </summary>
         PidTagAttributeHidden = 0x10F4,
 
         /// <summary>
-        /// The PidTagAttributeSystem method.
+        /// Identifies the MAPI property tag for attribute system.
         /// </summary>
         PidTagAttributeSystem = 0x10F5,
 
         /// <summary>
-        /// The PidTagAttributeReadOnly method.
+        /// Identifies the MAPI property tag for attribute read only.
         /// </summary>
         PidTagAttributeReadOnly = 0x10F6,
         /// <summary>
-        /// The PidTagRowid method.
+        /// Identifies the MAPI property tag for rowid.
         /// </summary>
         PidTagRowid = 0x3000,
         /// <summary>
-        /// The PidTagDisplayName method.
+        /// Identifies the MAPI property tag for display name.
         /// </summary>
         PidTagDisplayName = 0x3001,
         
         /// <summary>
-        /// The PidTagAddressType method.
+        /// Identifies the MAPI property tag for address type.
         /// </summary>
         PidTagAddressType = 0x3002,
         /// <summary>
-        /// The PidTagEmailAddress method.
+        /// Identifies the MAPI property tag for email address.
         /// </summary>
         PidTagEmailAddress = 0x3003,
         /// <summary>
-        /// The PidTagComment method.
+        /// Identifies the MAPI property tag for comment.
         /// </summary>
         PidTagComment = 0x3004,
 
@@ -860,125 +864,125 @@ namespace DRIT.Mail.Mapi.Property
         PidTagCreationTime = 0x3007,
 
         /// <summary>
-        /// The PidTagLastModificationTime method.
+        /// Identifies the MAPI property tag for last modification time.
         /// </summary>
         PidTagLastModificationTime = 0x3008,
 
         /// <summary>
-        /// The PidTagResourceFlags method.
+        /// Identifies the MAPI property tag for resource flags.
         /// </summary>
         PidTagResourceFlags = 0x3009,
 
         /// <summary>
-        /// The PidTagProviderDisplay method.
+        /// Identifies the MAPI property tag for provider display.
         /// </summary>
-        PidTagProviderDisplay = 0x300A,
+        PidTagProviderDisplay = 0x3006,
 
         /// <summary>
-        /// The PidTagSearchKey method.
+        /// Identifies the MAPI property tag for search key.
         /// </summary>
         PidTagSearchKey = 0x300B,
 
         /// <summary>
-        /// The PidTagProviderUid method.
+        /// Identifies the MAPI property tag for provider uid.
         /// </summary>
         PidTagProviderUid = 0x300C,
 
         /// <summary>
-        /// The PidTagProviderOrdinal method.
+        /// Identifies the MAPI property tag for provider ordinal.
         /// </summary>
         PidTagProviderOrdinal = 0x300D,
         /// <summary>
-        /// The PidTagContentCount method.
+        /// Identifies the MAPI property tag for content count.
         /// </summary>
         PidTagContentCount = 0x3602,
         /// <summary>
-        /// The PidTagContentUnreadCount method.
+        /// Identifies the MAPI property tag for content unread count.
         /// </summary>
         PidTagContentUnreadCount = 0x3603,
         /// <summary>
-        /// The PidTagAssociatedContentCount method.
+        /// Identifies the MAPI property tag for associated content count.
         /// </summary>
         PidTagAssociatedContentCount = 0x3617,
         /// <summary>
-        /// The PidTagAttachDataObject method.
+        /// Identifies the MAPI property tag for attach data object.
         /// </summary>
         PidTagAttachDataObject = 0x3701,
         /// <summary>
-        /// The PidTagAttachFilename method.
+        /// Identifies the MAPI property tag for attach filename.
         /// </summary>
         PidTagAttachFilename = 0x3704,
         /// <summary>
-        /// The PidTagAttachMethod method.
+        /// Identifies the MAPI property tag for attach method.
         /// </summary>
         PidTagAttachMethod = 0x3705,
         /// <summary>
-        /// The PidTagAttachLongFilename method.
+        /// Identifies the MAPI property tag for attach long filename.
         /// </summary>
         PidTagAttachLongFilename = 0x3707,
         /// <summary>
-        /// The PidTagAccount method.
+        /// Identifies the MAPI property tag for account.
         /// </summary>
         PidTagAccount = 0x3A00,
         /// <summary>
-        /// The PidTagRecipientDisplayName method.
+        /// Identifies the MAPI property tag for recipient display name.
         /// </summary>
         PidTagRecipientDisplayName = 0x5FF6,
         /// <summary>
-        /// The PidTagPstBodyPrefix method.
+        /// Identifies the MAPI property tag for pst body prefix.
         /// </summary>
         PidTagPstBodyPrefix = 0x6619,
         /// <summary>
-        /// The PidTagPstBestBodyProptag method.
+        /// Identifies the MAPI property tag for pst best body proptag.
         /// </summary>
         PidTagPstBestBodyProptag = 0x661D,
         /// <summary>
-        /// The PidTagPstLrNoRestrictions method.
+        /// Identifies the MAPI property tag for pst lr no restrictions.
         /// </summary>
         PidTagPstLrNoRestrictions = 0x6633,
         /// <summary>
-        /// The PidTagPstHiddenCount method.
+        /// Identifies the MAPI property tag for pst hidden count.
         /// </summary>
         PidTagPstHiddenCount = 0x6635,
         /// <summary>
-        /// The PidTagPstHiddenUnread method.
+        /// Identifies the MAPI property tag for pst hidden unread.
         /// </summary>
         PidTagPstHiddenUnread = 0x6636,
         /// <summary>
-        /// The PidTagLatestPstEnsure method.
+        /// Identifies the MAPI property tag for latest pst ensure.
         /// </summary>
         PidTagLatestPstEnsure = 0x66FA,
         /// <summary>
-        /// The PidTagPstIpmsubTreeDescendant method.
+        /// Identifies the MAPI property tag for pst ipmsub tree descendant.
         /// </summary>
         PidTagPstIpmsubTreeDescendant = 0x6705,
         /// <summary>
-        /// The PidTagPstSubTreeContainer method.
+        /// Identifies the MAPI property tag for pst sub tree container.
         /// </summary>
         PidTagPstSubTreeContainer = 0x6772,
         /// <summary>
-        /// The PidTagLtpParentNid method.
+        /// Identifies the MAPI property tag for ltp parent nid.
         /// </summary>
         PidTagLtpParentNid = 0x67f1,
         /// <summary>
-        /// The PidTagLtpRowId method.
+        /// Identifies the MAPI property tag for ltp row id.
         /// </summary>
         PidTagLtpRowId = 0x67f2,
         /// <summary>
-        /// The PidTagLtpRowVer method.
+        /// Identifies the MAPI property tag for ltp row ver.
         /// </summary>
         PidTagLtpRowVer = 0x67f3,
         /// <summary>
-        /// The PidTagPstPassword method.
+        /// Identifies the MAPI property tag for pst password.
         /// </summary>
         PidTagPstPassword = 0x67ff,
         /// <summary>
-        /// The PidTagMapiFormComposeCommand method.
+        /// Identifies the MAPI property tag for mapi form compose command.
         /// </summary>
         PidTagMapiFormComposeCommand = 0x682f,
         
         /// <summary>
-        /// The PidTagSmtpAddress method.
+        /// Identifies the MAPI property tag for smtp address.
         /// </summary>
         PidTagSmtpAddress = 0x39FE,
     }

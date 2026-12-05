@@ -34,6 +34,11 @@ namespace DRIT.Mail.Rfc.Net
         /// <summary>
         ///     Initializes a new instance of the <see cref="DnsRecord"/> class.
         /// </summary>
+        /// <param name="name">Specifies the name value.</param>
+        /// <param name="recordType">The record type used by the operation.</param>
+        /// <param name="recordClass">The record class used by the operation.</param>
+        /// <param name="ttl">Specifies the ttl value.</param>
+        /// <param name="rdata">Specifies the rdata value.</param>
         public DnsRecord(string name, ushort recordType, ushort recordClass, int ttl, byte[] rdata)
         {
             this.Name = name;

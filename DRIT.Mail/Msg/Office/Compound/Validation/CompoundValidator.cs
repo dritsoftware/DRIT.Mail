@@ -361,6 +361,7 @@ namespace DRIT.Mail.Msg.Office.Compound.Validation
         /// <summary>
         /// Validates that no directory entry is referenced as a child by more than one parent.
         /// </summary>
+        /// <param name="report">Specifies the report value.</param>
         private void ValidateNoMultipleParents(ValidationReport report)
         {
             var entries = _model.DirectoryEntries;

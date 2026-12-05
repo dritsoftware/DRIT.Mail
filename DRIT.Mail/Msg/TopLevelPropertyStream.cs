@@ -4,7 +4,7 @@ using DRIT.Mail.Msg.Office.Compound;
 namespace DRIT.Mail.Msg
 {
     /// <summary>
-    /// Represents the TopLevelPropertyStream class.
+    /// Provides top level property stream functionality.
     /// </summary>
     internal class TopLevelPropertyStream : CachedPropertyStream
     {
@@ -20,6 +20,7 @@ namespace DRIT.Mail.Msg
         /// <summary>
         /// Initializes a new instance of the <see cref="TopLevelPropertyStream"/> class.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         public TopLevelPropertyStream(ICompoundStream stream) : base(stream)
         {
             this.HeaderSize = TopLevelPropertyStreamHeader.Size;
@@ -29,28 +30,30 @@ namespace DRIT.Mail.Msg
         {
             this.Header = new TopLevelPropertyStreamHeader();
             this.Header.Reserved1 = 0;
-            this.Header.NextAttachmentID = 1;
-            this.Header.NextRecipientID = 1;
+            this.Header.NextAttachmentID = 0;
+            this.Header.NextRecipientID = 0;
             this.Header.AttachmentCount = 0;
             this.Header.RecipientCount = 0;
             this.Header.Reserved2 = 0;
         }
         /// <summary>
-        /// Gets or sets the Header.
+        /// Gets or sets the header value.
         /// </summary>
         public TopLevelPropertyStreamHeader Header { get; set; }
 
         /// <summary>
-        /// The ReadHeader method.
+        /// Reads the header.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         protected override void ReadHeader(Stream stream)
         {
             this.Header.Read(stream);
         }
 
         /// <summary>
-        /// The WriteHeader method.
+        /// Writes the header.
         /// </summary>
+        /// <param name="stream">The stream used to read or write the data.</param>
         protected override void WriteHeader(Stream stream)
         {
             this.Header.Write(stream);

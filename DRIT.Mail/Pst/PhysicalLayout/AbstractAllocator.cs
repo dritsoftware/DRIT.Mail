@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.IO;
 using DRIT.Mail.Pst.NDBLayer.DataStructures;
 using DRIT.Mail.Pst.NDBLayer.Pages;
@@ -101,9 +102,32 @@ namespace DRIT.Mail.Pst.PhysicalLayout
             }
         }
 
+        /// <summary>
+        ///     Gets the distance between two FMap pages: an FMap page has a byte for each of 496 allocation map pages. In
+        ///     the files of Outlook the second FMap page is at 158,484,480, 125,960,192 bytes behind the first.
+        /// </summary>
+        private long FMapPageDistance
+        {
+            get { return AbstractFMapPage.PageDataSize * _configuration.AMapPageConfiguration.ByteCoverage; }
+        }
+
         public void OnAllocationPagesAddedForBytesRange(Range<long> bytesRange)
         {
-            foreach (var informationPageAllocation in InformationPageAllocations)
+            // The file reaches the position of another FMap page: it is a page of the file from now on, not data.
+            if (_configuration.CreatePageMap)
+            {
+                for (long position = FirstFMapPageLocation; position < bytesRange.Maximum; position += FMapPageDistance)
+                {
+                    if (position > bytesRange.Minimum
+                        && !InformationPageAllocations.Any(x => x.AbsolutePositionRange.Minimum == position))
+                    {
+                        InformationPageAllocations.Add(
+                            new InformationPageAllocation(position, _configuration.PstSettings.PageSize, PageType.ptypeFMap));
+                    }
+                }
+            }
+
+            foreach (var informationPageAllocation in InformationPageAllocations.ToArray())
             {
                 if (informationPageAllocation.AbsolutePositionRange.Minimum > bytesRange.Minimum &&
                     informationPageAllocation.AbsolutePositionRange.Minimum < bytesRange.Maximum)
@@ -147,7 +171,7 @@ namespace DRIT.Mail.Pst.PhysicalLayout
         public long AllocatePage()
         {
             int size = Convert.ToInt32(_configuration.PstSettings.PageSize);
-            var blockAllocation = new BlockAllocationDefinition(size);
+            var blockAllocation = new BlockAllocationDefinition(size, _configuration.AMapPageConfiguration.AMapAllocationSize);
             blockAllocation.StartPositionDivideable = size;
             AMap.Allocate(blockAllocation);
 
@@ -169,6 +193,31 @@ namespace DRIT.Mail.Pst.PhysicalLayout
             Allocate(size, position);
         }
 
+        public int AllocationUnitSize
+        {
+            get { return _configuration.AMapPageConfiguration.AMapAllocationSize; }
+        }
+
+        /// <summary>
+        ///     Gets the highest file position the format can address: ANSI files have 32-bit offsets.
+        /// </summary>
+        protected virtual long MaximumFileSize
+        {
+            get { return long.MaxValue; }
+        }
+
+        private void EnsureWithinMaximumFileSize(BlockAllocationDefinition blockAllocation)
+        {
+            if (blockAllocation.AbsoluteOffset.Maximum >= MaximumFileSize)
+            {
+                throw new InvalidOperationException(
+                    string.Format(
+                        "The file is full: its format addresses at most {0:N0} bytes and a block would end at {1:N0}. Use the Unicode format for larger files.",
+                        MaximumFileSize,
+                        blockAllocation.AbsoluteOffset.Maximum));
+            }
+        }
+
         public BlockAllocationDefinition Allocate(int size)
         {
             if (size <= 0)
@@ -176,8 +225,9 @@ namespace DRIT.Mail.Pst.PhysicalLayout
                 throw new ArgumentOutOfRangeException(nameof(size), "size must be greater than 0");
             }
 
-            var blockAllocation = new BlockAllocationDefinition(size);
+            var blockAllocation = new BlockAllocationDefinition(size, _configuration.AMapPageConfiguration.AMapAllocationSize);
             AMap.Allocate(blockAllocation);
+            EnsureWithinMaximumFileSize(blockAllocation);
 
             if (PMap != null)
             {
@@ -194,10 +244,15 @@ namespace DRIT.Mail.Pst.PhysicalLayout
                 throw new ArgumentOutOfRangeException(nameof(size), "size must be greater than 0");
             }
 
-            var blockAllocation = new BlockAllocationDefinition(size, position);
+            var blockAllocation = new BlockAllocationDefinition(size, position, _configuration.AMapPageConfiguration.AMapAllocationSize);
             AMap.Allocate(blockAllocation);
+            EnsureWithinMaximumFileSize(blockAllocation);
 
-            PMap.AddFFPageIfNecessary(blockAllocation);
+            if (PMap != null)
+            {
+                PMap.AddFFPageIfNecessary(blockAllocation);
+            }
+
             return blockAllocation;
         }
 
@@ -268,9 +323,26 @@ namespace DRIT.Mail.Pst.PhysicalLayout
         }
 
 
+        /// <summary>
+        ///     Gets whether the position is in an FMap page: the first one or one that is a multiple of the page distance
+        ///     behind it (formats without a page map have none).
+        /// </summary>
+        private bool IsFMapPage(long position)
+        {
+            if (!_configuration.CreatePageMap || position < FirstFMapPageLocation)
+            {
+                return false;
+            }
+
+            long offset = (position - FirstFMapPageLocation) % FMapPageDistance;
+            return offset < _configuration.PstSettings.PageSize;
+        }
+
         public bool IsAllocationPage(long position)
         {
-            return AMap.IsAllocationAnAMapPage(position) || PMap.IsAllocationAPMapPage(position);
+            return AMap.IsAllocationAnAMapPage(position)
+                   || (PMap != null && PMap.IsAllocationAPMapPage(position))
+                   || IsFMapPage(position);
         }
 
         internal void AllocateAllocatorSpecificPages()
@@ -286,6 +358,13 @@ namespace DRIT.Mail.Pst.PhysicalLayout
             //First FMap page.
             //long firstFMapPageLocation = (this._configuration.AMapPageConfiguration.ByteCoverage * 128) + this._configuration.FirstAMapPageAbsolutePosition;
             // TODO this is only firstFMapPageLocation = 32523264, but it should be 32524288
+            // Unicode 4K files have no page map and the position of their FMap pages is not known; the fixed position below
+            // is the one of the 512 byte page formats, and would only waste space in the middle of a big 4K file.
+            if (!_configuration.CreatePageMap)
+            {
+                return;
+            }
+
             long firstFMapPageLocation = FirstFMapPageLocation;
             InformationPageAllocations.Add(new InformationPageAllocation(firstFMapPageLocation, _configuration.PstSettings.PageSize, PageType.ptypeFMap));
 
@@ -320,7 +399,10 @@ namespace DRIT.Mail.Pst.PhysicalLayout
         public void ReadAllPagesAfterFirst()
         {
             AMap.ReadAllPagesAfterFirst(_stream);
-            PMap.ReadAllPagesAfterFirst(_stream);
+            if (PMap != null)
+            {
+                PMap.ReadAllPagesAfterFirst(_stream);
+            }
         }
 
         public void Write()

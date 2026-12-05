@@ -10,7 +10,7 @@ namespace DRIT.Mail.Pst.Validation
     /// <remarks>
     /// <para>
     ///     After reading a PST file and collecting <see cref="ValidationIssue"/> objects
-    ///     via <see cref="AbstractPstFile.Validate"/>, this class iterates all issues
+    ///     via <c>Validate</c>, this class iterates all issues
     ///     that have a non-null <see cref="ValidationIssue.RepairAction"/> and applies
     ///     them. After all repairs are applied, the caller should re-validate to confirm
     ///     the issues are resolved.

@@ -18,6 +18,7 @@ namespace DRIT.Mail.Mapi
         /// <summary>
         /// Initializes a new instance of the <see cref="MapiReminder"/> class.
         /// </summary>
+        /// <param name="readerWriter">The reader writer used by the operation.</param>
         internal MapiReminder(AbstractMapiPropertyReaderWriter readerWriter)
             : base(readerWriter)
         {
@@ -26,6 +27,8 @@ namespace DRIT.Mail.Mapi
         /// <summary>
         /// Initializes a new instance of the <see cref="MapiReminder"/> class.
         /// </summary>
+        /// <param name="mapiPropertyReader">The mapi property reader used by the operation.</param>
+        /// <param name="mapiPropertyWriter">The mapi property writer used by the operation.</param>
         internal MapiReminder(IMapiPropertyReader mapiPropertyReader, IMapiPropertyWriter mapiPropertyWriter)
             : base(mapiPropertyReader, mapiPropertyWriter)
         {
@@ -224,22 +227,22 @@ namespace DRIT.Mail.Mapi
         }
 
         /// <summary>
-        ///     Gets or sets the reminder type.
+        ///     Gets or sets the reminder type value.
         ///     This property should not be set, and its value must be ignored.
         /// </summary>
         /// <remarks>
         ///     Reference: MS-OXORMDR 2.2.1.9 PidLidReminderType Property
         /// </remarks>
-        public bool? ReminderType
+        public int? ReminderType
         {
             get
             {
-                return this.GetBoolean(PropertySetIdentifier.Common, Constants.PidLidReminderType);
+                return this.GetNullableInteger32(PropertySetIdentifier.Common, Constants.PidLidReminderType);
             }
 
             set
             {
-                this.SetBoolean(PropertySetIdentifier.Common, Constants.PidLidReminderType, value);
+                this.SetInteger32(PropertySetIdentifier.Common, Constants.PidLidReminderType, value);
             }
         }
     }

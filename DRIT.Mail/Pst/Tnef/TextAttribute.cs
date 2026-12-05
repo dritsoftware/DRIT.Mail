@@ -24,7 +24,7 @@
 
         internal override void ReadDataAndChecksum(byte[] bytes)
         {
-            this.Value = this._encoding.GetString(bytes);
+            this.Value = this._encoding.GetString(bytes).TrimEnd('\0');
         }
     }
 }

@@ -24,24 +24,33 @@
 
         internal override void ReadDataAndChecksum(byte[] bytes)
         {
-            this.CodePage = bytes[0] + (bytes[1] << 8) + (bytes[2] << 16) + (bytes[3] << 24);
-            if (this.CodePage > 0)
+            // The code page is the first four bytes (the other four are unused). A missing or invalid code page
+            // leaves Encoding null, and the caller keeps the encoding it is already using.
+            this.CodePage = bytes != null && bytes.Length >= 4
+                ? bytes[0] + (bytes[1] << 8) + (bytes[2] << 16) + (bytes[3] << 24)
+                : 0;
+            this.Encoding = this.CodePage > 0 ? ResolveEncoding(this.CodePage) : null;
+        }
+
+        /// <summary>
+        ///     Returns the encoding for a code page. On .NET Core and later the Windows code pages (such as 1252) are
+        ///     only available when the application has registered the code pages provider; without it Latin-1 is used,
+        ///     which decodes the common Western European text correctly and never throws.
+        /// </summary>
+        private static Encoding ResolveEncoding(int codePage)
+        {
+            try
             {
-                try
-                {
-                    this.Encoding = Encoding.GetEncoding(this.CodePage);
-                    
-                }
-                catch (Exception ex)
-                {
-                    throw ex;
-                }
+                return TextEncodings.Get(codePage);
             }
-            else
+            catch (ArgumentException)
             {
-                throw new ApplicationException(string.Format("Invalid CodePage:{0}", this.CodePage));
+                return TextEncodings.Get("iso-8859-1");
             }
-            
+            catch (NotSupportedException)
+            {
+                return TextEncodings.Get("iso-8859-1");
+            }
         }
     }
 }

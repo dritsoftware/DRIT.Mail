@@ -7,22 +7,22 @@ using System.Threading.Tasks;
 namespace DRIT.Mail.Pst.Validation
 {
     /// <summary>
-    /// Defines the IValidator interface.
+    /// Defines operations for ivalidator.
     /// </summary>
     internal interface IValidator
     {
         /// <summary>
-        /// The IsValid method.
+        /// Processes the is valid data.
         /// </summary>
         bool IsValid();
 
         /// <summary>
-        /// The Validate method.
+        /// Processes the validate data.
         /// </summary>
         void Validate();
 
         /// <summary>
-        /// The Results method.
+        /// Gets or sets the results value.
         /// </summary>
         ValidationResults Results { get; }
     }

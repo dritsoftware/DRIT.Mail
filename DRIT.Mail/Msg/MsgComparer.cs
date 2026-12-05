@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 namespace DRIT.Mail.Msg
 {
     /// <summary>
-    /// Represents the MsgComparer class.
+    /// Provides msg comparer functionality.
     /// </summary>
     internal class MsgComparer
     {

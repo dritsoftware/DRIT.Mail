@@ -4,6 +4,8 @@ namespace DRIT.Mail.Pst.NDBLayer.Blocks
 {
     using System.IO;
 
+    using DRIT.Mail.Pst.Validation;
+
     internal interface IDataTreeBlock
     {
         byte BlockType { get; set; }
@@ -23,6 +25,11 @@ namespace DRIT.Mail.Pst.NDBLayer.Blocks
         IEnumerable<long> ReferenceDataBlocks { get; }
 
         void Read(BinaryReader reader);
+
+        /// <summary>
+        ///     Reads the block and records corruption in <paramref name="validationResults"/> instead of failing.
+        /// </summary>
+        void Read(BinaryReader reader, ValidationResults validationResults);
 
         void Write(BinaryWriter writer);
 
