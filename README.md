@@ -27,6 +27,7 @@ DRIT.Mail is built around the **MAPI object model**: a "message" is a `MapiMessa
 - [Architecture](#architecture)
 - [The RFC Implementation Layer](#the-rfc-implementation-layer)
 - [Message Security](#message-security)
+- [Hosted Examples](#hosted-examples)
 - [Testing & Maturity](#testing--maturity)
 - [Repository Contents](#repository-contents)
 - [Building](#building)
@@ -98,6 +99,8 @@ It has **no external dependencies** beyond Microsoft's `System.Text.Encoding.Cod
 ## Get Started
 
 The `MailFile` static class is the high-level entry point for loading, saving, sending, receiving, and opening archives. Format is auto-detected from the file extension. `IMailMessage` is disposable; dispose loaded messages when finished. PST, MBOX, and EML-in-ZIP are multi-message stores and should be opened with `OpenPst`, `OpenMbox`, or `OpenEmlZip`.
+
+For the complete example catalog, see the [hosted DRIT.Mail examples](https://www.dritsoftware.com/docs/netmail/examples/).
 
 ### Install from NuGet
 
@@ -348,6 +351,30 @@ Console.WriteLine("Valid: {0}", result.IsValid);
 foreach (SMimeSignatureInfo sig in result.Signatures)
     Console.WriteLine("  {0} ({1})", sig.Subject, sig.Status);
 ```
+
+## Hosted Examples
+
+The full, maintained examples are hosted on the DR-IT documentation site:
+
+- [Example catalog](https://www.dritsoftware.com/docs/netmail/examples/)
+- [Introduction](https://www.dritsoftware.com/docs/netmail/examples/Introduction.html)
+- **Basic:** [Load Message](https://www.dritsoftware.com/docs/netmail/examples/Basic/LoadMessage.html), [Save Message](https://www.dritsoftware.com/docs/netmail/examples/Basic/SaveMessage.html), [Detect Format](https://www.dritsoftware.com/docs/netmail/examples/Basic/DetectFormat.html)
+- **MAPI:** [Read Message](https://www.dritsoftware.com/docs/netmail/examples/Mapi/ReadMessage.html), [Read Recipients](https://www.dritsoftware.com/docs/netmail/examples/Mapi/ReadRecipients.html), [Read Attachments](https://www.dritsoftware.com/docs/netmail/examples/Mapi/ReadAttachments.html), [Read Contact](https://www.dritsoftware.com/docs/netmail/examples/Mapi/ReadContact.html), [Read Appointment](https://www.dritsoftware.com/docs/netmail/examples/Mapi/ReadAppointment.html), [Read Task](https://www.dritsoftware.com/docs/netmail/examples/Mapi/ReadTask.html)
+- **Conversion:** [Convert MSG to EML](https://www.dritsoftware.com/docs/netmail/examples/Conversion/ConvertMsgToEml.html), [Convert PST to MSG](https://www.dritsoftware.com/docs/netmail/examples/Conversion/ConvertPstToMsg.html)
+- **PST:** [Open PST](https://www.dritsoftware.com/docs/netmail/examples/Pst/OpenPst.html), [Enumerate Folders](https://www.dritsoftware.com/docs/netmail/examples/Pst/EnumerateFolders.html), [Enumerate Messages](https://www.dritsoftware.com/docs/netmail/examples/Pst/EnumerateMessages.html)
+- **MIME:** [Parse MIME](https://www.dritsoftware.com/docs/netmail/examples/Rfc/Mime/ParseMime.html), [Build MIME](https://www.dritsoftware.com/docs/netmail/examples/Rfc/Mime/BuildMime.html)
+- **SMTP:** [Send Mail](https://www.dritsoftware.com/docs/netmail/examples/Rfc/Smtp/SendMail.html)
+- **POP3:** [Receive Mail](https://www.dritsoftware.com/docs/netmail/examples/Rfc/Pop3/ReceiveMail.html)
+- **IMAP:** [Connect IMAP](https://www.dritsoftware.com/docs/netmail/examples/Rfc/Imap/ConnectImap.html), [Fetch Messages](https://www.dritsoftware.com/docs/netmail/examples/Rfc/Imap/FetchMessages.html)
+- **MBOX:** [Read MBOX](https://www.dritsoftware.com/docs/netmail/examples/Rfc/Mbox/ReadMbox.html), [Write MBOX](https://www.dritsoftware.com/docs/netmail/examples/Rfc/Mbox/WriteMbox.html)
+- **EML-in-ZIP:** [Read and Write EML-in-ZIP](https://www.dritsoftware.com/docs/netmail/examples/Rfc/EmlZip/ReadWriteEmlZip.html)
+- **iCalendar:** [Read Calendar](https://www.dritsoftware.com/docs/netmail/examples/Rfc/ICal/ReadCalendar.html), [Build Calendar](https://www.dritsoftware.com/docs/netmail/examples/Rfc/ICal/BuildCalendar.html)
+- **vCard:** [Read vCard](https://www.dritsoftware.com/docs/netmail/examples/Rfc/VCard/ReadVCard.html), [Build vCard](https://www.dritsoftware.com/docs/netmail/examples/Rfc/VCard/BuildVCard.html)
+- **DKIM:** [Sign Message](https://www.dritsoftware.com/docs/netmail/examples/Rfc/Dkim/SignMessage.html), [Verify Message](https://www.dritsoftware.com/docs/netmail/examples/Rfc/Dkim/VerifyMessage.html)
+- **S/MIME:** [Sign Message](https://www.dritsoftware.com/docs/netmail/examples/Rfc/SMime/SignMessage.html), [Encrypt Message](https://www.dritsoftware.com/docs/netmail/examples/Rfc/SMime/EncryptMessage.html), [Verify Message](https://www.dritsoftware.com/docs/netmail/examples/Rfc/SMime/VerifyMessage.html)
+- **Search:** [Search PST](https://www.dritsoftware.com/docs/netmail/examples/Search/SearchPst.html), [Search MSG](https://www.dritsoftware.com/docs/netmail/examples/Search/SearchMsg.html)
+- **Comparison:** [Compare Messages](https://www.dritsoftware.com/docs/netmail/examples/Comparison/CompareMessages.html)
+- **Validation:** [Validate PST](https://www.dritsoftware.com/docs/netmail/examples/Validation/ValidatePst.html), [Validate MSG](https://www.dritsoftware.com/docs/netmail/examples/Validation/ValidateMsg.html)
 
 ---
 
